@@ -1,0 +1,337 @@
+export type AppRoleValue =
+    | 'head_depart_fc'
+    | 'leader_wilayah_fc'
+    | 'leader_rayon_fc'
+    | 'member_fc'
+    | 'participant'
+    | 'fu_team';
+
+export type FcColorToken =
+    | 'indigo'
+    | 'emerald'
+    | 'amber'
+    | 'rose'
+    | 'teal'
+    | 'slate'
+    | 'violet'
+    | 'terracotta';
+
+export type EventStatusValue = 'draft' | 'published' | 'done';
+export type AttendanceStatusValue = 'present' | 'absent' | 'excused';
+
+export type WordUnderstandingValue =
+    | 'very_not_understood'
+    | 'not_understood'
+    | 'understood'
+    | 'very_understood';
+
+export type AtmosphereFeelingValue =
+    | 'very_warm'
+    | 'friendly'
+    | 'awkward'
+    | 'indifferent';
+
+export interface FeedbackChoiceOption {
+    value: string;
+    label: string;
+    prompt: string;
+}
+
+export interface FeedbackBreakdownItem {
+    value: string;
+    label: string;
+    count: number;
+}
+
+export interface FormattedRole {
+    value: AppRoleValue;
+    label: string;
+    description?: string;
+}
+
+export interface AuthAbilities {
+    is_head_depart_fc: boolean;
+    is_leader_wilayah_fc: boolean;
+    is_leader_rayon_fc: boolean;
+    is_member_fc: boolean;
+    is_fu_team: boolean;
+    can_view_wilayah_dashboard: boolean;
+    can_view_lead_dashboard: boolean;
+    can_view_events: boolean;
+    can_manage_fc_ops: boolean;
+    can_manage_members: boolean;
+}
+
+export interface AuthUser {
+    id: string;
+    member_code: string;
+    name: string;
+    phone: string | null;
+    email: string | null;
+    birth_date: string | null;
+    wilayah_id: string | null;
+    wilayah_name: string | null;
+    wilayah_code: string | null;
+    family_care_id: string | null;
+    family_care_name: string | null;
+    family_care_code: string | null;
+    has_served_as_rayon_leader: boolean;
+    roles: AppRoleValue[];
+    formatted_roles: FormattedRole[];
+    abilities: AuthAbilities;
+}
+
+export interface SharedData {
+    name: string;
+    appVersion: string;
+    auth: {
+        user: AuthUser | null;
+        unreviewedFeedbackCount: number;
+    };
+    flash: {
+        status?: string | null;
+        error?: string | null;
+    };
+    [key: string]: unknown;
+}
+
+export interface LeaderSummary {
+    id: string;
+    member_code: string;
+    name: string;
+    phone: string | null;
+}
+
+export interface WilayahListItem {
+    id: string;
+    code: string;
+    name: string;
+    slug: string;
+    region: string | null;
+    color_token: FcColorToken;
+    is_active: boolean;
+    rayons_count: number;
+    leaders: LeaderSummary[];
+    members_count: number;
+    participants_count: number;
+}
+
+export interface RayonListItem {
+    id: string;
+    wilayah_id: string;
+    code: string;
+    name: string;
+    slug: string;
+    region: string | null;
+    color_token: FcColorToken;
+    regular_schedule: string | null;
+    is_active: boolean;
+    leaders: LeaderSummary[];
+    members_count: number;
+    participants_count: number;
+}
+
+export interface CandidateLeaderOption {
+    id: string;
+    member_code: string;
+    name: string;
+    phone: string | null;
+    wilayah_name?: string | null;
+    family_care_name?: string | null;
+    roles_label: string;
+}
+
+export interface CalendarEventItem {
+    id: string;
+    kind: 'event' | 'birthday';
+    title: string;
+    date: string;
+    time_label: string | null;
+    end_time_label?: string | null;
+    wilayah_code?: string | null;
+    wilayah_name?: string | null;
+    family_care_id: string;
+    family_care_code: string;
+    family_care_name: string;
+    color_token: FcColorToken;
+    status?: EventStatusValue;
+    status_label?: string;
+    location?: string | null;
+    event_type_name?: string | null;
+    present_count?: number;
+    event_url?: string | null;
+    role_label?: string;
+    phone?: string | null;
+    whatsapp_url?: string | null;
+    is_participant?: boolean;
+    age?: number | null;
+}
+
+export interface EventTypeItem {
+    id: string;
+    name: string;
+    is_active: boolean;
+    events_count?: number;
+}
+
+export interface EventSummaryItem {
+    id: string;
+    title: string;
+    event_type_id: string | null;
+    event_type_name: string;
+    status: EventStatusValue;
+    status_label: string;
+    scheduled_at: string;
+    event_date_input: string;
+    event_date_formatted: string;
+    duration_minutes: number;
+    location: string | null;
+    description: string | null;
+    devotion_title: string | null;
+    devotion_verses: string[];
+    devotion_content: string | null;
+    poster_url: string | null;
+    gdrive_archive_url: string | null;
+    present_count: number;
+    photos_count: number;
+    feedbacks_count: number;
+    is_pin_active: boolean;
+    feedback_pin: string | null;
+}
+
+export interface EventPhotoItem {
+    id: string;
+    url: string;
+    caption: string | null;
+    sort_order: number;
+}
+
+export interface EventDetailData {
+    id: string;
+    title: string;
+    event_type_id: string | null;
+    event_type_name: string;
+    status: EventStatusValue;
+    status_label: string;
+    is_locked: boolean;
+    scheduled_at: string;
+    scheduled_at_input: string;
+    event_date_formatted: string;
+    duration_minutes: number;
+    location: string | null;
+    description: string | null;
+    devotion_title: string | null;
+    devotion_verses: string[];
+    devotion_content: string | null;
+    poster_url: string | null;
+    gdrive_archive_url: string | null;
+    share_url: string;
+    photos: EventPhotoItem[];
+}
+
+export interface AttendanceMemberItem {
+    user_id: string;
+    member_code: string;
+    name: string;
+    phone: string | null;
+    birth_date_formatted: string | null;
+    role: AppRoleValue;
+    role_label: string;
+    status: AttendanceStatusValue | null;
+    checked_in_at_formatted: string | null;
+}
+
+export interface AttendanceSummaryCounts {
+    present: number;
+    absent: number;
+    excused: number;
+    unmarked: number;
+}
+
+export interface FeedbackItem {
+    id: string;
+    event_id?: string;
+    event_title?: string;
+    event_type_label?: string;
+    event_date?: string;
+    word_understanding: WordUnderstandingValue;
+    word_understanding_label: string;
+    word_explanation: string | null;
+    atmosphere_feeling: AtmosphereFeelingValue;
+    atmosphere_feeling_label: string;
+    atmosphere_explanation: string | null;
+    suggestion_critique: string | null;
+    needs_prayer_care: boolean;
+    prayer_request: string | null;
+    contact_name: string | null;
+    contact_info: string | null;
+    is_reviewed: boolean;
+    created_at_human: string;
+    created_at_formatted: string;
+}
+
+export interface EventFeedbackTabPayload {
+    feedback_pin: string | null;
+    pin_expires_at: string | null;
+    pin_expires_formatted: string | null;
+    pin_expires_human: string | null;
+    is_pin_active: boolean;
+    feedback_url: string | null;
+    summary: {
+        total: number;
+        unreviewed_count: number;
+        prayer_care_count: number;
+        critique_count: number;
+    };
+    items: FeedbackItem[];
+}
+
+export interface ReadyAttendanceEvent {
+    id: string;
+    title: string;
+    event_type_name: string;
+    event_date_formatted: string;
+    location: string | null;
+    present_count: number;
+    attendance_url: string;
+}
+
+export interface ReadyFeedbackEvent {
+    id: string;
+    title: string;
+    event_type_name: string;
+    event_date_formatted: string;
+    feedback_pin: string | null;
+    is_pin_active: boolean;
+    pin_expires_human: string | null;
+    feedbacks_count: number;
+    feedback_tab_url: string;
+    guest_portal_url: string | null;
+}
+
+export interface MemberDirectoryItem {
+    id: string;
+    member_code: string;
+    name: string;
+    phone: string | null;
+    email: string | null;
+    birth_date: string | null;
+    birth_date_formatted: string | null;
+    joined_at: string | null;
+    joined_at_formatted: string;
+    wilayah_id: string | null;
+    wilayah_name: string | null;
+    family_care_id: string | null;
+    family_care_name: string | null;
+    primary_role: AppRoleValue;
+    primary_role_label: string;
+    roles: FormattedRole[];
+    is_fu_team: boolean;
+    has_served_as_rayon_leader: boolean;
+    is_leadership: boolean;
+    is_whitelisted: boolean;
+    is_active: boolean;
+    has_password: boolean;
+    can_edit: boolean;
+    can_reset_password: boolean;
+}

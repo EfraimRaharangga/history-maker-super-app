@@ -1,0 +1,82 @@
+# Changelog
+
+All notable changes to **History Maker Super App** are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Every code, schema, configuration, UI, or documentation change MUST append an entry here per [`AGENTS.md`](AGENTS.md).
+
+---
+
+## [Unreleased]
+
+---
+
+## [0.2.0] - 2026-12-23 — 3-Level Hierarchy, Done Event Locking, 4-Dimension Feedback & Tiered Directory
+
+### Added
+- **3-Level FC Hierarchy (`Head Depart FC` → `Leader Wilayah FC` → `Leader Rayon FC`):**
+  - Added `wilayahs` table, `App\Models\Wilayah`, and nullable `wilayah_id` + `has_served_as_rayon_leader` columns (`database/migrations/2026_12_23_000001_create_wilayahs_and_upgrade_fc_hierarchy.php`).
+  - Added `Leader Wilayah FC` dashboard at `/wilayah` (`WilayahAnalyticsService`, `WilayahDashboardController`, `pages/Wilayah/Dashboard.tsx`, `RayonManagerSection.tsx`) with Rayon CRUD, leader assignment/revocation/password reset, calendar, 4 comparative charts, and Top 5 Rayon leaderboard.
+  - Added `WilayahManagementAction` and `WilayahManagementController` enforcing that only users who currently serve or previously served as `Leader Rayon FC` can be promoted to `Leader Wilayah FC`.
+  - Added `EnsureLeaderWilayahOrHead` and `EnsureCanManageMembers` middleware.
+  - Added `tests/Feature/WilayahAndRayonHierarchyTest.php`.
+- **4-Dimension Anonymous Feedback Schema:**
+  - Added `App\Enums\WordUnderstanding` and `App\Enums\AtmosphereFeeling` enums with dynamic follow-up prompt copy.
+  - Added migration `2026_12_23_000002_redesign_feedbacks_table_remove_star_rating.php` replacing `rating`/`category`/`message` with `word_understanding`, `word_explanation`, `atmosphere_feeling`, `atmosphere_explanation`, `suggestion_critique`, and `prayer_request`.
+  - Added dimension breakdown bars and underline filter tabs (`Semua`, `Firman`, `Penerimaan`, `Saran & Kritik`, `Prayer & Care`) on `/feedback-data` (`FeedbackDataController`, `pages/FeedbackData/Index.tsx`).
+- **Header, Footer & App Version:**
+  - Added `'version' => env('APP_VERSION', '0.2.0')` in `config/app.php` shared via `HandleInertiaRequests` alongside `auth.unreviewedFeedbackCount`.
+  - Added role/Wilayah/Rayon header context, amber unread Feedback indicator dot for `Leader Rayon FC`, desktop Radix `DropdownMenu` account menu, and global footer displaying History Maker branding, quick links, and `v{appVersion}` (`resources/js/layouts/AuthenticatedLayout.tsx`).
+
+### Changed
+- **Event Status Lifecycle & Immutability (`/events`):**
+  - Renamed `EventStatus` strictly to `Draft`, `Published`, and `Done` (removed parenthetical descriptions).
+  - Enforced `scheduled_at >= now()` when creating new events (`EventController::store`, `min` attribute on `pages/Events/Index.tsx`).
+  - Enabled highlight photo uploads while `Published` (`EventController::uploadPhotos`, `ManageEventTab.tsx`).
+  - Added Radix confirmation dialog before changing status to `Done`, and enforced permanent read-only lock (`403` on all backend mutations, read-only banner and disabled inputs on `Show.tsx`, `AttendanceTab.tsx`, `FeedbackTab.tsx`, `ManageEventTab.tsx`).
+- **Tiered Member Directory (`/members`):**
+  - Opened `/members` to `Head Depart FC`, `Leader Wilayah FC`, and `Leader Rayon FC` with explicit scope isolation, Wilayah/Rayon filters and transfers, `Leader Wilayah FC` / `Leader Rayon FC` promotions, Head-only bootstrap `has_served_as_rayon_leader` & `is_fu_team` toggles, and tiered password resets (`MemberManagementController`, `pages/Members/Index.tsx`).
+- **Head & Lead Dashboards:**
+  - Upgraded `/head` (`HeadFcAnalyticsService`, `HeadDashboardController`, `pages/Head/Dashboard.tsx`, `WilayahManagerSection.tsx`) to aggregate across Wilayahs and Rayons with `COUNT(DISTINCT)` and `Top 5 Wilayah`.
+  - Upgraded `/lead` (`LeadFcAnalyticsService`, `LeadDashboardController`, `pages/Lead/Dashboard.tsx`) to support `Head Depart FC` and `Leader Wilayah FC` switchers while removing star-rating progression charts.
+- **Terminology & Seed Data:**
+  - Replaced `leader_fc` with `leader_rayon_fc` and removed all `"Co-Leader"` / `"Wakil Leader"` titles across code, seeders, UI, and tests (`AppRole`, `DatabaseSeeder`, `ShepherdRadarService`, `Attendance/Index.tsx`, `auth/login.tsx`, `Profile/Index.tsx`).
+  - Seeded 8 Wilayahs, 16 Rayons (`FC-1A`–`FC-8B`), and updated demo accounts (`HM-HEAD-01`, `HM-LW-01`, `HM-LR-01`, `HM-LR-02`, `HM-M1-01`, `HM-FU-01`).
+- **Documentation & Tests:**
+  - Updated all 6 existing feature tests to match the v0.2.0 schema, routes, and permissions (`17` Pest tests, `296` assertions).
+  - Synced `AGENTS.md`, `README.md`, `docs/ARCHITECTURE.md`, and `docs/DESIGN.md`.
+
+### Fixed
+- Fixed `AttendanceAnalyticsController` calling stale `$actor->canManageOwnFamilyCare()` instead of `$actor->canManageOwnRayon()`.
+
+### Removed
+- Removed star rating columns, `FeedbackCategory` enum, rating progression chart on `/lead`, and `FamilyCareManagementController` / `FamilyCareManagerSection.tsx` (replaced by `WilayahManagementController` & `WilayahManagerSection.tsx` + `RayonManagementController` & `RayonManagerSection.tsx`).
+- Removed `"Co-Leader"` / `"Wakil Leader"` labels and Unicode emoji from `Events/Show.tsx` WhatsApp share template.
+
+---
+
+## [0.1.0] - 2026-12-22 — Initial Family Care (FC) Platform Release (Phases 0–6)
+
+### Added
+- **Phase 0 — Stack & cPanel-Native Foundation:**
+  - Scaffolded application on **PHP 8.4**, **Laravel 13**, **Inertia.js v3**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **shadcn/ui (Radix)**, **Recharts**, **TanStack Table v9**, **`date-fns` v4**, **Spatie Permission v8**, **Spatie Activitylog v5**, and **Pest v4**.
+  - Configured Calm Editorial Warm Neutral theme tokens (`resources/css/app.css`), `Asia/Jakarta` timezone, `id` locale, cPanel-native database drivers (`sessions`, `cache`, `jobs`), and History Maker brand assets (`public/img/logoHM.png`).
+  - Enabled `Model::preventLazyLoading(! app()->isProduction())` in `AppServiceProvider`.
+- **Phase 1 — UUID Database Schema, Multi-Role RBAC & Phone/ID Authentication:**
+  - Created UUID-based migrations for `family_cares`, `users`, `family_care_membership_histories`, `event_types`, `events`, `event_photos`, `event_attendances`, `feedbacks` (100% anonymous — no `user_id`, IP, or user-agent), and UUID-customized Spatie Permission & Activitylog tables.
+  - Added domain enums (`AppRole`, `EventStatus`, `AttendanceStatus`, `FeedbackCategory`, `MembershipChangeReason`) supporting 5 roles (`head_depart_fc`, `leader_fc`, `member_fc`, `participant`, `fu_team`) with multi-role assignments.
+  - Implemented `PhoneNormalizer` (E.164 `628xxx`), `MemberCodeGenerator` (`HM-YYYY-XXXX`), whitelist login via Phone or Member ID (`LoginRequest`, `AuthenticatedSessionController`, `pages/auth/login.tsx`), and explicit RBAC middleware.
+  - Built `RoleSeeder` and `DatabaseSeeder` seeding FC 1–8 Semarang, multi-role members, participants, FU Team, sample events, attendances, and feedbacks.
+- **Phase 2 — Mobile-First Shell, Profile & Head FC Management:**
+  - Built Mobile-First `AuthenticatedLayout.tsx`, `/profile`, and Head FC management actions/UI.
+- **Phase 3 — Member Directory & 4-Tab Event Hub:**
+  - Built `/members`, `/events`, and `/events/{event}` with PHP GD `< 300KB` image compression, 1-click attendance check-in, and Quick-Add Participant.
+- **Phase 4 — Attendance Analytics, Shepherd Radar & Anonymous Feedback:**
+  - Built `/attendance`, `/feedback-data`, and public `/feedback` portal.
+- **Phase 5 — Mobile-First Editorial Calendar & Lead FC Dashboard:**
+  - Built `CalendarFeedService`, `LeadFcAnalyticsService`, `EditorialCalendar.tsx`, and `/lead`.
+- **Phase 6 — Head Depart FC Command Center & Production Hardening:**
+  - Built `HeadFcAnalyticsService`, `/head`, and hourly expired feedback PIN cleanup scheduler in `routes/console.php`.
+- Project documentation suite in English: `README.md`, `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, and `CHANGELOG.md`.
+
+### Removed
+- Pruned unused Laravel React starter-kit scaffolding to keep the codebase clean and cPanel-native.

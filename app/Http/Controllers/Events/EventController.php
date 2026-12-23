@@ -1,0 +1,703 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Events;
+
+use App\Actions\Events\GenerateEventPinAction;
+use App\Actions\Media\CompressEventImageAction;
+use App\Enums\AppRole;
+use App\Enums\AttendanceStatus;
+use App\Enums\EventStatus;
+use App\Enums\MembershipChangeReason;
+use App\Http\Controllers\Controller;
+use App\Models\Event;
+use App\Models\EventAttendance;
+use App\Models\EventPhoto;
+use App\Models\EventType;
+use App\Models\FamilyCare;
+use App\Models\FamilyCareMembershipHistory;
+use App\Models\Feedback;
+use App\Models\User;
+use App\Support\MemberCodeGenerator;
+use App\Support\PhoneNormalizer;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class EventController extends Controller
+{
+    private function ensureSameFamilyCare(Request $request, Event $event): void
+    {
+        $user = $request->user();
+        abort_unless($user !== null && $user->family_care_id === $event->family_care_id, 404);
+    }
+
+    private function ensureNotDone(Event $event): void
+    {
+        abort_if(
+            $event->isDone(),
+            403,
+            'Acara yang sudah berstatus Done bersifat permanen dan tidak dapat diubah lagi.'
+        );
+    }
+
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+        abort_unless($user !== null && $user->family_care_id !== null, 403);
+
+        $fcId = (string) $user->family_care_id;
+        $fc = FamilyCare::query()->findOrFail($fcId);
+        $canManage = $user->canManageOwnRayon();
+
+        $eventTypeFilter = (string) $request->query('event_type_id', 'all');
+        $searchFilter = trim((string) $request->query('search', ''));
+
+        $eventsQuery = Event::query()
+            ->forFamilyCare($fcId)
+            ->with(['eventType'])
+            ->withCount([
+                'attendances as present_count' => static fn ($q) => $q->where('status', AttendanceStatus::Present->value),
+                'photos',
+                'feedbacks',
+            ]);
+
+        if (! $canManage) {
+            $eventsQuery->whereIn('status', [
+                EventStatus::Published->value,
+                EventStatus::Done->value,
+            ]);
+        }
+
+        if ($eventTypeFilter !== 'all' && Str::isUuid($eventTypeFilter)) {
+            $eventsQuery->where('event_type_id', $eventTypeFilter);
+        }
+
+        if ($searchFilter !== '') {
+            $eventsQuery->where(static function ($q) use ($searchFilter): void {
+                $q->where('title', 'like', "%{$searchFilter}%")
+                    ->orWhere('location', 'like', "%{$searchFilter}%")
+                    ->orWhere('description', 'like', "%{$searchFilter}%");
+            });
+        }
+
+        $allEvents = $eventsQuery->get();
+
+        $mapEvent = static fn (Event $event): array => [
+            'id' => $event->id,
+            'title' => $event->title,
+            'event_type_id' => $event->event_type_id,
+            'event_type_name' => $event->eventTypeName(),
+            'status' => $event->status->value,
+            'status_label' => $event->status->label(),
+            'scheduled_at' => $event->scheduled_at->toIso8601String(),
+            'event_date_input' => $event->scheduled_at->format('Y-m-d\TH:i'),
+            'event_date_formatted' => $event->scheduled_at->translatedFormat('d M Y · H:i').' WIB',
+            'duration_minutes' => $event->duration_minutes,
+            'location' => $event->location,
+            'description' => $event->description,
+            'devotion_title' => $event->devotion_title,
+            'devotion_verses' => array_values($event->devotion_verses ?? []),
+            'devotion_content' => $event->devotion_content,
+            'poster_url' => $event->posterUrl(),
+            'gdrive_archive_url' => $event->gdrive_archive_url,
+            'present_count' => (int) $event->present_count,
+            'photos_count' => (int) $event->photos_count,
+            'feedbacks_count' => $canManage ? (int) $event->feedbacks_count : 0,
+            'is_pin_active' => $canManage ? $event->isPinActive() : false,
+            'feedback_pin' => $canManage ? $event->feedback_pin : null,
+        ];
+
+        $upcomingEvents = $allEvents
+            ->filter(static fn (Event $e): bool => $e->status !== EventStatus::Done)
+            ->sortBy('scheduled_at')
+            ->values()
+            ->map($mapEvent)
+            ->all();
+
+        $doneEvents = $allEvents
+            ->filter(static fn (Event $e): bool => $e->status === EventStatus::Done)
+            ->sortByDesc('scheduled_at')
+            ->values()
+            ->map($mapEvent)
+            ->all();
+
+        $allEventTypes = EventType::query()
+            ->forFamilyCare($fcId)
+            ->withCount('events')
+            ->orderByDesc('is_active')
+            ->orderBy('name')
+            ->get()
+            ->map(static fn (EventType $t): array => [
+                'id' => $t->id,
+                'name' => $t->name,
+                'is_active' => $t->is_active,
+                'events_count' => (int) $t->events_count,
+            ])
+            ->all();
+
+        $activeEventTypes = array_values(array_filter(
+            $allEventTypes,
+            static fn (array $t): bool => $t['is_active'] === true
+        ));
+
+        return Inertia::render('Events/Index', [
+            'familyCareName' => $fc->name,
+            'upcomingEvents' => $upcomingEvents,
+            'doneEvents' => $doneEvents,
+            'activeEventTypes' => $activeEventTypes,
+            'allEventTypes' => $canManage ? $allEventTypes : $activeEventTypes,
+            'canManageEvents' => $canManage,
+            'filters' => [
+                'event_type_id' => $eventTypeFilter,
+                'search' => $searchFilter,
+            ],
+        ]);
+    }
+
+    public function store(
+        Request $request,
+        GenerateEventPinAction $pinAction,
+        CompressEventImageAction $compressor
+    ): RedirectResponse {
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canManageOwnRayon(), 403);
+        $fcId = (string) $actor->family_care_id;
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:160'],
+            'event_type_id' => [
+                'required',
+                'uuid',
+                Rule::exists('event_types', 'id')->where('family_care_id', $fcId),
+            ],
+            'status' => ['nullable', 'string', Rule::in([EventStatus::Draft->value, EventStatus::Published->value])],
+            'scheduled_at' => ['required', 'date', 'after_or_equal:now'],
+            'duration_minutes' => ['nullable', 'integer', 'min:15', 'max:720'],
+            'location' => ['nullable', 'string', 'max:180'],
+            'description' => ['nullable', 'string', 'max:3000'],
+            'gdrive_archive_url' => ['nullable', 'url', 'max:500'],
+            'poster' => ['nullable', 'image', 'max:8192'],
+        ], [
+            'scheduled_at.after_or_equal' => 'Tanggal dan jam acara tidak boleh di masa lalu.',
+        ]);
+
+        $status = EventStatus::tryFrom((string) ($validated['status'] ?? EventStatus::Draft->value)) ?? EventStatus::Draft;
+        $pin = $status->acceptsFeedback() ? $pinAction->execute(4) : null;
+
+        $posterPath = null;
+        if ($request->hasFile('poster')) {
+            $posterPath = $compressor->execute($request->file('poster'), $fcId, 'poster');
+        }
+
+        $event = Event::query()->create([
+            'family_care_id' => $fcId,
+            'event_type_id' => (string) $validated['event_type_id'],
+            'title' => trim((string) $validated['title']),
+            'status' => $status,
+            'scheduled_at' => Carbon::parse((string) $validated['scheduled_at']),
+            'duration_minutes' => (int) ($validated['duration_minutes'] ?? 90),
+            'location' => ! empty($validated['location']) ? trim((string) $validated['location']) : 'Basecamp History Maker',
+            'description' => ! empty($validated['description']) ? trim((string) $validated['description']) : null,
+            'poster_path' => $posterPath,
+            'gdrive_archive_url' => ! empty($validated['gdrive_archive_url']) ? trim((string) $validated['gdrive_archive_url']) : null,
+            'feedback_pin' => $pin,
+            'pin_expires_at' => $pin !== null ? now()->addHours(24) : null,
+            'created_by' => $actor->id,
+        ]);
+
+        return redirect()
+            ->route('events.show', ['event' => $event->id])
+            ->with('status', "Acara \"{$event->title}\" berhasil dibuat.");
+    }
+
+    public function show(Request $request, Event $event): Response
+    {
+        $this->ensureSameFamilyCare($request, $event);
+
+        $user = $request->user();
+        abort_unless($user !== null, 403);
+        $canManage = $user->canManageOwnRayon();
+
+        if (! $canManage && ! $event->status->isVisibleToMember()) {
+            abort(403, 'Acara berstatus Draft hanya dapat dilihat oleh Leader Rayon FC.');
+        }
+
+        $event->load(['eventType', 'photos', 'familyCare']);
+        $fc = $event->familyCare;
+
+        $requestedTab = (string) $request->query('tab', 'detail');
+        $isDraft = $event->status === EventStatus::Draft;
+        $allowedTabs = ['detail'];
+        if ($canManage) {
+            if (! $isDraft) {
+                $allowedTabs[] = 'attendance';
+                $allowedTabs[] = 'feedback';
+            }
+            $allowedTabs[] = 'manage';
+        }
+        $activeTab = in_array($requestedTab, $allowedTabs, true) ? $requestedTab : 'detail';
+
+        View::share('ogMeta', [
+            'title' => $event->title.' — '.($fc?->name ?? 'Rayon FC'),
+            'description' => $event->description
+                ? Str::limit(strip_tags($event->description), 150)
+                : sprintf('%s · %s WIB', $event->eventTypeName(), $event->scheduled_at->translatedFormat('d M Y H:i')),
+            'image' => $event->posterUrl() ?? url('/img/logoHM.png'),
+            'url' => route('events.show', ['event' => $event->id]),
+        ]);
+
+        $attendanceMembers = [];
+        $attendanceSummary = ['present' => 0, 'absent' => 0, 'excused' => 0, 'unmarked' => 0];
+        if ($canManage) {
+            $existingAttendances = $event->attendances()->get()->keyBy('user_id');
+
+            $fcUsers = User::query()
+                ->forFamilyCare($event->family_care_id)
+                ->where('is_active', true)
+                ->with('roles')
+                ->orderBy('name')
+                ->get()
+                ->sortBy(static function (User $u): string {
+                    $rank = $u->isLeaderRayonFc() ? '1' : ($u->isMemberFc() ? '2' : '3');
+
+                    return $rank.'_'.mb_strtolower($u->name);
+                })
+                ->values();
+
+            foreach ($fcUsers as $member) {
+                $record = $existingAttendances->get($member->id);
+                $statusVal = $record?->status?->value;
+
+                if ($statusVal === 'present') {
+                    $attendanceSummary['present']++;
+                } elseif ($statusVal === 'absent') {
+                    $attendanceSummary['absent']++;
+                } elseif ($statusVal === 'excused') {
+                    $attendanceSummary['excused']++;
+                } else {
+                    $attendanceSummary['unmarked']++;
+                }
+
+                $tierRole = $member->fcTierRole();
+                $attendanceMembers[] = [
+                    'user_id' => $member->id,
+                    'member_code' => $member->member_code,
+                    'name' => $member->name,
+                    'phone' => $member->phone,
+                    'birth_date_formatted' => $member->birth_date?->translatedFormat('d M Y'),
+                    'role' => $tierRole->value,
+                    'role_label' => $tierRole->label(),
+                    'status' => $statusVal,
+                    'checked_in_at_formatted' => $record?->checked_in_at?->format('H:i') ? $record->checked_in_at->format('H:i').' WIB' : null,
+                ];
+            }
+        }
+
+        $feedbackPayload = null;
+        if ($canManage) {
+            $feedbacks = $event->feedbacks()
+                ->orderBy('is_reviewed')
+                ->orderByDesc('needs_prayer_care')
+                ->orderByDesc('created_at')
+                ->get();
+
+            $feedbackPayload = [
+                'feedback_pin' => $event->feedback_pin,
+                'pin_expires_at' => $event->pin_expires_at?->toIso8601String(),
+                'pin_expires_formatted' => $event->pin_expires_at?->translatedFormat('d M Y, H:i') ? $event->pin_expires_at->translatedFormat('d M Y, H:i').' WIB' : null,
+                'pin_expires_human' => $event->pin_expires_at?->diffForHumans(),
+                'is_pin_active' => $event->isPinActive(),
+                'feedback_url' => $event->feedback_pin ? url('/feedback?pin='.$event->feedback_pin) : null,
+                'summary' => [
+                    'total' => $feedbacks->count(),
+                    'unreviewed_count' => $feedbacks->where('is_reviewed', false)->count(),
+                    'prayer_care_count' => $feedbacks->where('needs_prayer_care', true)->count(),
+                    'critique_count' => $feedbacks->filter(static fn (Feedback $fb): bool => ! empty(trim((string) $fb->suggestion_critique)))->count(),
+                ],
+                'items' => $feedbacks->map(static fn (Feedback $fb): array => [
+                    'id' => $fb->id,
+                    'word_understanding' => $fb->word_understanding->value,
+                    'word_understanding_label' => $fb->word_understanding->label(),
+                    'word_explanation' => $fb->word_explanation,
+                    'atmosphere_feeling' => $fb->atmosphere_feeling->value,
+                    'atmosphere_feeling_label' => $fb->atmosphere_feeling->label(),
+                    'atmosphere_explanation' => $fb->atmosphere_explanation,
+                    'suggestion_critique' => $fb->suggestion_critique,
+                    'needs_prayer_care' => $fb->needs_prayer_care,
+                    'prayer_request' => $fb->prayer_request,
+                    'contact_name' => $fb->contact_name,
+                    'contact_info' => $fb->contact_info,
+                    'is_reviewed' => $fb->is_reviewed,
+                    'created_at_human' => $fb->created_at?->diffForHumans() ?? 'Baru saja',
+                    'created_at_formatted' => $fb->created_at?->translatedFormat('d M Y · H:i').' WIB',
+                ])->values()->all(),
+            ];
+        }
+
+        $eventTypes = $canManage
+            ? EventType::query()
+                ->forFamilyCare($event->family_care_id)
+                ->where(static function ($q) use ($event): void {
+                    $q->where('is_active', true)->orWhere('id', $event->event_type_id);
+                })
+                ->orderBy('name')
+                ->get()
+                ->map(static fn (EventType $t): array => [
+                    'id' => $t->id,
+                    'name' => $t->name,
+                    'is_active' => $t->is_active,
+                ])
+                ->all()
+            : [];
+
+        return Inertia::render('Events/Show', [
+            'familyCareName' => $fc?->name ?? 'Rayon FC',
+            'event' => [
+                'id' => $event->id,
+                'title' => $event->title,
+                'event_type_id' => $event->event_type_id,
+                'event_type_name' => $event->eventTypeName(),
+                'status' => $event->status->value,
+                'status_label' => $event->status->label(),
+                'is_locked' => $event->isDone(),
+                'scheduled_at' => $event->scheduled_at->toIso8601String(),
+                'scheduled_at_input' => $event->scheduled_at->format('Y-m-d\TH:i'),
+                'event_date_formatted' => $event->scheduled_at->translatedFormat('d M Y · H:i').' WIB',
+                'duration_minutes' => $event->duration_minutes,
+                'location' => $event->location,
+                'description' => $event->description,
+                'devotion_title' => $event->devotion_title,
+                'devotion_verses' => array_values($event->devotion_verses ?? []),
+                'devotion_content' => $event->devotion_content,
+                'poster_url' => $event->posterUrl(),
+                'gdrive_archive_url' => $event->gdrive_archive_url,
+                'share_url' => route('events.show', ['event' => $event->id]),
+                'photos' => $event->photos->map(static fn (EventPhoto $p): array => [
+                    'id' => $p->id,
+                    'url' => $p->photoUrl(),
+                    'caption' => $p->caption,
+                    'sort_order' => $p->sort_order,
+                ])->values()->all(),
+            ],
+            'activeTab' => $activeTab,
+            'canManageEvents' => $canManage,
+            'attendanceMembers' => $attendanceMembers,
+            'attendanceSummary' => $attendanceSummary,
+            'feedbackData' => $feedbackPayload,
+            'eventTypes' => $eventTypes,
+            'maxHighlightPhotos' => EventPhoto::MAX_PHOTOS_PER_EVENT,
+        ]);
+    }
+
+    public function update(
+        Request $request,
+        Event $event,
+        GenerateEventPinAction $pinAction,
+        CompressEventImageAction $compressor
+    ): RedirectResponse {
+        $this->ensureSameFamilyCare($request, $event);
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canManageOwnRayon(), 403);
+        $this->ensureNotDone($event);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:160'],
+            'event_type_id' => [
+                'required',
+                'uuid',
+                Rule::exists('event_types', 'id')->where('family_care_id', $event->family_care_id),
+            ],
+            'status' => ['required', 'string', Rule::in([EventStatus::Draft->value, EventStatus::Published->value, EventStatus::Done->value])],
+            'scheduled_at' => ['required', 'date'],
+            'duration_minutes' => ['nullable', 'integer', 'min:15', 'max:720'],
+            'location' => ['nullable', 'string', 'max:180'],
+            'description' => ['nullable', 'string', 'max:3000'],
+            'gdrive_archive_url' => ['nullable', 'url', 'max:500'],
+            'devotion_title' => ['nullable', 'string', 'max:180'],
+            'devotion_verses' => ['nullable', 'array'],
+            'devotion_verses.*' => ['nullable', 'string', 'max:100'],
+            'devotion_content' => ['nullable', 'string', 'max:5000'],
+            'poster' => ['nullable', 'image', 'max:8192'],
+            'remove_poster' => ['nullable', 'boolean'],
+        ]);
+
+        $newStatus = EventStatus::from((string) $validated['status']);
+        $posterPath = $event->poster_path;
+
+        if ($request->boolean('remove_poster') && $posterPath !== null) {
+            $compressor->deleteIfExists($posterPath);
+            $posterPath = null;
+        }
+
+        if ($request->hasFile('poster')) {
+            $compressor->deleteIfExists($posterPath);
+            $posterPath = $compressor->execute($request->file('poster'), $event->family_care_id, 'poster');
+        }
+
+        $verses = array_values(array_filter(
+            array_map(static fn (mixed $v): string => trim((string) $v), $validated['devotion_verses'] ?? []),
+            static fn (string $v): bool => $v !== ''
+        ));
+
+        $payload = [
+            'title' => trim((string) $validated['title']),
+            'event_type_id' => (string) $validated['event_type_id'],
+            'status' => $newStatus,
+            'scheduled_at' => Carbon::parse((string) $validated['scheduled_at']),
+            'duration_minutes' => (int) ($validated['duration_minutes'] ?? $event->duration_minutes ?? 90),
+            'location' => ! empty($validated['location']) ? trim((string) $validated['location']) : null,
+            'description' => ! empty($validated['description']) ? trim((string) $validated['description']) : null,
+            'poster_path' => $posterPath,
+            'gdrive_archive_url' => ! empty($validated['gdrive_archive_url']) ? trim((string) $validated['gdrive_archive_url']) : null,
+            'devotion_title' => ! empty($validated['devotion_title']) ? trim((string) $validated['devotion_title']) : null,
+            'devotion_verses' => $verses !== [] ? $verses : null,
+            'devotion_content' => ! empty($validated['devotion_content']) ? trim((string) $validated['devotion_content']) : null,
+        ];
+
+        if ($newStatus === EventStatus::Published && ! $event->isPinActive()) {
+            $payload['feedback_pin'] = $pinAction->execute(4);
+            $payload['pin_expires_at'] = now()->addHours(24);
+        } elseif ($newStatus === EventStatus::Done) {
+            $payload['pin_expires_at'] = null;
+        }
+
+        $event->update($payload);
+
+        $statusMessage = $newStatus === EventStatus::Done
+            ? "Acara \"{$event->title}\" ditandai Done dan telah dikunci secara permanen."
+            : "Detail acara \"{$event->title}\" berhasil diperbarui.";
+
+        return redirect()
+            ->route('events.show', ['event' => $event->id, 'tab' => $newStatus === EventStatus::Done ? 'detail' : 'manage'])
+            ->with('status', $statusMessage);
+    }
+
+    public function uploadPhotos(
+        Request $request,
+        Event $event,
+        CompressEventImageAction $compressor
+    ): RedirectResponse {
+        $this->ensureSameFamilyCare($request, $event);
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canManageOwnRayon(), 403);
+        $this->ensureNotDone($event);
+
+        if ($event->status !== EventStatus::Published) {
+            return redirect()->back()->withErrors([
+                'photos' => 'Foto highlight dapat diunggah saat acara berstatus Published.',
+            ]);
+        }
+
+        $request->validate([
+            'photos' => ['required', 'array', 'min:1', 'max:4'],
+            'photos.*' => ['required', 'image', 'max:8192'],
+            'captions' => ['nullable', 'array'],
+            'captions.*' => ['nullable', 'string', 'max:180'],
+        ]);
+
+        $existingCount = $event->photos()->count();
+        $uploadedFiles = $request->file('photos', []);
+        $captions = $request->input('captions', []);
+
+        if (($existingCount + count($uploadedFiles)) > EventPhoto::MAX_PHOTOS_PER_EVENT) {
+            return redirect()->back()->withErrors([
+                'photos' => 'Maksimal '.EventPhoto::MAX_PHOTOS_PER_EVENT.' foto highlight per acara.',
+            ]);
+        }
+
+        $nextOrder = ((int) $event->photos()->max('sort_order')) + 1;
+        foreach ($uploadedFiles as $idx => $file) {
+            $path = $compressor->execute($file, $event->family_care_id, 'highlight');
+            $caption = isset($captions[$idx]) && trim((string) $captions[$idx]) !== ''
+                ? trim((string) $captions[$idx])
+                : null;
+
+            EventPhoto::query()->create([
+                'family_care_id' => $event->family_care_id,
+                'event_id' => $event->id,
+                'photo_path' => $path,
+                'caption' => $caption,
+                'sort_order' => $nextOrder++,
+            ]);
+        }
+
+        return redirect()
+            ->route('events.show', ['event' => $event->id, 'tab' => 'manage'])
+            ->with('status', count($uploadedFiles).' foto highlight berhasil diunggah (< 300KB).');
+    }
+
+    public function destroyPhoto(
+        Request $request,
+        Event $event,
+        EventPhoto $photo,
+        CompressEventImageAction $compressor
+    ): RedirectResponse {
+        $this->ensureSameFamilyCare($request, $event);
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canManageOwnRayon() && $photo->event_id === $event->id, 403);
+        $this->ensureNotDone($event);
+
+        $compressor->deleteIfExists($photo->photo_path);
+        $photo->delete();
+
+        return redirect()
+            ->route('events.show', ['event' => $event->id, 'tab' => 'manage'])
+            ->with('status', 'Foto highlight berhasil dihapus.');
+    }
+
+    public function saveAttendance(Request $request, Event $event): RedirectResponse
+    {
+        $this->ensureSameFamilyCare($request, $event);
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canManageOwnRayon(), 403);
+        $this->ensureNotDone($event);
+        abort_unless($event->status === EventStatus::Published, 403);
+
+        $validated = $request->validate([
+            'records' => ['required', 'array', 'min:1'],
+            'records.*.user_id' => [
+                'required',
+                'uuid',
+                Rule::exists('users', 'id')->where('family_care_id', $event->family_care_id),
+            ],
+            'records.*.status' => ['required', 'string', Rule::in(['present', 'absent', 'excused'])],
+        ]);
+
+        foreach ($validated['records'] as $record) {
+            $status = (string) $record['status'];
+            EventAttendance::query()->updateOrCreate(
+                [
+                    'event_id' => $event->id,
+                    'user_id' => (string) $record['user_id'],
+                ],
+                [
+                    'family_care_id' => $event->family_care_id,
+                    'status' => $status,
+                    'checked_in_by' => $actor->id,
+                    'checked_in_at' => $status === 'present' ? now() : null,
+                ]
+            );
+        }
+
+        return redirect()
+            ->route('events.show', ['event' => $event->id, 'tab' => 'attendance'])
+            ->with('status', 'Kehadiran berhasil disimpan.');
+    }
+
+    public function destroyAttendance(Request $request, Event $event, User $user): RedirectResponse
+    {
+        $this->ensureSameFamilyCare($request, $event);
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canManageOwnRayon(), 403);
+        $this->ensureNotDone($event);
+        abort_unless($event->status === EventStatus::Published, 403);
+
+        EventAttendance::query()
+            ->where('event_id', $event->id)
+            ->where('user_id', $user->id)
+            ->delete();
+
+        return redirect()
+            ->route('events.show', ['event' => $event->id, 'tab' => 'attendance'])
+            ->with('status', "Catatan kehadiran {$user->name} dibatalkan.");
+    }
+
+    public function quickAddParticipant(Request $request, Event $event): RedirectResponse
+    {
+        $this->ensureSameFamilyCare($request, $event);
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canManageOwnRayon(), 403);
+        $this->ensureNotDone($event);
+        abort_unless($event->status === EventStatus::Published, 403);
+
+        $event->loadMissing('familyCare');
+
+        $request->merge([
+            'phone' => PhoneNormalizer::normalize($request->input('phone')),
+        ]);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['nullable', 'string', 'max:24', Rule::unique('users', 'phone')],
+            'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'mark_present' => ['nullable', 'boolean'],
+        ], [
+            'phone.unique' => 'Nomor HP ini sudah terdaftar di direktori. Cari namanya di kolom pencarian absensi.',
+        ]);
+
+        $participant = User::query()->create([
+            'wilayah_id' => $event->familyCare?->wilayah_id,
+            'family_care_id' => $event->family_care_id,
+            'member_code' => MemberCodeGenerator::generate(),
+            'name' => trim((string) $validated['name']),
+            'phone' => $validated['phone'] ?? null,
+            'email' => null,
+            'password' => null,
+            'birth_date' => ! empty($validated['birth_date']) ? $validated['birth_date'] : null,
+            'joined_at' => now()->toDateString(),
+            'became_member_at' => null,
+            'has_served_as_rayon_leader' => false,
+            'is_whitelisted' => false,
+            'is_active' => true,
+        ]);
+
+        $participant->syncRoles([AppRole::Participant->value]);
+
+        FamilyCareMembershipHistory::query()->create([
+            'user_id' => $participant->id,
+            'wilayah_id' => $event->familyCare?->wilayah_id,
+            'family_care_id' => $event->family_care_id,
+            'from_role' => null,
+            'to_role' => AppRole::Participant->value,
+            'reason' => MembershipChangeReason::Joined,
+            'effective_date' => now()->toDateString(),
+            'changed_by' => $actor->id,
+        ]);
+
+        if ($request->boolean('mark_present', true)) {
+            EventAttendance::query()->create([
+                'family_care_id' => $event->family_care_id,
+                'event_id' => $event->id,
+                'user_id' => $participant->id,
+                'status' => AttendanceStatus::Present,
+                'checked_in_by' => $actor->id,
+                'checked_in_at' => now(),
+            ]);
+        }
+
+        return redirect()
+            ->route('events.show', ['event' => $event->id, 'tab' => 'attendance'])
+            ->with('status', "Tamu baru \"{$participant->name}\" berhasil didaftarkan sebagai Participant dan dicatat hadir.");
+    }
+
+    public function destroy(
+        Request $request,
+        Event $event,
+        CompressEventImageAction $compressor
+    ): RedirectResponse {
+        $this->ensureSameFamilyCare($request, $event);
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canManageOwnRayon(), 403);
+        $this->ensureNotDone($event);
+
+        $event->load('photos');
+        $compressor->deleteIfExists($event->poster_path);
+        foreach ($event->photos as $photo) {
+            $compressor->deleteIfExists($photo->photo_path);
+        }
+
+        $title = $event->title;
+        $event->delete();
+
+        return redirect()
+            ->route('events.index')
+            ->with('status', "Acara \"{$title}\" telah dihapus.");
+    }
+}

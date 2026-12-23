@@ -1,0 +1,559 @@
+import { Link, router, useForm } from '@inertiajs/react';
+import {
+    ArrowUpRight,
+    KeyRound,
+    Pencil,
+    Plus,
+    UserMinus,
+    UserPlus,
+} from 'lucide-react';
+import * as React from 'react';
+
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { FC_COLOR_OPTIONS, getFcColor } from '@/lib/fc-colors';
+import type {
+    CandidateLeaderOption,
+    FcColorToken,
+    LeaderSummary,
+    WilayahListItem,
+} from '@/types';
+
+interface WilayahManagerSectionProps {
+    wilayahs: WilayahListItem[];
+    eligibleWilayahLeaders: CandidateLeaderOption[];
+}
+
+export function WilayahManagerSection({
+    wilayahs = [],
+    eligibleWilayahLeaders = [],
+}: WilayahManagerSectionProps): React.ReactElement {
+    const [createOpen, setCreateOpen] = React.useState(false);
+    const [editing, setEditing] = React.useState<WilayahListItem | null>(null);
+    const [assignWilayah, setAssignWilayah] = React.useState<WilayahListItem | null>(null);
+    const [resetTarget, setResetTarget] = React.useState<{
+        wilayah: WilayahListItem;
+        leader: LeaderSummary;
+    } | null>(null);
+
+    const createForm = useForm({
+        code: '',
+        name: '',
+        region: '',
+        color_token: 'indigo' as FcColorToken,
+        initial_leader_id: '',
+    });
+
+    const editForm = useForm({
+        code: '',
+        name: '',
+        region: '',
+        color_token: 'indigo' as FcColorToken,
+        is_active: true,
+    });
+
+    const assignForm = useForm({
+        leader_id: '',
+    });
+
+    const resetForm = useForm({
+        password: '',
+        password_confirmation: '',
+    });
+
+    const openEdit = (w: WilayahListItem): void => {
+        setEditing(w);
+        editForm.setData({
+            code: w.code,
+            name: w.name,
+            region: w.region ?? '',
+            color_token: w.color_token,
+            is_active: w.is_active,
+        });
+        editForm.clearErrors();
+    };
+
+    const handleCreate = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        createForm.post(route('head.wilayahs.store'), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setCreateOpen(false);
+                createForm.reset();
+            },
+        });
+    };
+
+    const handleUpdate = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        if (!editing) return;
+        editForm.patch(route('head.wilayahs.update', editing.id), {
+            preserveScroll: true,
+            onSuccess: () => setEditing(null),
+        });
+    };
+
+    const handleAssignLeader = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        if (!assignWilayah) return;
+        assignForm.post(route('head.wilayahs.leaders.assign', assignWilayah.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setAssignWilayah(null);
+                assignForm.reset();
+            },
+        });
+    };
+
+    const handleRevokeLeader = (w: WilayahListItem, leader: LeaderSummary): void => {
+        if (!window.confirm(`Cabut peran Leader Wilayah FC dari ${leader.name} pada ${w.name}?`)) {
+            return;
+        }
+        router.delete(
+            route('head.wilayahs.leaders.revoke', { wilayah: w.id, leader: leader.id }),
+            { preserveScroll: true },
+        );
+    };
+
+    const handleResetPassword = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        if (!resetTarget) return;
+        resetForm.post(
+            route('head.wilayahs.leaders.reset-password', {
+                wilayah: resetTarget.wilayah.id,
+                leader: resetTarget.leader.id,
+            }),
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setResetTarget(null);
+                    resetForm.reset();
+                },
+            },
+        );
+    };
+
+    return (
+        <section className="space-y-5 border-t border-stone-200/80 pt-8">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <p className="font-mono text-[11px] font-medium tracking-wider text-stone-400 uppercase">
+                        Struktur Departemen
+                    </p>
+                    <h2 className="font-heading text-lg font-semibold text-stone-900">
+                        Buat &amp; Kelola Wilayah FC ({wilayahs.length})
+                    </h2>
+                    <p className="text-xs text-stone-500">
+                        Tambahkan Wilayah FC dan tugaskan Leader Wilayah FC. Kandidat wajib pernah atau sedang menjabat sebagai Leader Rayon FC.
+                    </p>
+                </div>
+
+                <Button
+                    type="button"
+                    onClick={() => {
+                        createForm.clearErrors();
+                        setCreateOpen(true);
+                    }}
+                    className="h-10 bg-stone-900 text-white hover:bg-stone-800"
+                >
+                    <Plus className="h-4 w-4" />
+                    <span>Buat Wilayah Baru</span>
+                </Button>
+            </div>
+
+            <div className="divide-y divide-stone-200/70 border-t border-stone-200/70">
+                {wilayahs.map((w) => {
+                    const color = getFcColor(w.color_token);
+
+                    return (
+                        <div
+                            key={w.id}
+                            className="flex flex-col gap-4 py-4 lg:flex-row lg:items-center lg:justify-between"
+                        >
+                            <div className="min-w-0 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color.dot}`} />
+                                    <span className="font-heading text-sm font-semibold text-stone-900">
+                                        {w.name}
+                                    </span>
+                                    <span className="font-mono text-[11px] text-stone-400">
+                                        {w.code}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 text-xs text-stone-500">
+                                        <span
+                                            className={`h-1.5 w-1.5 rounded-full ${
+                                                w.is_active ? 'bg-emerald-500' : 'bg-stone-400'
+                                            }`}
+                                        />
+                                        {w.is_active ? 'Aktif' : 'Nonaktif'}
+                                    </span>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
+                                    {w.region && <span>{w.region}</span>}
+                                    <span aria-hidden="true">·</span>
+                                    <span className="font-mono text-stone-700">
+                                        {w.rayons_count} Rayon · {w.members_count} Anggota · {w.participants_count} Tamu
+                                    </span>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2 pt-1">
+                                    {w.leaders.length === 0 ? (
+                                        <span className="text-xs text-amber-700">
+                                            Belum ada Leader Wilayah FC terhubung
+                                        </span>
+                                    ) : (
+                                        w.leaders.map((leader) => (
+                                            <div
+                                                key={leader.id}
+                                                className="inline-flex items-center gap-1.5 rounded-md bg-stone-100/90 px-2.5 py-1 text-xs text-stone-700"
+                                            >
+                                                <span className="font-medium text-stone-900">
+                                                    {leader.name}
+                                                </span>
+                                                <span className="font-mono text-[10px] text-stone-400">
+                                                    ({leader.member_code})
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        resetForm.reset();
+                                                        resetForm.clearErrors();
+                                                        setResetTarget({ wilayah: w, leader });
+                                                    }}
+                                                    title={`Reset kata sandi ${leader.name}`}
+                                                    className="ml-1 rounded p-0.5 text-stone-400 hover:bg-stone-200/80 hover:text-stone-900"
+                                                >
+                                                    <KeyRound className="h-3 w-3" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRevokeLeader(w, leader)}
+                                                    title={`Cabut peran Leader Wilayah ${leader.name}`}
+                                                    className="rounded p-0.5 text-stone-400 hover:bg-rose-100 hover:text-rose-700"
+                                                >
+                                                    <UserMinus className="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        assignForm.reset();
+                                        assignForm.clearErrors();
+                                        setAssignWilayah(w);
+                                    }}
+                                    className="h-9 bg-white text-xs"
+                                >
+                                    <UserPlus className="h-3.5 w-3.5" />
+                                    <span>Tugaskan Leader Wilayah</span>
+                                </Button>
+
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => openEdit(w)}
+                                    className="h-9 text-xs text-stone-600 hover:bg-stone-100"
+                                >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                    <span>Edit</span>
+                                </Button>
+
+                                <Link
+                                    href={route('wilayah.dashboard', { wilayah_id: w.id })}
+                                    className="inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                                >
+                                    <span>Kelola Rayon</span>
+                                    <ArrowUpRight className="h-3.5 w-3.5" />
+                                </Link>
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Modal: Create Wilayah */}
+            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>Buat Wilayah FC Baru</DialogTitle>
+                        <DialogDescription>
+                            Tambahkan wilayah baru. Penugasan Leader Wilayah FC hanya dapat memilih anggota yang pernah atau sedang menjadi Leader Rayon FC.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={handleCreate} className="space-y-4">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="w-code">Kode</Label>
+                                <Input
+                                    id="w-code"
+                                    required
+                                    value={createForm.data.code}
+                                    onChange={(e) => createForm.setData('code', e.target.value)}
+                                    placeholder="WIL-9"
+                                />
+                                <InputError message={createForm.errors.code} />
+                            </div>
+                            <div className="space-y-1.5 sm:col-span-2">
+                                <Label htmlFor="w-name">Nama Wilayah</Label>
+                                <Input
+                                    id="w-name"
+                                    required
+                                    value={createForm.data.name}
+                                    onChange={(e) => createForm.setData('name', e.target.value)}
+                                    placeholder="Wilayah 9 — Ungaran"
+                                />
+                                <InputError message={createForm.errors.name} />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="w-region">Cakupan Daerah</Label>
+                                <Input
+                                    id="w-region"
+                                    value={createForm.data.region}
+                                    onChange={(e) => createForm.setData('region', e.target.value)}
+                                    placeholder="Ungaran & Bergas"
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="w-color">Warna Kalender</Label>
+                                <select
+                                    id="w-color"
+                                    value={createForm.data.color_token}
+                                    onChange={(e) =>
+                                        createForm.setData('color_token', e.target.value as FcColorToken)
+                                    }
+                                    className="flex h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
+                                >
+                                    {FC_COLOR_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="w-leader">Leader Wilayah FC Awal (Opsional)</Label>
+                            <select
+                                id="w-leader"
+                                value={createForm.data.initial_leader_id}
+                                onChange={(e) =>
+                                    createForm.setData('initial_leader_id', e.target.value)
+                                }
+                                className="flex h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
+                            >
+                                <option value="">-- Pilih nanti --</option>
+                                {eligibleWilayahLeaders.map((cand) => (
+                                    <option key={cand.id} value={cand.id}>
+                                        {cand.name} ({cand.member_code}) · {cand.roles_label}
+                                    </option>
+                                ))}
+                            </select>
+                            <p className="text-[11px] text-stone-400">
+                                Hanya menampilkan anggota dengan riwayat Leader Rayon FC. Untuk data lama, centang riwayat tersebut melalui halaman Anggota (/members).
+                            </p>
+                            <InputError message={createForm.errors.initial_leader_id} />
+                        </div>
+
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+                                Batal
+                            </Button>
+                            <Button type="submit" disabled={createForm.processing}>
+                                Simpan Wilayah
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal: Edit Wilayah */}
+            <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Edit {editing?.name}</DialogTitle>
+                        <DialogDescription>
+                            Perbarui informasi wilayah dan status keaktifan.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleUpdate} className="space-y-4">
+                        <div className="grid grid-cols-3 gap-3">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="ew-code">Kode</Label>
+                                <Input
+                                    id="ew-code"
+                                    required
+                                    value={editForm.data.code}
+                                    onChange={(e) => editForm.setData('code', e.target.value)}
+                                />
+                                <InputError message={editForm.errors.code} />
+                            </div>
+                            <div className="col-span-2 space-y-1.5">
+                                <Label htmlFor="ew-name">Nama Wilayah</Label>
+                                <Input
+                                    id="ew-name"
+                                    required
+                                    value={editForm.data.name}
+                                    onChange={(e) => editForm.setData('name', e.target.value)}
+                                />
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="ew-region">Cakupan Daerah</Label>
+                                <Input
+                                    id="ew-region"
+                                    value={editForm.data.region}
+                                    onChange={(e) => editForm.setData('region', e.target.value)}
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="ew-color">Warna Kalender</Label>
+                                <select
+                                    id="ew-color"
+                                    value={editForm.data.color_token}
+                                    onChange={(e) =>
+                                        editForm.setData('color_token', e.target.value as FcColorToken)
+                                    }
+                                    className="flex h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
+                                >
+                                    {FC_COLOR_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700">
+                            <Checkbox
+                                checked={editForm.data.is_active}
+                                onCheckedChange={(checked) => editForm.setData('is_active', Boolean(checked))}
+                            />
+                            <span>Status Wilayah Aktif</span>
+                        </label>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                                Batal
+                            </Button>
+                            <Button type="submit" disabled={editForm.processing}>
+                                Simpan Perubahan
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal: Assign Leader Wilayah FC */}
+            <Dialog open={assignWilayah !== null} onOpenChange={(open) => !open && setAssignWilayah(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Tugaskan Leader Wilayah</DialogTitle>
+                        <DialogDescription>
+                            Pilih kandidat untuk <strong>{assignWilayah?.name}</strong>. Hanya anggota dengan riwayat pernah menjabat Leader Rayon FC yang memenuhi syarat.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleAssignLeader} className="space-y-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="assign-w-leader">Kandidat Leader Wilayah FC</Label>
+                            <select
+                                id="assign-w-leader"
+                                required
+                                value={assignForm.data.leader_id}
+                                onChange={(e) => assignForm.setData('leader_id', e.target.value)}
+                                className="flex h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
+                            >
+                                <option value="">-- Pilih kandidat memenuhi syarat --</option>
+                                {eligibleWilayahLeaders.map((cand) => (
+                                    <option key={cand.id} value={cand.id}>
+                                        {cand.name} ({cand.member_code}) · {cand.roles_label}
+                                    </option>
+                                ))}
+                            </select>
+                            <InputError message={assignForm.errors.leader_id} />
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setAssignWilayah(null)}>
+                                Batal
+                            </Button>
+                            <Button type="submit" disabled={assignForm.processing}>
+                                Tugaskan
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal: Reset Leader Wilayah Password */}
+            <Dialog open={resetTarget !== null} onOpenChange={(open) => !open && setResetTarget(null)}>
+                <DialogContent className="sm:max-w-sm">
+                    <DialogHeader>
+                        <DialogTitle>Reset Kata Sandi Leader Wilayah</DialogTitle>
+                        <DialogDescription>
+                            Atur kata sandi baru untuk <strong>{resetTarget?.leader.name}</strong> (
+                            {resetTarget?.leader.member_code}).
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleResetPassword} className="space-y-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="rlw-pass">Kata Sandi Baru</Label>
+                            <Input
+                                id="rlw-pass"
+                                type="password"
+                                required
+                                value={resetForm.data.password}
+                                onChange={(e) => resetForm.setData('password', e.target.value)}
+                                placeholder="Minimal 8 karakter"
+                            />
+                            <InputError message={resetForm.errors.password} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="rlw-pass-confirm">Konfirmasi Kata Sandi</Label>
+                            <Input
+                                id="rlw-pass-confirm"
+                                type="password"
+                                required
+                                value={resetForm.data.password_confirmation}
+                                onChange={(e) =>
+                                    resetForm.setData('password_confirmation', e.target.value)
+                                }
+                            />
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
+                                Batal
+                            </Button>
+                            <Button type="submit" disabled={resetForm.processing}>
+                                Reset Kata Sandi
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </section>
+    );
+}
