@@ -126,20 +126,21 @@ it('enforces 3-level RBAC isolation and supports multi-role Head / Leader Wilaya
         'slug' => 'rayon-1a',
     ]);
 
-    // Pure Head Depart FC can access /head, /wilayah, /lead, /members, /profile; forbidden on Rayon-only ops
+    // Pure Head Depart FC can access /head, /head/feedback, /wilayah, /lead, /events, /members, /profile; forbidden on Rayon-only ops
     $pureHead = User::factory()->create(['wilayah_id' => null, 'family_care_id' => null]);
     $pureHead->assignRole(AppRole::HeadDepartFc->value);
 
     $this->actingAs($pureHead)->get(route('head.dashboard'))->assertOk();
+    $this->actingAs($pureHead)->get(route('head.feedback.index'))->assertOk();
     $this->actingAs($pureHead)->get(route('wilayah.dashboard'))->assertOk();
     $this->actingAs($pureHead)->get(route('lead.dashboard'))->assertOk();
+    $this->actingAs($pureHead)->get(route('events.index'))->assertOk();
     $this->actingAs($pureHead)->get(route('members.index'))->assertOk();
     $this->actingAs($pureHead)->get(route('profile.show'))->assertOk();
-    $this->actingAs($pureHead)->get(route('events.index'))->assertForbidden();
     $this->actingAs($pureHead)->get(route('attendance.index'))->assertForbidden();
     $this->actingAs($pureHead)->get(route('feedback.data'))->assertForbidden();
 
-    // Pure Leader Wilayah FC can access /wilayah, /lead, /members, /profile; forbidden on /head and Rayon-only ops
+    // Pure Leader Wilayah FC can access /wilayah, /lead, /events, /members, /profile; forbidden on /head, /head/feedback, and Rayon-only ops
     $pureWilayah = User::factory()->create([
         'wilayah_id' => $wilayah->id,
         'family_care_id' => null,
@@ -149,10 +150,11 @@ it('enforces 3-level RBAC isolation and supports multi-role Head / Leader Wilaya
 
     $this->actingAs($pureWilayah)->get(route('wilayah.dashboard'))->assertOk();
     $this->actingAs($pureWilayah)->get(route('lead.dashboard'))->assertOk();
+    $this->actingAs($pureWilayah)->get(route('events.index'))->assertOk();
     $this->actingAs($pureWilayah)->get(route('members.index'))->assertOk();
     $this->actingAs($pureWilayah)->get(route('profile.show'))->assertOk();
     $this->actingAs($pureWilayah)->get(route('head.dashboard'))->assertForbidden();
-    $this->actingAs($pureWilayah)->get(route('events.index'))->assertForbidden();
+    $this->actingAs($pureWilayah)->get(route('head.feedback.index'))->assertForbidden();
     $this->actingAs($pureWilayah)->get(route('attendance.index'))->assertForbidden();
     $this->actingAs($pureWilayah)->get(route('feedback.data'))->assertForbidden();
 
@@ -171,6 +173,7 @@ it('enforces 3-level RBAC isolation and supports multi-role Head / Leader Wilaya
     $this->actingAs($dualWilayahRayon)->get(route('feedback.data'))->assertOk();
     $this->actingAs($dualWilayahRayon)->get(route('members.index'))->assertOk();
     $this->actingAs($dualWilayahRayon)->get(route('head.dashboard'))->assertForbidden();
+    $this->actingAs($dualWilayahRayon)->get(route('head.feedback.index'))->assertForbidden();
 
     // Member FC can only access /events + /profile
     $member = User::factory()->create(['wilayah_id' => $wilayah->id, 'family_care_id' => $rayon->id]);
@@ -179,9 +182,17 @@ it('enforces 3-level RBAC isolation and supports multi-role Head / Leader Wilaya
     $this->actingAs($member)->get(route('events.index'))->assertOk();
     $this->actingAs($member)->get(route('profile.show'))->assertOk();
     $this->actingAs($member)->get(route('head.dashboard'))->assertForbidden();
+    $this->actingAs($member)->get(route('head.feedback.index'))->assertForbidden();
     $this->actingAs($member)->get(route('wilayah.dashboard'))->assertForbidden();
     $this->actingAs($member)->get(route('lead.dashboard'))->assertForbidden();
     $this->actingAs($member)->get(route('attendance.index'))->assertForbidden();
     $this->actingAs($member)->get(route('feedback.data'))->assertForbidden();
     $this->actingAs($member)->get(route('members.index'))->assertForbidden();
+
+    // Pure FU Team cannot access /events or /head/feedback
+    $fuTeam = User::factory()->create(['wilayah_id' => null, 'family_care_id' => null]);
+    $fuTeam->assignRole(AppRole::FuTeam->value);
+
+    $this->actingAs($fuTeam)->get(route('events.index'))->assertForbidden();
+    $this->actingAs($fuTeam)->get(route('head.feedback.index'))->assertForbidden();
 });

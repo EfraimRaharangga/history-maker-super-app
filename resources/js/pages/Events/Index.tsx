@@ -1,8 +1,13 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { format, parseISO } from 'date-fns';
+import { id as idLocale } from 'date-fns/locale';
 import {
     ArrowRight,
+    BookOpen,
+    Cake,
     CalendarPlus,
     Clock,
+    Image as ImageIcon,
     MapPin,
     Plus,
     Search,
@@ -11,10 +16,12 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 
+import { EditorialCalendar } from '@/components/calendar/EditorialCalendar';
 import InputError from '@/components/input-error';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -26,17 +33,43 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
-import type { EventSummaryItem, EventTypeItem } from '@/types';
+import { getFcColor } from '@/lib/fc-colors';
+import type { CalendarEventItem, EventSummaryItem, EventTypeItem } from '@/types';
 
 interface EventsIndexProps {
+    viewerScope: 'head' | 'wilayah' | 'rayon' | 'member';
+    showCalendar: boolean;
+    canShowBirthdays: boolean;
+    showParticipantBirthdays: boolean;
+    calendarMonth: string;
+    calendarEvents: CalendarEventItem[];
+    wilayahOptions: Array<{
+        id: string;
+        code: string;
+        name: string;
+        region: string | null;
+    }>;
+    rayonOptions: Array<{
+        id: string;
+        wilayah_id: string | null;
+        code: string;
+        name: string;
+        wilayah_name: string | null;
+    }>;
+    selectedWilayahId: string;
+    selectedFamilyCareId: string;
     familyCareName: string;
+    managedFamilyCareName: string | null;
     upcomingEvents: EventSummaryItem[];
     doneEvents: EventSummaryItem[];
     activeEventTypes: EventTypeItem[];
     allEventTypes: EventTypeItem[];
+    filterEventTypes: Array<{ value: string; label: string }>;
+    filterMode: 'id' | 'name';
     canManageEvents: boolean;
     filters: {
         event_type_id: string;
+        event_type_name: string;
         search: string;
     };
 }
@@ -48,12 +81,101 @@ function getLocalMinDateTime(): string {
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
+function statusDotColor(status: EventSummaryItem['status']): string {
+    if (status === 'published') return 'bg-emerald-500';
+    if (status === 'draft') return 'bg-amber-500';
+    return 'bg-muted-foreground';
+}
+
+function EventEditorialCover({
+    event,
+    variant,
+}: {
+    event: EventSummaryItem;
+    variant: 'featured' | 'card';
+}): React.ReactElement {
+    const coverSrc = event.poster_url ?? event.highlight_preview_url;
+    const fcColor = getFcColor(event.color_token);
+
+    let dayLabel = '--';
+    let monthLabel = 'FC';
+    try {
+        const dt = parseISO(event.scheduled_at);
+        dayLabel = format(dt, 'dd');
+        monthLabel = format(dt, 'MMMM yyyy', { locale: idLocale });
+    } catch {
+        // keep fallback labels
+    }
+
+    if (coverSrc) {
+        return (
+            <div
+                className={`relative overflow-hidden bg-secondary ${
+                    variant === 'featured'
+                        ? 'aspect-16/10 w-full rounded-xl lg:aspect-auto lg:h-full lg:min-h-72 lg:rounded-r-none'
+                        : 'aspect-16/10 w-full rounded-t-xl'
+                }`}
+            >
+                <img
+                    src={coverSrc}
+                    alt={event.title}
+                    className="h-full w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+                />
+            </div>
+        );
+    }
+
+    return (
+        <div
+            className={`relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#F7EFE5] via-[#F4ECF8] to-[#EDE2F2] p-5 ${
+                variant === 'featured'
+                    ? 'aspect-16/10 w-full rounded-xl lg:aspect-auto lg:h-full lg:min-h-72 lg:rounded-r-none lg:p-7'
+                    : 'aspect-16/10 w-full rounded-t-xl'
+            }`}
+        >
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${fcColor.dot}`} />
+                    <span>{event.event_type_name}</span>
+                </span>
+                <span className="font-mono tabular-nums">{event.family_care_code}</span>
+            </div>
+
+            <div className="space-y-0.5">
+                <div
+                    className={`font-heading font-semibold tracking-tight tabular-nums text-primary/90 ${
+                        variant === 'featured' ? 'text-5xl sm:text-6xl' : 'text-4xl'
+                    }`}
+                >
+                    {dayLabel}
+                </div>
+                <div className="font-heading text-sm font-medium capitalize text-ink">
+                    {monthLabel}
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export default function EventsIndex({
+    viewerScope,
+    showCalendar,
+    canShowBirthdays,
+    showParticipantBirthdays,
+    calendarMonth,
+    calendarEvents = [],
+    wilayahOptions = [],
+    rayonOptions = [],
+    selectedWilayahId,
+    selectedFamilyCareId,
     familyCareName,
+    managedFamilyCareName,
     upcomingEvents = [],
     doneEvents = [],
     activeEventTypes = [],
     allEventTypes = [],
+    filterEventTypes = [],
+    filterMode,
     canManageEvents,
     filters,
 }: EventsIndexProps): React.ReactElement {
@@ -62,6 +184,10 @@ export default function EventsIndex({
     const [createOpen, setCreateOpen] = React.useState(false);
     const [typesOpen, setTypesOpen] = React.useState(false);
     const minDateTime = React.useMemo(() => getLocalMinDateTime(), []);
+
+    React.useEffect(() => {
+        setSearchInput(filters?.search ?? '');
+    }, [filters?.search]);
 
     const createForm = useForm({
         title: '',
@@ -78,17 +204,57 @@ export default function EventsIndex({
     const newTypeForm = useForm({ name: '' });
 
     const displayedEvents = tab === 'upcoming' ? upcomingEvents : doneEvents;
+    const featuredEvent = displayedEvents[0] ?? null;
+    const restEvents = displayedEvents.slice(1);
+    const isMultiRayonView = selectedFamilyCareId === 'all' && (viewerScope === 'head' || viewerScope === 'wilayah');
 
-    const applyFilters = (overrides: Partial<EventsIndexProps['filters']>): void => {
-        const next = {
-            event_type_id: overrides.event_type_id ?? filters?.event_type_id ?? 'all',
-            search: overrides.search !== undefined ? overrides.search : searchInput,
-        };
+    const navigateQuery = (overrides: {
+        calendar_month?: string;
+        wilayah_id?: string;
+        family_care_id?: string;
+        show_participant_birthdays?: boolean;
+        event_type_id?: string;
+        event_type_name?: string;
+        search?: string;
+    }): void => {
+        const nextWilayahId = overrides.wilayah_id ?? selectedWilayahId;
+        const nextRayonId =
+            overrides.wilayah_id !== undefined && overrides.family_care_id === undefined
+                ? 'all'
+                : (overrides.family_care_id ?? selectedFamilyCareId);
+        const scopeChanged =
+            overrides.wilayah_id !== undefined || overrides.family_care_id !== undefined;
+
+        const nextShowPart =
+            overrides.show_participant_birthdays !== undefined
+                ? overrides.show_participant_birthdays
+                : showParticipantBirthdays;
+
+        const nextTypeId = scopeChanged
+            ? 'all'
+            : (overrides.event_type_id ?? filters?.event_type_id ?? 'all');
+        const nextTypeName = scopeChanged
+            ? 'all'
+            : (overrides.event_type_name ?? filters?.event_type_name ?? 'all');
+        const nextSearch = overrides.search !== undefined ? overrides.search : searchInput;
+
         router.get(
             route('events.index'),
             {
-                event_type_id: next.event_type_id === 'all' ? undefined : next.event_type_id,
-                search: next.search.trim() !== '' ? next.search.trim() : undefined,
+                calendar_month: showCalendar
+                    ? (overrides.calendar_month ?? calendarMonth)
+                    : undefined,
+                wilayah_id:
+                    viewerScope === 'head' && nextWilayahId !== 'all' ? nextWilayahId : undefined,
+                family_care_id:
+                    (viewerScope === 'head' || viewerScope === 'wilayah') && nextRayonId !== 'all'
+                        ? nextRayonId
+                        : undefined,
+                show_participant_birthdays: nextShowPart && nextRayonId !== 'all' ? '1' : undefined,
+                event_type_id: filterMode === 'id' && nextTypeId !== 'all' ? nextTypeId : undefined,
+                event_type_name:
+                    filterMode === 'name' && nextTypeName !== 'all' ? nextTypeName : undefined,
+                search: nextSearch.trim() !== '' ? nextSearch.trim() : undefined,
             },
             { preserveState: true, preserveScroll: true, replace: true },
         );
@@ -113,19 +279,28 @@ export default function EventsIndex({
         });
     };
 
+    const activeFilterValue =
+        filterMode === 'id' ? filters?.event_type_id ?? 'all' : filters?.event_type_name ?? 'all';
+
+    const headerTitle = viewerScope === 'member' ? 'Cerita & Acara Rayon' : 'Kalender & Acara FC';
+    const headerDescription =
+        viewerScope === 'member'
+            ? 'Ikuti jadwal pertemuan, catatan renungan, dan momen kebersamaan terbaru rayon Anda'
+            : viewerScope === 'head'
+              ? 'Satu kalender terpadu untuk seluruh wilayah dan rayon FC History Maker Semarang'
+              : viewerScope === 'wilayah'
+                ? 'Pantau jadwal seluruh rayon di wilayah Anda dalam satu kalender dan jurnal acara'
+                : 'Kelola kalender pertemuan, ulang tahun rayon, absensi, PIN feedback, dan dokumentasi';
+
     return (
         <AuthenticatedLayout contextLabel={familyCareName}>
-            <Head title="Acara FC" />
+            <Head title={viewerScope === 'member' ? 'Acara FC' : 'Kalender & Acara FC'} />
 
-            <div className="space-y-8">
+            <div className="space-y-10">
                 <PageHeader
                     eyebrow={familyCareName}
-                    title="Pusat Acara FC"
-                    description={
-                        canManageEvents
-                            ? 'Kelola pertemuan Rayon FC, absensi, PIN feedback, dan dokumentasi'
-                            : 'Lihat jadwal pertemuan, ringkasan renungan, dan dokumentasi FC'
-                    }
+                    title={headerTitle}
+                    description={headerDescription}
                     actions={
                         canManageEvents ? (
                             <>
@@ -151,8 +326,80 @@ export default function EventsIndex({
                     }
                 />
 
-                {/* Tabs + Filter */}
-                <div className="space-y-4">
+                {/* 1. Unified Dynamic Calendar (Head, Leader Wilayah, Leader Rayon only — hidden for Member FC) */}
+                {showCalendar && (
+                    <section className="space-y-4">
+                        <EditorialCalendar
+                            month={calendarMonth}
+                            items={calendarEvents}
+                            showFcPrefix={isMultiRayonView}
+                            onMonthChange={(nextMonth) =>
+                                navigateQuery({ calendar_month: nextMonth })
+                            }
+                            headerExtra={
+                                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                                    {viewerScope === 'head' && (
+                                        <select
+                                            aria-label="Filter kalender per Wilayah"
+                                            value={selectedWilayahId}
+                                            onChange={(e) =>
+                                                navigateQuery({ wilayah_id: e.target.value })
+                                            }
+                                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                                        >
+                                            <option value="all">
+                                                Semua Wilayah ({wilayahOptions.length})
+                                            </option>
+                                            {wilayahOptions.map((w) => (
+                                                <option key={w.id} value={w.id}>
+                                                    {w.code} — {w.region ?? w.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    )}
+
+                                    {(viewerScope === 'head' || viewerScope === 'wilayah') && (
+                                        <select
+                                            aria-label="Filter kalender per Rayon"
+                                            value={selectedFamilyCareId}
+                                            onChange={(e) =>
+                                                navigateQuery({ family_care_id: e.target.value })
+                                            }
+                                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                                        >
+                                            <option value="all">
+                                                Semua Rayon ({rayonOptions.length})
+                                            </option>
+                                            {rayonOptions.map((r) => (
+                                                <option key={r.id} value={r.id}>
+                                                    {r.code} — {r.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    )}
+
+                                    {canShowBirthdays && (
+                                        <label className="inline-flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg bg-secondary px-3 py-2 text-xs text-foreground sm:min-h-10 sm:w-auto">
+                                            <Checkbox
+                                                checked={showParticipantBirthdays}
+                                                onCheckedChange={(checked) =>
+                                                    navigateQuery({
+                                                        show_participant_birthdays: Boolean(checked),
+                                                    })
+                                                }
+                                            />
+                                            <Cake className="h-4 w-4 shrink-0 text-amber-600" />
+                                            <span>Tampilkan ulang tahun Participant</span>
+                                        </label>
+                                    )}
+                                </div>
+                            }
+                        />
+                    </section>
+                )}
+
+                {/* 2. Tabs + Filter Bar */}
+                <section className={`space-y-5 ${showCalendar ? 'border-t border-border/80 pt-8' : ''}`}>
                     <div className="no-scrollbar flex items-center gap-6 overflow-x-auto border-b border-border/80">
                         <button
                             type="button"
@@ -174,21 +421,27 @@ export default function EventsIndex({
                                     : 'border-transparent text-muted-foreground hover:text-ink'
                             }`}
                         >
-                            Arsip Done ({doneEvents.length})
+                            Acara yang Sudah Selesai ({doneEvents.length})
                         </button>
                     </div>
 
                     <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
                         <select
                             aria-label="Filter jenis acara"
-                            value={filters?.event_type_id ?? 'all'}
-                            onChange={(e) => applyFilters({ event_type_id: e.target.value })}
+                            value={activeFilterValue}
+                            onChange={(e) =>
+                                navigateQuery(
+                                    filterMode === 'id'
+                                        ? { event_type_id: e.target.value }
+                                        : { event_type_name: e.target.value },
+                                )
+                            }
                             className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
                         >
                             <option value="all">Semua Jenis Acara</option>
-                            {allEventTypes.map((t) => (
-                                <option key={t.id} value={t.id}>
-                                    {t.name}
+                            {filterEventTypes.map((t) => (
+                                <option key={t.value} value={t.value}>
+                                    {t.label}
                                 </option>
                             ))}
                         </select>
@@ -196,125 +449,256 @@ export default function EventsIndex({
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault();
-                                applyFilters({ search: searchInput });
+                                navigateQuery({ search: searchInput });
                             }}
-                            className="flex w-full items-center gap-2 sm:w-64"
+                            className="flex w-full items-center gap-2 sm:w-72"
                         >
                             <div className="relative flex-1">
                                 <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                 <input
                                     value={searchInput}
                                     onChange={(e) => setSearchInput(e.target.value)}
-                                    placeholder="Cari acara"
+                                    placeholder="Cari judul, lokasi, atau rayon"
                                     className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:h-10 sm:text-sm"
                                 />
                             </div>
                         </form>
                     </div>
-                </div>
 
-                {/* Editorial Event List */}
-                {displayedEvents.length === 0 ? (
-                    <EmptyState
-                        title={
-                            tab === 'upcoming'
-                                ? 'Belum ada acara terjadwal'
-                                : 'Belum ada arsip acara Done'
-                        }
-                        description={
-                            canManageEvents
-                                ? 'Buat jadwal pertemuan Rayon FC baru untuk mulai mencatat kehadiran dan mengumpulkan masukan anonim.'
-                                : 'Jadwal pertemuan terbaru dari Leader Rayon FC akan muncul di sini.'
-                        }
-                    />
-                ) : (
-                    <div className="divide-y divide-border/70">
-                        {displayedEvents.map((ev) => {
-                            const dotColor =
-                                ev.status === 'published'
-                                    ? 'bg-emerald-500'
-                                    : ev.status === 'draft'
-                                      ? 'bg-amber-500'
-                                      : 'bg-muted-foreground';
+                    {/* 3. Magazine / Blog-Style Events Feed */}
+                    {featuredEvent === null ? (
+                        <EmptyState
+                            title={
+                                tab === 'upcoming'
+                                    ? 'Belum ada acara terjadwal'
+                                    : 'Belum ada acara yang sudah selesai'
+                            }
+                            description={
+                                canManageEvents
+                                    ? 'Buat jadwal pertemuan Rayon FC baru untuk mulai mencatat kehadiran dan mengumpulkan masukan anonim.'
+                                    : 'Jadwal pertemuan, renungan, dan momen kebersamaan terbaru akan muncul di sini.'
+                            }
+                        />
+                    ) : (
+                        <div className="space-y-8">
+                            {/* Featured Editorial Story */}
+                            <Link
+                                href={route('events.show', featuredEvent.id)}
+                                className="group grid grid-cols-1 overflow-hidden rounded-xl border border-border/80 bg-secondary/55 transition-colors duration-150 hover:bg-secondary/85 lg:grid-cols-12"
+                            >
+                                <div className="lg:col-span-6">
+                                    <EventEditorialCover
+                                        event={featuredEvent}
+                                        variant="featured"
+                                    />
+                                </div>
 
-                            return (
-                                <Link
-                                    key={ev.id}
-                                    href={route('events.show', ev.id)}
-                                    className="group flex flex-col gap-4 py-5 transition-colors duration-150 hover:bg-secondary/60 sm:flex-row sm:items-center sm:justify-between sm:px-2"
-                                >
-                                    <div className="flex min-w-0 items-start gap-4">
-                                        {ev.poster_url && (
-                                            <img
-                                                src={ev.poster_url}
-                                                alt={ev.title}
-                                                className="h-16 w-16 shrink-0 rounded-lg object-cover"
-                                            />
-                                        )}
-                                        <div className="min-w-0 space-y-1">
-                                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                                                <span className="inline-flex items-center gap-1.5">
-                                                    <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
-                                                    <span>{ev.status_label}</span>
-                                                </span>
-                                                <span aria-hidden="true">·</span>
-                                                <span>{ev.event_type_name}</span>
-                                                {canManageEvents && ev.is_pin_active && ev.feedback_pin && (
+                                <div className="flex flex-col justify-between gap-5 p-5 sm:p-7 lg:col-span-6">
+                                    <div className="space-y-3">
+                                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <span
+                                                    className={`h-1.5 w-1.5 rounded-full ${statusDotColor(featuredEvent.status)}`}
+                                                />
+                                                <span>{featuredEvent.status_label}</span>
+                                            </span>
+                                            <span aria-hidden="true">·</span>
+                                            <span>{featuredEvent.event_type_name}</span>
+                                            {isMultiRayonView && (
+                                                <>
+                                                    <span aria-hidden="true">·</span>
+                                                    <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                                                        <span
+                                                            className={`h-1.5 w-1.5 rounded-full ${getFcColor(featuredEvent.color_token).dot}`}
+                                                        />
+                                                        {featuredEvent.family_care_name}
+                                                    </span>
+                                                </>
+                                            )}
+                                            {featuredEvent.can_manage_event &&
+                                                featuredEvent.is_pin_active &&
+                                                featuredEvent.feedback_pin && (
                                                     <>
                                                         <span aria-hidden="true">·</span>
                                                         <span className="font-mono font-semibold tabular-nums text-primary">
-                                                            PIN {ev.feedback_pin}
+                                                            PIN {featuredEvent.feedback_pin}
                                                         </span>
                                                     </>
                                                 )}
-                                            </div>
-
-                                            <h3 className="font-heading text-base font-semibold text-ink group-hover:text-primary">
-                                                {ev.title}
-                                            </h3>
-
-                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                                                <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                                                    <Clock className="h-4 w-4 text-muted-foreground" />
-                                                    {ev.event_date_formatted}
-                                                </span>
-                                                {ev.location && (
-                                                    <span className="inline-flex items-center gap-1.5">
-                                                        <MapPin className="h-4 w-4 text-muted-foreground" />
-                                                        {ev.location}
-                                                    </span>
-                                                )}
-                                            </div>
                                         </div>
-                                    </div>
 
-                                    <div className="flex items-center justify-between gap-4 sm:justify-end">
-                                        <div className="flex items-center gap-4 font-mono text-xs tabular-nums text-muted-foreground">
-                                            <span className="inline-flex items-center gap-1.5">
-                                                <Users className="h-4 w-4 text-muted-foreground" />
-                                                {ev.present_count}
+                                        <h2 className="font-heading text-xl font-semibold tracking-tight text-ink group-hover:text-primary sm:text-2xl">
+                                            {featuredEvent.title}
+                                        </h2>
+
+                                        {featuredEvent.devotion_title && (
+                                            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+                                                <BookOpen className="h-4 w-4 shrink-0" />
+                                                <span>{featuredEvent.devotion_title}</span>
+                                            </p>
+                                        )}
+
+                                        {featuredEvent.excerpt && (
+                                            <p className="line-clamp-3 text-sm leading-relaxed text-foreground">
+                                                {featuredEvent.excerpt}
+                                            </p>
+                                        )}
+
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-muted-foreground">
+                                            <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                                                <Clock className="h-4 w-4 shrink-0" />
+                                                {featuredEvent.event_date_formatted}
                                             </span>
-                                            {canManageEvents && ev.feedbacks_count > 0 && (
-                                                <span className="text-muted-foreground">
-                                                    {ev.feedbacks_count} masukan
+                                            {featuredEvent.location && (
+                                                <span className="inline-flex items-center gap-1.5">
+                                                    <MapPin className="h-4 w-4 shrink-0" />
+                                                    {featuredEvent.location}
                                                 </span>
                                             )}
                                         </div>
-                                        <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary" />
                                     </div>
-                                </Link>
-                            );
-                        })}
-                    </div>
-                )}
+
+                                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
+                                        <div className="flex items-center gap-4 font-mono text-xs tabular-nums text-muted-foreground">
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <Users className="h-4 w-4" />
+                                                {featuredEvent.present_count} hadir
+                                            </span>
+                                            {featuredEvent.photos_count > 0 && (
+                                                <span className="inline-flex items-center gap-1.5">
+                                                    <ImageIcon className="h-4 w-4" />
+                                                    {featuredEvent.photos_count} foto
+                                                </span>
+                                            )}
+                                            {featuredEvent.can_manage_event &&
+                                                featuredEvent.feedbacks_count > 0 && (
+                                                    <span>
+                                                        {featuredEvent.feedbacks_count} masukan
+                                                    </span>
+                                                )}
+                                        </div>
+
+                                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+                                            <span>
+                                                {featuredEvent.can_manage_event
+                                                    ? 'Kelola Acara'
+                                                    : 'Baca Selengkapnya'}
+                                            </span>
+                                            <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                                        </span>
+                                    </div>
+                                </div>
+                            </Link>
+
+                            {/* Responsive Blog Article Grid */}
+                            {restEvents.length > 0 && (
+                                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                    {restEvents.map((ev) => (
+                                        <Link
+                                            key={ev.id}
+                                            href={route('events.show', ev.id)}
+                                            className="group flex h-full flex-col overflow-hidden rounded-xl border border-border/80 bg-card transition-colors duration-150 hover:bg-secondary/45"
+                                        >
+                                            <EventEditorialCover event={ev} variant="card" />
+
+                                            <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                                                <div className="space-y-2.5">
+                                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                                                        <span className="inline-flex items-center gap-1.5">
+                                                            <span
+                                                                className={`h-1.5 w-1.5 rounded-full ${statusDotColor(ev.status)}`}
+                                                            />
+                                                            <span>{ev.status_label}</span>
+                                                        </span>
+                                                        <span aria-hidden="true">·</span>
+                                                        <span className="truncate">
+                                                            {ev.event_type_name}
+                                                        </span>
+                                                        {ev.can_manage_event &&
+                                                            ev.is_pin_active &&
+                                                            ev.feedback_pin && (
+                                                                <>
+                                                                    <span aria-hidden="true">
+                                                                        ·
+                                                                    </span>
+                                                                    <span className="font-mono font-semibold tabular-nums text-primary">
+                                                                        PIN {ev.feedback_pin}
+                                                                    </span>
+                                                                </>
+                                                            )}
+                                                    </div>
+
+                                                    <h3 className="line-clamp-2 font-heading text-base font-semibold leading-snug text-ink group-hover:text-primary">
+                                                        {ev.title}
+                                                    </h3>
+
+                                                    {ev.excerpt ? (
+                                                        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                                                            {ev.excerpt}
+                                                        </p>
+                                                    ) : ev.devotion_title ? (
+                                                        <p className="line-clamp-1 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+                                                            <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                                                            <span>{ev.devotion_title}</span>
+                                                        </p>
+                                                    ) : null}
+
+                                                    <div className="space-y-1 pt-0.5 text-xs text-muted-foreground">
+                                                        <div className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                                                            <Clock className="h-3.5 w-3.5 shrink-0" />
+                                                            <span>{ev.event_date_formatted}</span>
+                                                        </div>
+                                                        {ev.location && (
+                                                            <div className="flex items-center gap-1.5">
+                                                                <MapPin className="h-3.5 w-3.5 shrink-0" />
+                                                                <span className="truncate">
+                                                                    {ev.location}
+                                                                </span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs text-muted-foreground">
+                                                    <div className="flex min-w-0 items-center gap-3 font-mono tabular-nums">
+                                                        {isMultiRayonView && (
+                                                            <span className="inline-flex items-center gap-1 truncate font-sans text-xs text-ink">
+                                                                <span
+                                                                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${getFcColor(ev.color_token).dot}`}
+                                                                />
+                                                                {ev.family_care_code}
+                                                            </span>
+                                                        )}
+                                                        <span className="inline-flex items-center gap-1">
+                                                            <Users className="h-3.5 w-3.5" />
+                                                            {ev.present_count}
+                                                        </span>
+                                                        {ev.photos_count > 0 && (
+                                                            <span className="inline-flex items-center gap-1">
+                                                                <ImageIcon className="h-3.5 w-3.5" />
+                                                                {ev.photos_count}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary" />
+                                                </div>
+                                            </div>
+                                        </Link>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </section>
             </div>
 
             {/* Create Event Modal */}
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+                <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl p-5 sm:max-w-lg sm:p-6">
                     <DialogHeader>
                         <DialogTitle>Buat Acara FC Baru</DialogTitle>
                         <DialogDescription>
+                            {managedFamilyCareName ? `Untuk ${managedFamilyCareName}. ` : ''}
                             Jadwal acara baru tidak boleh di masa lalu. Status Published membuka absensi dan PIN feedback anonim 4-digit.
                         </DialogDescription>
                     </DialogHeader>
@@ -340,7 +724,9 @@ export default function EventsIndex({
                                     id="ev-type"
                                     required
                                     value={createForm.data.event_type_id}
-                                    onChange={(e) => createForm.setData('event_type_id', e.target.value)}
+                                    onChange={(e) =>
+                                        createForm.setData('event_type_id', e.target.value)
+                                    }
                                     className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                                 >
                                     {activeEventTypes.map((t) => (
@@ -374,7 +760,9 @@ export default function EventsIndex({
                                     required
                                     min={minDateTime}
                                     value={createForm.data.scheduled_at}
-                                    onChange={(e) => createForm.setData('scheduled_at', e.target.value)}
+                                    onChange={(e) =>
+                                        createForm.setData('scheduled_at', e.target.value)
+                                    }
                                     className="text-base sm:text-sm"
                                 />
                                 <InputError message={createForm.errors.scheduled_at} />
@@ -388,7 +776,10 @@ export default function EventsIndex({
                                     max={720}
                                     value={createForm.data.duration_minutes}
                                     onChange={(e) =>
-                                        createForm.setData('duration_minutes', Number(e.target.value))
+                                        createForm.setData(
+                                            'duration_minutes',
+                                            Number(e.target.value),
+                                        )
                                     }
                                     className="text-base sm:text-sm"
                                 />
@@ -418,7 +809,9 @@ export default function EventsIndex({
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="ev-poster">Poster Acara (Otomatis dikompres &lt; 300KB)</Label>
+                            <Label htmlFor="ev-poster">
+                                Poster Acara (Otomatis dikompres &lt; 300KB)
+                            </Label>
                             <Input
                                 id="ev-poster"
                                 type="file"
@@ -431,7 +824,11 @@ export default function EventsIndex({
                         </div>
 
                         <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setCreateOpen(false)}
+                            >
                                 Batal
                             </Button>
                             <Button type="submit" disabled={createForm.processing}>
@@ -444,7 +841,7 @@ export default function EventsIndex({
 
             {/* Manage Event Types Modal */}
             <Dialog open={typesOpen} onOpenChange={setTypesOpen}>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl p-5 sm:max-w-md sm:p-6">
                     <DialogHeader>
                         <DialogTitle>Kelola Jenis Acara FC</DialogTitle>
                         <DialogDescription>

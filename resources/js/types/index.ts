@@ -58,6 +58,7 @@ export interface AuthAbilities {
     can_view_wilayah_dashboard: boolean;
     can_view_lead_dashboard: boolean;
     can_view_events: boolean;
+    can_view_head_feedback: boolean;
     can_manage_fc_ops: boolean;
     can_manage_members: boolean;
 }
@@ -160,6 +161,7 @@ export interface CalendarEventItem {
     event_type_name?: string | null;
     present_count?: number;
     event_url?: string | null;
+    can_manage?: boolean;
     role_label?: string;
     phone?: string | null;
     whatsapp_url?: string | null;
@@ -176,6 +178,11 @@ export interface EventTypeItem {
 
 export interface EventSummaryItem {
     id: string;
+    family_care_id: string;
+    family_care_code: string;
+    family_care_name: string;
+    wilayah_name: string | null;
+    color_token: FcColorToken;
     title: string;
     event_type_id: string | null;
     event_type_name: string;
@@ -187,16 +194,19 @@ export interface EventSummaryItem {
     duration_minutes: number;
     location: string | null;
     description: string | null;
+    excerpt: string | null;
     devotion_title: string | null;
     devotion_verses: string[];
     devotion_content: string | null;
     poster_url: string | null;
+    highlight_preview_url: string | null;
     gdrive_archive_url: string | null;
     present_count: number;
     photos_count: number;
     feedbacks_count: number;
     is_pin_active: boolean;
     feedback_pin: string | null;
+    can_manage_event: boolean;
 }
 
 export interface EventPhotoItem {
@@ -208,6 +218,9 @@ export interface EventPhotoItem {
 
 export interface EventDetailData {
     id: string;
+    family_care_code?: string;
+    family_care_name?: string;
+    wilayah_name?: string | null;
     title: string;
     event_type_id: string | null;
     event_type_name: string;
@@ -334,4 +347,45 @@ export interface MemberDirectoryItem {
     has_password: boolean;
     can_edit: boolean;
     can_reset_password: boolean;
+}
+
+export interface HeadFeedbackWilayahSummary {
+    wilayah_id: string;
+    code: string;
+    name: string;
+    color_token: FcColorToken;
+    total_feedbacks: number;
+    positive_count: number;
+    needs_attention_count: number;
+    unreviewed_count: number;
+    prayer_care_count: number;
+    positive_word_pct: number;
+    positive_atmosphere_pct: number;
+}
+
+export interface HeadFeedbackRayonSummary {
+    family_care_id: string;
+    code: string;
+    name: string;
+    wilayah_id: string | null;
+    wilayah_code: string | null;
+    wilayah_name: string | null;
+    color_token: FcColorToken;
+    total_feedbacks: number;
+    unreviewed_count: number;
+    needs_attention_count: number;
+    critique_count: number;
+    prayer_care_count: number;
+    positive_word_pct: number;
+    positive_atmosphere_pct: number;
+}
+
+export interface HeadFeedbackItem extends FeedbackItem {
+    family_care_id: string;
+    family_care_code: string;
+    family_care_name: string;
+    wilayah_id: string | null;
+    wilayah_code: string | null;
+    wilayah_name: string | null;
+    color_token: FcColorToken;
 }

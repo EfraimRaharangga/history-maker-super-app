@@ -354,4 +354,12 @@ class User extends Authenticatable
             || $this->canManageOwnWilayah()
             || $this->canManageOwnRayon();
     }
+
+    public function canAccessEvents(): bool
+    {
+        return $this->isHeadDepartFc()
+            || $this->canManageOwnWilayah()
+            || $this->canManageOwnRayon()
+            || ($this->isMemberFc() && $this->family_care_id !== null);
+    }
 }

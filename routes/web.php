@@ -8,6 +8,7 @@ use App\Http\Controllers\Events\EventTypeController;
 use App\Http\Controllers\Feedback\FeedbackDataController;
 use App\Http\Controllers\Feedback\GuestFeedbackController;
 use App\Http\Controllers\Head\HeadDashboardController;
+use App\Http\Controllers\Head\HeadFeedbackAnalyticsController;
 use App\Http\Controllers\Head\WilayahManagementController;
 use App\Http\Controllers\Lead\LeadDashboardController;
 use App\Http\Controllers\Members\MemberManagementController;
@@ -51,6 +52,7 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
     // Head Depart FC Command Center & Wilayah Management
     Route::middleware(EnsureHeadDepartFc::class)->prefix('head')->name('head.')->group(function (): void {
         Route::get('/', HeadDashboardController::class)->name('dashboard');
+        Route::get('/feedback', HeadFeedbackAnalyticsController::class)->name('feedback.index');
         Route::post('/wilayahs', [WilayahManagementController::class, 'store'])->name('wilayahs.store');
         Route::patch('/wilayahs/{wilayah}', [WilayahManagementController::class, 'update'])->name('wilayahs.update');
         Route::post('/wilayahs/{wilayah}/leaders', [WilayahManagementController::class, 'assignLeader'])->name('wilayahs.leaders.assign');
@@ -80,7 +82,7 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
         Route::delete('/members/{member}', [MemberManagementController::class, 'destroy'])->name('members.destroy');
     });
 
-    // Events Read (Leader Rayon FC own Rayon + Member FC Published/Done view-only)
+    // Events Read (Head Depart FC, Leader Wilayah FC, Leader Rayon FC, and Member FC — scoped dynamically)
     Route::middleware(EnsureCanAccessEvents::class)->group(function (): void {
         Route::get('/events', [EventController::class, 'index'])->name('events.index');
         Route::get('/events/{event}', [EventController::class, 'show'])->name('events.show');

@@ -1,5 +1,5 @@
-import { Head, router } from '@inertiajs/react';
-import { Cake } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowUpRight } from 'lucide-react';
 import * as React from 'react';
 import {
     Bar,
@@ -12,12 +12,10 @@ import {
     YAxis,
 } from 'recharts';
 
-import { EditorialCalendar } from '@/components/calendar/EditorialCalendar';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { Checkbox } from '@/components/ui/checkbox';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
-import type { CalendarEventItem, FcColorToken } from '@/types';
+import type { FcColorToken } from '@/types';
 
 interface LeadDashboardProps {
     selectedFamilyCare: {
@@ -38,9 +36,6 @@ interface LeadDashboardProps {
         wilayah_name?: string | null;
         is_active: boolean;
     }>;
-    calendarMonth: string;
-    calendarEvents: CalendarEventItem[];
-    showParticipantBirthdays: boolean;
     chartMonth: string;
     kpis: {
         leaders_count: number;
@@ -66,34 +61,22 @@ export default function LeadDashboard({
     canSwitchFamilyCare,
     switchMode,
     familyCareOptions = [],
-    calendarMonth,
-    calendarEvents = [],
-    showParticipantBirthdays,
     chartMonth,
     kpis,
     attendanceSeries = [],
 }: LeadDashboardProps): React.ReactElement {
     const navigateQuery = (overrides: {
         fc_id?: string;
-        calendar_month?: string;
         chart_month?: string;
-        show_participant_birthdays?: boolean;
     }): void => {
         const nextFcId = overrides.fc_id ?? selectedFamilyCare.id;
-        const nextCalMonth = overrides.calendar_month ?? calendarMonth;
         const nextChartMonth = overrides.chart_month ?? chartMonth;
-        const nextShowPart =
-            overrides.show_participant_birthdays !== undefined
-                ? overrides.show_participant_birthdays
-                : showParticipantBirthdays;
 
         router.get(
             route('lead.dashboard'),
             {
                 fc_id: canSwitchFamilyCare ? nextFcId : undefined,
-                calendar_month: nextCalMonth,
                 chart_month: nextChartMonth,
-                show_participant_birthdays: nextShowPart ? '1' : undefined,
             },
             { preserveState: true, preserveScroll: true, replace: true },
         );
@@ -113,7 +96,7 @@ export default function LeadDashboard({
                                     : 'Mode pantau Leader Wilayah FC'}
                             </p>
                             <p className="text-xs text-foreground">
-                                Pilih Rayon FC untuk meninjau kalender dan kehadiran
+                                Pilih Rayon FC untuk meninjau ringkasan anggota dan kehadiran
                             </p>
                         </div>
                         <select
@@ -145,34 +128,20 @@ export default function LeadDashboard({
                     description={
                         selectedFamilyCare.regular_schedule
                             ? `Jadwal rutin: ${selectedFamilyCare.regular_schedule}`
-                            : 'Kalender pertemuan, ulang tahun, dan kehadiran bulanan Rayon FC'
+                            : 'Ringkasan anggota dan kehadiran bulanan Rayon FC'
+                    }
+                    actions={
+                        <Link
+                            href={route('events.index')}
+                            className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-secondary sm:h-10 sm:w-auto"
+                        >
+                            <span>Kalender &amp; Acara</span>
+                            <ArrowUpRight className="h-4 w-4" />
+                        </Link>
                     }
                 />
 
-                {/* 1. Rayon Calendar */}
-                <section>
-                    <EditorialCalendar
-                        month={calendarMonth}
-                        items={calendarEvents}
-                        onMonthChange={(nextMonth) => navigateQuery({ calendar_month: nextMonth })}
-                        headerExtra={
-                            <label className="inline-flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg bg-secondary px-3 py-2 text-xs text-foreground sm:min-h-10 sm:w-auto">
-                                <Checkbox
-                                    checked={showParticipantBirthdays}
-                                    onCheckedChange={(checked) =>
-                                        navigateQuery({
-                                            show_participant_birthdays: Boolean(checked),
-                                        })
-                                    }
-                                />
-                                <Cake className="h-4 w-4 shrink-0 text-amber-600" />
-                                <span>Tampilkan ulang tahun Participant</span>
-                            </label>
-                        }
-                    />
-                </section>
-
-                {/* 2. Unboxed KPI Strip (No Star Rating) */}
+                {/* 1. Unboxed KPI Strip (No Star Rating) */}
                 <section className="grid grid-cols-2 gap-x-4 gap-y-5 border-y border-border/80 py-6 sm:grid-cols-4 sm:gap-x-0 sm:gap-y-0 sm:divide-x sm:divide-border/80">
                     <div className="sm:pr-6">
                         <div className="text-xs text-muted-foreground">Member FC</div>

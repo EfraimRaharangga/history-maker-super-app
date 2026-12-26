@@ -1,5 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    BarChart3,
     Building2,
     CalendarDays,
     CheckCircle2,
@@ -33,6 +34,7 @@ interface NavItem {
     shortLabel: string;
     href: string;
     matchPrefix: string;
+    exactMatch?: boolean;
     icon: React.ComponentType<{ className?: string }>;
     badgeCount?: number;
 }
@@ -65,7 +67,19 @@ export default function AuthenticatedLayout({
                 shortLabel: 'Head',
                 href: route('head.dashboard'),
                 matchPrefix: '/head',
+                exactMatch: true,
                 icon: Building2,
+            });
+        }
+
+        if (abilities?.can_view_head_feedback) {
+            items.push({
+                key: 'head-feedback',
+                label: abilities.can_manage_fc_ops ? 'Feedback Dept' : 'Feedback',
+                shortLabel: abilities.can_manage_fc_ops ? 'FB Dept' : 'Feedback',
+                href: route('head.feedback.index'),
+                matchPrefix: '/head/feedback',
+                icon: abilities.can_manage_fc_ops ? BarChart3 : MessageSquareText,
             });
         }
 
@@ -145,12 +159,12 @@ export default function AuthenticatedLayout({
         return items;
     }, [abilities, unreviewedFeedbackCount]);
 
-    const isItemActive = (prefix: string): boolean => {
-        return (
-            currentUrl === prefix ||
-            currentUrl.startsWith(`${prefix}/`) ||
-            currentUrl.startsWith(`${prefix}?`)
-        );
+    const isItemActive = (prefix: string, exactMatch?: boolean): boolean => {
+        const cleanUrl = currentUrl.split('?')[0];
+        if (exactMatch) {
+            return cleanUrl === prefix;
+        }
+        return cleanUrl === prefix || cleanUrl.startsWith(`${prefix}/`);
     };
 
     const mobilePrimaryTabs = navItems.slice(0, 4);
@@ -196,12 +210,12 @@ export default function AuthenticatedLayout({
                         {navItems
                             .filter((i) => i.key !== 'profile')
                             .map((item) => {
-                                const active = isItemActive(item.matchPrefix);
+                                const active = isItemActive(item.matchPrefix, item.exactMatch);
                                 return (
                                     <Link
                                         key={item.key}
                                         href={item.href}
-                                        className={`relative inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors duration-150 ${
+                                        className={`relative inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
                                             active
                                                 ? 'bg-primary text-primary-foreground'
                                                 : 'text-muted-foreground hover:bg-secondary hover:text-ink'
@@ -310,7 +324,7 @@ export default function AuthenticatedLayout({
 
                         <div className="divide-y divide-border/70">
                             {navItems.map((item) => {
-                                const active = isItemActive(item.matchPrefix);
+                                const active = isItemActive(item.matchPrefix, item.exactMatch);
                                 return (
                                     <Link
                                         key={item.key}
@@ -410,7 +424,7 @@ export default function AuthenticatedLayout({
                     }}
                 >
                     {mobilePrimaryTabs.map((item) => {
-                        const active = isItemActive(item.matchPrefix);
+                        const active = isItemActive(item.matchPrefix, item.exactMatch);
                         return (
                             <Link
                                 key={item.key}

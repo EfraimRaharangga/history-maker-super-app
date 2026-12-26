@@ -14,13 +14,11 @@ import {
     YAxis,
 } from 'recharts';
 
-import { EditorialCalendar } from '@/components/calendar/EditorialCalendar';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import { getFcColor } from '@/lib/fc-colors';
 import type {
-    CalendarEventItem,
     CandidateLeaderOption,
     FcColorToken,
     RayonListItem,
@@ -43,9 +41,6 @@ interface WilayahDashboardProps {
         name: string;
         is_active: boolean;
     }>;
-    calendarMonth: string;
-    calendarRayonId: string;
-    calendarEvents: CalendarEventItem[];
     monthlyFilter: string;
     yearlyFilterYear: number;
     yearlySelectedRayonId: string | null;
@@ -101,9 +96,6 @@ export default function WilayahDashboard({
     selectedWilayah,
     canSwitchWilayah,
     wilayahOptions = [],
-    calendarMonth,
-    calendarRayonId,
-    calendarEvents = [],
     monthlyFilter,
     yearlyFilterYear,
     yearlySelectedRayonId,
@@ -118,8 +110,6 @@ export default function WilayahDashboard({
 }: WilayahDashboardProps): React.ReactElement {
     const navigateQuery = (overrides: {
         wilayah_id?: string;
-        calendar_month?: string;
-        calendar_rayon_id?: string;
         month?: string;
         year?: number;
         yearly_rayon_id?: string;
@@ -129,13 +119,6 @@ export default function WilayahDashboard({
             route('wilayah.dashboard'),
             {
                 wilayah_id: canSwitchWilayah ? nextWilayahId : undefined,
-                calendar_month: overrides.calendar_month ?? calendarMonth,
-                calendar_rayon_id:
-                    overrides.wilayah_id !== undefined
-                        ? undefined
-                        : (overrides.calendar_rayon_id ?? calendarRayonId) === 'all'
-                          ? undefined
-                          : (overrides.calendar_rayon_id ?? calendarRayonId),
                 month: overrides.month ?? monthlyFilter,
                 year: overrides.year ?? yearlyFilterYear,
                 yearly_rayon_id:
@@ -196,34 +179,7 @@ export default function WilayahDashboard({
                     }
                 />
 
-                {/* 1. Cross-Rayon Calendar inside Wilayah */}
-                <section className="space-y-4">
-                    <EditorialCalendar
-                        month={calendarMonth}
-                        items={calendarEvents}
-                        showFcPrefix={true}
-                        onMonthChange={(nextMonth) => navigateQuery({ calendar_month: nextMonth })}
-                        headerExtra={
-                            <select
-                                aria-label="Filter kalender per Rayon"
-                                value={calendarRayonId}
-                                onChange={(e) =>
-                                    navigateQuery({ calendar_rayon_id: e.target.value })
-                                }
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
-                            >
-                                <option value="all">Semua Rayon ({rayons.length})</option>
-                                {rayons.map((r) => (
-                                    <option key={r.id} value={r.id}>
-                                        {r.code} — {r.name}
-                                    </option>
-                                ))}
-                            </select>
-                        }
-                    />
-                </section>
-
-                {/* 2. Rayon & Leader Rayon Manager */}
+                {/* 1. Rayon & Leader Rayon Manager */}
                 <RayonManagerSection
                     wilayahId={selectedWilayah.id}
                     wilayahName={selectedWilayah.name}

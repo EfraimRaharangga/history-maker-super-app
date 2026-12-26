@@ -8,7 +8,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Head Depart FC Cross-Rayon Feedback Analytics (`/head/feedback`):**
+  - Added `App\Services\FamilyCare\HeadFeedbackAnalyticsService`, `App\Http\Controllers\Head\HeadFeedbackAnalyticsController`, and `resources/js/pages/Head/FeedbackAnalytics.tsx` (read-only cross-Wilayah & cross-Rayon analytics with KPI strip, Firman/Penerimaan distributions, Wilayah sentiment comparison BarChart, clickable Rayon watchlist, 4-dimension underline tabs, full Prayer & Care details, and cards/table toggle).
+  - Registered `GET /head/feedback` (`head.feedback.index`) in `routes/web.php` strictly behind `EnsureHeadDepartFc`, added `can_view_head_feedback` shared ability in `HandleInertiaRequests.php`, added TypeScript types in `resources/js/types/index.ts`, added navigation link in `AuthenticatedLayout.tsx` (with `exactMatch` on `/head`), and added quick link in `Head/Dashboard.tsx`.
+  - Added `tests/Feature/HeadFeedbackAnalyticsTest.php` covering RBAC, aggregations, watchlist sorting, filters, and full Prayer & Care visibility.
+
 ### Changed
+- **Unified Dynamic Calendar & Blog-Style Events Page (`/events`):**
+  - Opened `/events` and `/events/{event}` read routes to `Head Depart FC`, `Leader Wilayah FC`, `Leader Rayon FC`, and `Member FC` via `User::canAccessEvents()` and updated `EnsureCanAccessEvents.php` & `HandleInertiaRequests.php` (keeping `/attendance`, `/feedback-data`, and event mutations strictly Rayon-Leader-only).
+  - Extended `CalendarFeedService::getEventsForMonth()` with `includeDraftsForFamilyCareId` and `can_manage` flag, and updated `EditorialCalendar.tsx` modal button text to distinguish manageable vs read-only events.
+  - Refactored `EventController::index()` & `show()` and redesigned `resources/js/pages/Events/Index.tsx` to host a single dynamic calendar (all Wilayahs for Head, own Wilayah for Leader Wilayah, own Rayon for Leader Rayon, hidden for Member FC), move birthday display/toggle into `/events` (auto-shown for Leader Rayon, shown for Head/Leader Wilayah when filtering a single Rayon), present events in a magazine/blog-style layout (Featured story + responsive article grid with editorial cover fallbacks), and rename the `"Arsip Done"` tab to `"Acara yang Sudah Selesai"`.
+  - Displayed Rayon/Wilayah context on `resources/js/pages/Events/Show.tsx`.
+  - Updated `tests/Feature/AuthAndRbacTest.php` and `tests/Feature/LeadDashboardAndCalendarTest.php`, and synced access invariants & codebase map in `AGENTS.md`.
 - **Mobile-First Ergonomics (Figma Methodology) & `/unslop` Craft Pass:**
   - Refined text tokens in `resources/css/app.css` and `resources/views/app.blade.php` to **3 WCAG AA-compliant text roles** (`#23192D`, `#42354F`, `#685B75`), removed `--ink-subtle`, added `--ease-editorial`, and added the `.no-scrollbar` utility.
   - Upgraded UI primitives (`button.tsx`, `input.tsx`, `dialog.tsx`) with `>= 44px` mobile touch targets, `text-base sm:text-sm` inputs, `rounded-xl`/`rounded-lg` nested radii, `max-h-[90dvh]` scrollable modals, `h-9 w-9` close buttons, and `gap-2` stacked modal footers.
@@ -21,6 +33,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Updated UI primitives (`button.tsx`, `input.tsx`, `checkbox.tsx`, `dialog.tsx`) and aligned the `violet` calendar token & fallback in `resources/js/lib/fc-colors.ts` to `#7743DB` while preserving all 8 Regional FC color keys and semantic status indicators (`emerald`, `amber`, `rose`).
   - Migrated all pages, layouts, shared components, modals, and Recharts visualizations (`#3D236B`, `#7743DB`, `#C3ACD0`, grid `#E5D9CC`, ticks `#6E627A`) to the new semantic palette across `AuthenticatedLayout.tsx`, `EditorialCalendar.tsx`, `PageHeader.tsx`, `EmptyState.tsx`, `ViewModeToggle.tsx`, `auth/login.tsx`, `Feedback/GuestPortal.tsx`, `Profile/Index.tsx`, `Head/*`, `Wilayah/*`, `Lead/*`, `Events/*`, `Attendance/Index.tsx`, `FeedbackData/Index.tsx`, and `Members/Index.tsx` (zero logic or layout structure changes).
   - Synced color system documentation in `docs/DESIGN.md` and the single color-theme guideline in `AGENTS.md`.
+
+### Removed
+- **Duplicate Dashboard Calendars:**
+  - Removed `EditorialCalendar` sections and calendar payload props (`calendarMonth`, `calendarEvents`, scope/birthday calendar params) from `HeadDashboardController` / `Head/Dashboard.tsx`, `WilayahDashboardController` / `Wilayah/Dashboard.tsx`, and `LeadDashboardController` / `Lead/Dashboard.tsx` (replaced on `/lead` with a `"Kalender & Acara"` link to `/events`).
 
 ---
 

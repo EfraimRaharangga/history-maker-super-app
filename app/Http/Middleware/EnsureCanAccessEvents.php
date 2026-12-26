@@ -9,19 +9,17 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Allows `Leader Rayon FC` and `Member FC` (bound to a Rayon) to view `/events` and `/events/{event}`.
- * Pure `Head Depart FC`, pure `Leader Wilayah FC`, and `FU Team` receive 403.
+ * Allows `Head Depart FC`, `Leader Wilayah FC`, `Leader Rayon FC`, and `Member FC` (bound to a Rayon)
+ * to view `/events` and `/events/{event}`. Pure `FU Team` and unbound users receive 403.
  */
 class EnsureCanAccessEvents
 {
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        $allowed = $user !== null
-            && $user->family_care_id !== null
-            && ($user->isLeaderRayonFc() || $user->isMemberFc());
+        $allowed = $user !== null && $user->canAccessEvents();
 
-        abort_unless($allowed, 403, 'Halaman acara hanya dapat diakses oleh Leader Rayon FC dan Member FC.');
+        abort_unless($allowed, 403, 'Halaman acara hanya dapat diakses oleh Head Depart FC, Leader Wilayah FC, Leader Rayon FC, dan Member FC.');
 
         return $next($request);
     }

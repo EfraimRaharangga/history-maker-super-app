@@ -114,6 +114,15 @@ export default function EventShow({
                         </span>
                         <span>·</span>
                         <span>{event.event_type_name}</span>
+                        {event.family_care_name && (
+                            <>
+                                <span>·</span>
+                                <span>
+                                    {event.family_care_name}
+                                    {event.wilayah_name ? ` (${event.wilayah_name})` : ''}
+                                </span>
+                            </>
+                        )}
                     </div>
                     <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
                         {event.title}

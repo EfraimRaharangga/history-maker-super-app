@@ -49,26 +49,7 @@ class LeadDashboardController extends Controller
 
         abort_if($selectedRayon === null, 404, 'Belum ada Rayon FC yang terdaftar.');
 
-        $calendarMonth = (string) $request->query('calendar_month', now()->format('Y-m'));
         $chartMonth = (string) $request->query('chart_month', now()->format('Y-m'));
-        $showParticipantBirthdays = $request->boolean('show_participant_birthdays', false);
-
-        $canOpenOwnEvents = $actor->canManageOwnRayon() && $actor->family_care_id === $selectedRayon->id;
-
-        $calendarEvents = [
-            ...$calendarService->getEventsForMonth(
-                yearMonth: $calendarMonth,
-                familyCareId: $selectedRayon->id,
-                wilayahId: null,
-                includeDrafts: true,
-                includeEventLink: $canOpenOwnEvents
-            ),
-            ...$calendarService->getBirthdaysForMonth(
-                rayon: $selectedRayon,
-                yearMonth: $calendarMonth,
-                includeParticipants: $showParticipantBirthdays
-            ),
-        ];
 
         $analytics = $analyticsService->getDashboardData($selectedRayon, $chartMonth);
 
@@ -93,9 +74,6 @@ class LeadDashboardController extends Controller
                     'is_active' => $fc->is_active,
                 ])->values()->all()
                 : [],
-            'calendarMonth' => $calendarService->parseMonth($calendarMonth)->format('Y-m'),
-            'calendarEvents' => $calendarEvents,
-            'showParticipantBirthdays' => $showParticipantBirthdays,
             'chartMonth' => $calendarService->parseMonth($chartMonth)->format('Y-m'),
             'kpis' => $analytics['kpis'],
             'attendanceSeries' => $analytics['attendanceSeries'],

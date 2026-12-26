@@ -417,7 +417,11 @@ export function EditorialCalendar({
                                                 type="button"
                                                 className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
                                             >
-                                                <span>Buka Detail &amp; Kelola Acara</span>
+                                                <span>
+                                                    {activeItem.can_manage
+                                                        ? 'Buka Detail & Kelola Acara'
+                                                        : 'Lihat Detail Acara'}
+                                                </span>
                                                 <ArrowUpRight className="h-4 w-4" />
                                             </Button>
                                         </Link>

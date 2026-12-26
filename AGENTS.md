@@ -33,7 +33,9 @@ Never violate the following rules when modifying or adding features:
    - Users can hold multiple roles simultaneously. Any user count across roles (e.g., Head/Wilayah KPIs) MUST use `distinct('users.id')` via `withAnyAppRole(...)` to prevent double counting.
    - `Participant` accounts MUST NOT be counted in `total_official_members`.
 3. **Strict Access Separation & Equal Leader Protection:**
-   - Pure `Head Depart FC` and pure `Leader Wilayah FC` (without `leader_rayon_fc`) MUST receive `403` on Rayon-only operational routes (`/events`, `/attendance`, `/feedback-data`).
+   - Pure `Head Depart FC` and pure `Leader Wilayah FC` (without `leader_rayon_fc`) MUST receive `403` on Rayon-only operational routes (`/attendance`, `/feedback-data`, and all `/events` mutation endpoints).
+   - Unified `/events` and `/events/{event}` read routes are accessible to `Head Depart FC` (all Wilayahs/Rayons, `Published`/`Done` only unless also own Rayon Leader), `Leader Wilayah FC` (own `wilayah_id`, `Published`/`Done` only unless also own Rayon Leader), `Leader Rayon FC` (own `family_care_id`, full management including `Draft`), and `Member FC` (own `family_care_id`, blog-style view without calendar, `Published`/`Done` only).
+   - Cross-Rayon feedback analytics at `/head/feedback` is strictly `Head Depart FC`-only (`403` for all other roles) and read-only (`is_reviewed` triage remains the responsibility of each `Leader Rayon FC` on `/feedback-data`).
    - On `/members`:
      - `Head Depart FC` manages all non-Head users across all Wilayahs/Rayons.
      - `Leader Wilayah FC` manages only users in their own `wilayah_id` (`Head Depart FC` and fellow `Leader Wilayah FC` are read-only / `403`).
@@ -86,13 +88,13 @@ Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimu
 | `app/Enums/` | `AppRole`, `EventStatus`, `AttendanceStatus`, `WordUnderstanding`, `AtmosphereFeeling`, `MembershipChangeReason` |
 | `app/Support/` | `PhoneNormalizer`, `MemberCodeGenerator` |
 | `app/Actions/` | `Auth/ResetUserPasswordAction`, `FamilyCare/WilayahManagementAction`, `FamilyCare/CreateFamilyCareAction`, `Events/GenerateEventPinAction`, `Media/CompressEventImageAction` |
-| `app/Services/FamilyCare/` | `HeadFcAnalyticsService`, `WilayahAnalyticsService`, `LeadFcAnalyticsService`, `CalendarFeedService`, `ShepherdRadarService` |
+| `app/Services/FamilyCare/` | `HeadFcAnalyticsService`, `HeadFeedbackAnalyticsService`, `WilayahAnalyticsService`, `LeadFcAnalyticsService`, `CalendarFeedService`, `ShepherdRadarService` |
 | `app/Http/Middleware/` | `EnsureWhitelistedActiveUser`, `EnsureHeadDepartFc`, `EnsureLeaderWilayahOrHead`, `EnsureLeaderFc`, `EnsureCanAccessEvents`, `EnsureCanManageMembers`, `HandleInertiaRequests` |
 | `app/Http/Controllers/` | `Auth/`, `Head/`, `Wilayah/`, `Lead/`, `Events/`, `Attendance/`, `Feedback/`, `Members/`, `Profile/` |
 | `resources/js/layouts/` | `AuthenticatedLayout.tsx` (Header w/ context + unread Feedback dot + Radix Account Dropdown, Mobile Bottom Nav, Footer w/ `v{appVersion}`) |
 | `resources/js/components/calendar/` | `EditorialCalendar.tsx` (Mobile-First Google-Calendar-style component) |
 | `resources/js/lib/fc-colors.ts` | 8 muted editorial color tokens for Wilayah & Rayon FC |
-| `tests/Feature/` | Pest v4 suites covering Auth/RBAC, Wilayah/Rayon Hierarchy, Profile/Wilayah Admin, Members/Events, Attendance/Feedback, Lead Dashboard, Head Analytics |
+| `tests/Feature/` | Pest v4 suites covering Auth/RBAC, Wilayah/Rayon Hierarchy, Profile/Wilayah Admin, Members/Events, Attendance/Feedback, Lead Dashboard & Unified Calendar, Head Analytics, Head Feedback Analytics |
 
 ---
 

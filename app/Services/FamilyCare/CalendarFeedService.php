@@ -24,7 +24,8 @@ class CalendarFeedService
         ?string $familyCareId = null,
         ?string $wilayahId = null,
         bool $includeDrafts = true,
-        bool $includeEventLink = true
+        bool $includeEventLink = true,
+        ?string $includeDraftsForFamilyCareId = null
     ): array {
         $monthStart = $this->parseMonth($yearMonth);
         $rangeStart = $monthStart->copy()->subDays(7)->startOfDay();
@@ -45,10 +46,17 @@ class CalendarFeedService
         }
 
         if (! $includeDrafts) {
-            $query->where('status', '!=', 'draft');
+            if ($includeDraftsForFamilyCareId !== null) {
+                $query->where(static function ($q) use ($includeDraftsForFamilyCareId): void {
+                    $q->where('status', '!=', 'draft')
+                        ->orWhere('family_care_id', $includeDraftsForFamilyCareId);
+                });
+            } else {
+                $query->where('status', '!=', 'draft');
+            }
         }
 
-        return $query->get()->map(static function (Event $ev) use ($includeEventLink): array {
+        return $query->get()->map(static function (Event $ev) use ($includeEventLink, $includeDraftsForFamilyCareId): array {
             $endTime = $ev->scheduled_at->copy()->addMinutes($ev->duration_minutes);
 
             return [
@@ -70,6 +78,7 @@ class CalendarFeedService
                 'event_type_name' => $ev->eventTypeName(),
                 'present_count' => (int) $ev->present_count,
                 'event_url' => $includeEventLink ? route('events.show', $ev->id) : null,
+                'can_manage' => $includeDraftsForFamilyCareId !== null && $ev->family_care_id === $includeDraftsForFamilyCareId,
             ];
         })->all();
     }

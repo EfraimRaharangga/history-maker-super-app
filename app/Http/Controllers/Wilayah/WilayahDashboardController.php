@@ -43,12 +43,6 @@ class WilayahDashboardController extends Controller
 
         abort_if($selectedWilayah === null, 404, 'Belum ada Wilayah FC yang terdaftar.');
 
-        $calendarMonth = (string) $request->query('calendar_month', now()->format('Y-m'));
-        $calendarRayonParam = (string) $request->query('calendar_rayon_id', 'all');
-        $calendarRayonId = $calendarRayonParam !== 'all' && Str::isUuid($calendarRayonParam)
-            ? $calendarRayonParam
-            : null;
-
         $monthlyFilter = (string) $request->query('month', now()->format('Y-m'));
         $yearlyFilterYear = (int) $request->query('year', (int) now()->format('Y'));
         if ($yearlyFilterYear < 2020 || $yearlyFilterYear > 2050) {
@@ -57,14 +51,6 @@ class WilayahDashboardController extends Controller
 
         $yearlyRayonParam = (string) $request->query('yearly_rayon_id', '');
         $yearlyRayonId = Str::isUuid($yearlyRayonParam) ? $yearlyRayonParam : null;
-
-        $calendarEvents = $calendarService->getEventsForMonth(
-            yearMonth: $calendarMonth,
-            familyCareId: $calendarRayonId,
-            wilayahId: $calendarRayonId === null ? $selectedWilayah->id : null,
-            includeDrafts: false,
-            includeEventLink: false
-        );
 
         $analytics = $analyticsService->getAnalytics(
             wilayah: $selectedWilayah,
@@ -90,9 +76,6 @@ class WilayahDashboardController extends Controller
                     'is_active' => $w->is_active,
                 ])->values()->all()
                 : [],
-            'calendarMonth' => $calendarService->parseMonth($calendarMonth)->format('Y-m'),
-            'calendarRayonId' => $calendarRayonId ?? 'all',
-            'calendarEvents' => $calendarEvents,
             'monthlyFilter' => $calendarService->parseMonth($monthlyFilter)->format('Y-m'),
             'yearlyFilterYear' => $yearlyFilterYear,
             'yearlySelectedRayonId' => $analytics['yearlySelectedRayonId'],

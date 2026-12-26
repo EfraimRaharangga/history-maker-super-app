@@ -14,13 +14,11 @@ import {
     YAxis,
 } from 'recharts';
 
-import { EditorialCalendar } from '@/components/calendar/EditorialCalendar';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import { getFcColor } from '@/lib/fc-colors';
 import type {
-    CalendarEventItem,
     CandidateLeaderOption,
     FcColorToken,
     WilayahListItem,
@@ -29,9 +27,6 @@ import type {
 import { WilayahManagerSection } from './Partials/WilayahManagerSection';
 
 interface HeadDashboardProps {
-    calendarMonth: string;
-    calendarWilayahId: string;
-    calendarEvents: CalendarEventItem[];
     monthlyFilter: string;
     yearlyFilterYear: number;
     yearlySelectedWilayahId: string | null;
@@ -85,9 +80,6 @@ interface HeadDashboardProps {
 }
 
 export default function HeadDashboard({
-    calendarMonth,
-    calendarWilayahId,
-    calendarEvents = [],
     monthlyFilter,
     yearlyFilterYear,
     yearlySelectedWilayahId,
@@ -101,8 +93,6 @@ export default function HeadDashboard({
     top5Wilayahs = [],
 }: HeadDashboardProps): React.ReactElement {
     const navigateQuery = (overrides: {
-        calendar_month?: string;
-        calendar_wilayah_id?: string;
         month?: string;
         year?: number;
         yearly_wilayah_id?: string;
@@ -110,11 +100,6 @@ export default function HeadDashboard({
         router.get(
             route('head.dashboard'),
             {
-                calendar_month: overrides.calendar_month ?? calendarMonth,
-                calendar_wilayah_id:
-                    (overrides.calendar_wilayah_id ?? calendarWilayahId) === 'all'
-                        ? undefined
-                        : (overrides.calendar_wilayah_id ?? calendarWilayahId),
                 month: overrides.month ?? monthlyFilter,
                 year: overrides.year ?? yearlyFilterYear,
                 yearly_wilayah_id:
@@ -136,46 +121,28 @@ export default function HeadDashboard({
                 <PageHeader
                     eyebrow="History Maker · Semarang"
                     title="Pusat Komando Family Care"
-                    description="Pantau jadwal lintas wilayah, kelola struktur, dan evaluasi pertumbuhan komunitas"
+                    description="Kelola struktur wilayah, pantau feedback lintas rayon, dan evaluasi pertumbuhan komunitas"
                     actions={
-                        <Link
-                            href={route('members.index')}
-                            className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-secondary sm:h-10 sm:w-auto"
-                        >
-                            <span>Direktori Semua Anggota</span>
-                            <ArrowUpRight className="h-4 w-4" />
-                        </Link>
+                        <>
+                            <Link
+                                href={route('head.feedback.index')}
+                                className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors duration-150 hover:bg-[#6534C4] sm:h-10 sm:w-auto"
+                            >
+                                <span>Analitik Feedback</span>
+                                <ArrowUpRight className="h-4 w-4" />
+                            </Link>
+                            <Link
+                                href={route('members.index')}
+                                className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-secondary sm:h-10 sm:w-auto"
+                            >
+                                <span>Direktori Semua Anggota</span>
+                                <ArrowUpRight className="h-4 w-4" />
+                            </Link>
+                        </>
                     }
                 />
 
-                {/* 1. Cross-Wilayah Calendar */}
-                <section className="space-y-4">
-                    <EditorialCalendar
-                        month={calendarMonth}
-                        items={calendarEvents}
-                        showFcPrefix={true}
-                        onMonthChange={(nextMonth) => navigateQuery({ calendar_month: nextMonth })}
-                        headerExtra={
-                            <select
-                                aria-label="Filter kalender per Wilayah"
-                                value={calendarWilayahId}
-                                onChange={(e) =>
-                                    navigateQuery({ calendar_wilayah_id: e.target.value })
-                                }
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
-                            >
-                                <option value="all">Semua Wilayah ({wilayahs.length})</option>
-                                {wilayahs.map((w) => (
-                                    <option key={w.id} value={w.id}>
-                                        {w.code} — {w.region ?? w.name}
-                                    </option>
-                                ))}
-                            </select>
-                        }
-                    />
-                </section>
-
-                {/* 2. Wilayah FC & Leader Wilayah FC Manager */}
+                {/* 1. Wilayah FC & Leader Wilayah FC Manager */}
                 <WilayahManagerSection
                     wilayahs={wilayahs}
                     eligibleWilayahLeaders={eligibleWilayahLeaders}

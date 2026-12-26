@@ -19,6 +19,8 @@ use App\Models\FamilyCare;
 use App\Models\FamilyCareMembershipHistory;
 use App\Models\Feedback;
 use App\Models\User;
+use App\Models\Wilayah;
+use App\Services\FamilyCare\CalendarFeedService;
 use App\Support\MemberCodeGenerator;
 use App\Support\PhoneNormalizer;
 use Carbon\Carbon;
@@ -38,6 +40,25 @@ class EventController extends Controller
         abort_unless($user !== null && $user->family_care_id === $event->family_care_id, 404);
     }
 
+    private function ensureCanViewEvent(Request $request, Event $event): void
+    {
+        $user = $request->user();
+        abort_unless($user !== null, 403);
+
+        if ($user->isHeadDepartFc()) {
+            return;
+        }
+
+        if ($user->canManageOwnWilayah()) {
+            $event->loadMissing('familyCare');
+            abort_unless($event->familyCare?->wilayah_id === $user->wilayah_id, 404);
+
+            return;
+        }
+
+        abort_unless($user->family_care_id === $event->family_care_id, 404);
+    }
+
     private function ensureNotDone(Event $event): void
     {
         abort_if(
@@ -47,72 +68,189 @@ class EventController extends Controller
         );
     }
 
-    public function index(Request $request): Response
+    public function index(Request $request, CalendarFeedService $calendarService): Response
     {
         $user = $request->user();
-        abort_unless($user !== null && $user->family_care_id !== null, 403);
+        abort_unless($user !== null && $user->canAccessEvents(), 403);
 
-        $fcId = (string) $user->family_care_id;
-        $fc = FamilyCare::query()->findOrFail($fcId);
-        $canManage = $user->canManageOwnRayon();
+        $isHead = $user->isHeadDepartFc();
+        $isWilayahLeader = ! $isHead && $user->canManageOwnWilayah();
+        $canManageEvents = $user->canManageOwnRayon();
+        $managedFamilyCareId = $canManageEvents ? (string) $user->family_care_id : null;
+
+        $viewerScope = $isHead
+            ? 'head'
+            : ($isWilayahLeader
+                ? 'wilayah'
+                : ($canManageEvents ? 'rayon' : 'member'));
+
+        $showCalendar = $viewerScope !== 'member';
+
+        // Scope options for Head Depart FC & Leader Wilayah FC
+        $wilayahOptions = $isHead
+            ? Wilayah::query()->orderByDesc('is_active')->orderBy('code')->get()
+            : collect();
+
+        $requestedWilayahParam = (string) $request->query('wilayah_id', 'all');
+        $selectedWilayahId = null;
+        if ($isHead && $requestedWilayahParam !== 'all' && Str::isUuid($requestedWilayahParam)) {
+            if ($wilayahOptions->firstWhere('id', $requestedWilayahParam) !== null) {
+                $selectedWilayahId = $requestedWilayahParam;
+            }
+        } elseif ($isWilayahLeader) {
+            $selectedWilayahId = (string) $user->wilayah_id;
+        }
+
+        $rayonQuery = FamilyCare::query()
+            ->with('wilayah')
+            ->orderByDesc('is_active')
+            ->orderBy('code');
+
+        if ($selectedWilayahId !== null) {
+            $rayonQuery->forWilayah($selectedWilayahId);
+        }
+
+        $availableRayons = ($isHead || $isWilayahLeader)
+            ? $rayonQuery->get()
+            : collect();
+
+        $selectedRayon = null;
+        if ($isHead || $isWilayahLeader) {
+            $requestedRayonParam = (string) $request->query('family_care_id', 'all');
+            if ($requestedRayonParam !== 'all' && Str::isUuid($requestedRayonParam)) {
+                $selectedRayon = $availableRayons->firstWhere('id', $requestedRayonParam);
+            }
+        } else {
+            $selectedRayon = FamilyCare::query()
+                ->with('wilayah')
+                ->findOrFail((string) $user->family_care_id);
+            $selectedWilayahId = $selectedRayon->wilayah_id;
+        }
+
+        $managedFamilyCare = null;
+        if ($managedFamilyCareId !== null) {
+            $managedFamilyCare = $selectedRayon?->id === $managedFamilyCareId
+                ? $selectedRayon
+                : FamilyCare::query()->find($managedFamilyCareId);
+        }
+
+        $calendarMonthParam = (string) $request->query('calendar_month', now()->format('Y-m'));
+        $calendarMonth = $calendarService->parseMonth($calendarMonthParam)->format('Y-m');
+        $showParticipantBirthdays = $request->boolean('show_participant_birthdays', false);
+        $canShowBirthdays = $showCalendar && $selectedRayon !== null;
+
+        $calendarEvents = [];
+        if ($showCalendar) {
+            $calendarEvents = $calendarService->getEventsForMonth(
+                yearMonth: $calendarMonth,
+                familyCareId: $selectedRayon?->id,
+                wilayahId: $selectedRayon === null ? $selectedWilayahId : null,
+                includeDrafts: false,
+                includeEventLink: true,
+                includeDraftsForFamilyCareId: $managedFamilyCareId
+            );
+
+            if ($selectedRayon !== null) {
+                $calendarEvents = [
+                    ...$calendarEvents,
+                    ...$calendarService->getBirthdaysForMonth(
+                        rayon: $selectedRayon,
+                        yearMonth: $calendarMonth,
+                        includeParticipants: $showParticipantBirthdays
+                    ),
+                ];
+            }
+        }
 
         $eventTypeFilter = (string) $request->query('event_type_id', 'all');
+        $eventTypeNameFilter = trim((string) $request->query('event_type_name', 'all'));
         $searchFilter = trim((string) $request->query('search', ''));
 
         $eventsQuery = Event::query()
-            ->forFamilyCare($fcId)
-            ->with(['eventType'])
+            ->with(['eventType', 'familyCare.wilayah', 'photos'])
             ->withCount([
                 'attendances as present_count' => static fn ($q) => $q->where('status', AttendanceStatus::Present->value),
                 'photos',
                 'feedbacks',
             ]);
 
-        if (! $canManage) {
+        if ($selectedRayon !== null) {
+            $eventsQuery->forFamilyCare($selectedRayon->id);
+        } elseif ($selectedWilayahId !== null) {
+            $eventsQuery->whereHas('familyCare', static fn ($q) => $q->where('wilayah_id', $selectedWilayahId));
+        }
+
+        // Draft visibility: strictly own managed Rayon only
+        if ($managedFamilyCareId !== null) {
+            $eventsQuery->where(static function ($q) use ($managedFamilyCareId): void {
+                $q->whereIn('status', [
+                    EventStatus::Published->value,
+                    EventStatus::Done->value,
+                ])->orWhere('family_care_id', $managedFamilyCareId);
+            });
+        } else {
             $eventsQuery->whereIn('status', [
                 EventStatus::Published->value,
                 EventStatus::Done->value,
             ]);
         }
 
-        if ($eventTypeFilter !== 'all' && Str::isUuid($eventTypeFilter)) {
+        if ($selectedRayon !== null && $eventTypeFilter !== 'all' && Str::isUuid($eventTypeFilter)) {
             $eventsQuery->where('event_type_id', $eventTypeFilter);
+        } elseif ($selectedRayon === null && $eventTypeNameFilter !== 'all' && $eventTypeNameFilter !== '') {
+            $eventsQuery->whereHas('eventType', static fn ($q) => $q->where('name', $eventTypeNameFilter));
         }
 
         if ($searchFilter !== '') {
             $eventsQuery->where(static function ($q) use ($searchFilter): void {
                 $q->where('title', 'like', "%{$searchFilter}%")
                     ->orWhere('location', 'like', "%{$searchFilter}%")
-                    ->orWhere('description', 'like', "%{$searchFilter}%");
+                    ->orWhere('description', 'like', "%{$searchFilter}%")
+                    ->orWhere('devotion_title', 'like', "%{$searchFilter}%")
+                    ->orWhereHas('familyCare', static fn ($fq) => $fq->where('name', 'like', "%{$searchFilter}%"));
             });
         }
 
         $allEvents = $eventsQuery->get();
 
-        $mapEvent = static fn (Event $event): array => [
-            'id' => $event->id,
-            'title' => $event->title,
-            'event_type_id' => $event->event_type_id,
-            'event_type_name' => $event->eventTypeName(),
-            'status' => $event->status->value,
-            'status_label' => $event->status->label(),
-            'scheduled_at' => $event->scheduled_at->toIso8601String(),
-            'event_date_input' => $event->scheduled_at->format('Y-m-d\TH:i'),
-            'event_date_formatted' => $event->scheduled_at->translatedFormat('d M Y · H:i').' WIB',
-            'duration_minutes' => $event->duration_minutes,
-            'location' => $event->location,
-            'description' => $event->description,
-            'devotion_title' => $event->devotion_title,
-            'devotion_verses' => array_values($event->devotion_verses ?? []),
-            'devotion_content' => $event->devotion_content,
-            'poster_url' => $event->posterUrl(),
-            'gdrive_archive_url' => $event->gdrive_archive_url,
-            'present_count' => (int) $event->present_count,
-            'photos_count' => (int) $event->photos_count,
-            'feedbacks_count' => $canManage ? (int) $event->feedbacks_count : 0,
-            'is_pin_active' => $canManage ? $event->isPinActive() : false,
-            'feedback_pin' => $canManage ? $event->feedback_pin : null,
-        ];
+        $mapEvent = static function (Event $event) use ($managedFamilyCareId): array {
+            $canManageThis = $managedFamilyCareId !== null && $event->family_care_id === $managedFamilyCareId;
+            $rawExcerpt = $event->description ?: $event->devotion_content;
+            $firstPhoto = $event->photos->sortBy('sort_order')->first();
+
+            return [
+                'id' => $event->id,
+                'family_care_id' => $event->family_care_id,
+                'family_care_code' => $event->familyCare?->code ?? 'FC',
+                'family_care_name' => $event->familyCare?->name ?? 'Rayon FC',
+                'wilayah_name' => $event->familyCare?->wilayah?->name,
+                'color_token' => $event->familyCare?->color_token ?? 'violet',
+                'title' => $event->title,
+                'event_type_id' => $event->event_type_id,
+                'event_type_name' => $event->eventTypeName(),
+                'status' => $event->status->value,
+                'status_label' => $event->status->label(),
+                'scheduled_at' => $event->scheduled_at->toIso8601String(),
+                'event_date_input' => $event->scheduled_at->format('Y-m-d\TH:i'),
+                'event_date_formatted' => $event->scheduled_at->translatedFormat('d M Y · H:i').' WIB',
+                'duration_minutes' => $event->duration_minutes,
+                'location' => $event->location,
+                'description' => $event->description,
+                'excerpt' => $rawExcerpt ? Str::limit(trim(strip_tags($rawExcerpt)), 170) : null,
+                'devotion_title' => $event->devotion_title,
+                'devotion_verses' => array_values($event->devotion_verses ?? []),
+                'devotion_content' => $event->devotion_content,
+                'poster_url' => $event->posterUrl(),
+                'highlight_preview_url' => $firstPhoto?->photoUrl(),
+                'gdrive_archive_url' => $event->gdrive_archive_url,
+                'present_count' => (int) $event->present_count,
+                'photos_count' => (int) $event->photos_count,
+                'feedbacks_count' => $canManageThis ? (int) $event->feedbacks_count : 0,
+                'is_pin_active' => $canManageThis ? $event->isPinActive() : false,
+                'feedback_pin' => $canManageThis ? $event->feedback_pin : null,
+                'can_manage_event' => $canManageThis,
+            ];
+        };
 
         $upcomingEvents = $allEvents
             ->filter(static fn (Event $e): bool => $e->status !== EventStatus::Done)
@@ -128,34 +266,98 @@ class EventController extends Controller
             ->map($mapEvent)
             ->all();
 
-        $allEventTypes = EventType::query()
-            ->forFamilyCare($fcId)
-            ->withCount('events')
-            ->orderByDesc('is_active')
-            ->orderBy('name')
-            ->get()
-            ->map(static fn (EventType $t): array => [
-                'id' => $t->id,
-                'name' => $t->name,
-                'is_active' => $t->is_active,
-                'events_count' => (int) $t->events_count,
-            ])
-            ->all();
+        // Managed Rayon Event Types (for Create & Manage Event Types modals)
+        $allEventTypes = $managedFamilyCareId !== null
+            ? EventType::query()
+                ->forFamilyCare($managedFamilyCareId)
+                ->withCount('events')
+                ->orderByDesc('is_active')
+                ->orderBy('name')
+                ->get()
+                ->map(static fn (EventType $t): array => [
+                    'id' => $t->id,
+                    'name' => $t->name,
+                    'is_active' => $t->is_active,
+                    'events_count' => (int) $t->events_count,
+                ])
+                ->all()
+            : [];
 
         $activeEventTypes = array_values(array_filter(
             $allEventTypes,
             static fn (array $t): bool => $t['is_active'] === true
         ));
 
+        // Filter dropdown options match the currently viewed scope
+        if ($selectedRayon !== null) {
+            $filterEventTypes = EventType::query()
+                ->forFamilyCare($selectedRayon->id)
+                ->orderByDesc('is_active')
+                ->orderBy('name')
+                ->get()
+                ->map(static fn (EventType $t): array => [
+                    'value' => $t->id,
+                    'label' => $t->name,
+                ])
+                ->all();
+        } else {
+            $filterTypesQuery = EventType::query()->select('name')->distinct()->orderBy('name');
+            if ($selectedWilayahId !== null) {
+                $filterTypesQuery->whereHas('familyCare', static fn ($q) => $q->where('wilayah_id', $selectedWilayahId));
+            }
+            $filterEventTypes = $filterTypesQuery->get()
+                ->map(static fn (EventType $t): array => [
+                    'value' => $t->name,
+                    'label' => $t->name,
+                ])
+                ->values()
+                ->all();
+        }
+
+        $selectedWilayahModel = $selectedWilayahId !== null
+            ? ($wilayahOptions->firstWhere('id', $selectedWilayahId) ?? Wilayah::query()->find($selectedWilayahId))
+            : null;
+
+        $contextLabel = match ($viewerScope) {
+            'head' => $selectedRayon?->name ?? $selectedWilayahModel?->name ?? 'Head Depart FC',
+            'wilayah' => $selectedRayon?->name ?? $selectedWilayahModel?->name ?? 'Wilayah FC',
+            default => $selectedRayon?->name ?? 'Rayon FC',
+        };
+
         return Inertia::render('Events/Index', [
-            'familyCareName' => $fc->name,
+            'viewerScope' => $viewerScope,
+            'showCalendar' => $showCalendar,
+            'canShowBirthdays' => $canShowBirthdays,
+            'showParticipantBirthdays' => $showParticipantBirthdays,
+            'calendarMonth' => $calendarMonth,
+            'calendarEvents' => $calendarEvents,
+            'wilayahOptions' => $wilayahOptions->map(static fn (Wilayah $w): array => [
+                'id' => $w->id,
+                'code' => $w->code,
+                'name' => $w->name,
+                'region' => $w->region,
+            ])->values()->all(),
+            'rayonOptions' => $availableRayons->map(static fn (FamilyCare $fc): array => [
+                'id' => $fc->id,
+                'wilayah_id' => $fc->wilayah_id,
+                'code' => $fc->code,
+                'name' => $fc->name,
+                'wilayah_name' => $fc->wilayah?->name,
+            ])->values()->all(),
+            'selectedWilayahId' => $selectedWilayahId ?? 'all',
+            'selectedFamilyCareId' => $selectedRayon?->id ?? 'all',
+            'familyCareName' => $contextLabel,
+            'managedFamilyCareName' => $managedFamilyCare?->name,
             'upcomingEvents' => $upcomingEvents,
             'doneEvents' => $doneEvents,
             'activeEventTypes' => $activeEventTypes,
-            'allEventTypes' => $canManage ? $allEventTypes : $activeEventTypes,
-            'canManageEvents' => $canManage,
+            'allEventTypes' => $allEventTypes,
+            'filterEventTypes' => $filterEventTypes,
+            'filterMode' => $selectedRayon !== null ? 'id' : 'name',
+            'canManageEvents' => $canManageEvents,
             'filters' => [
-                'event_type_id' => $eventTypeFilter,
+                'event_type_id' => $selectedRayon !== null ? $eventTypeFilter : 'all',
+                'event_type_name' => $selectedRayon === null ? $eventTypeNameFilter : 'all',
                 'search' => $searchFilter,
             ],
         ]);
@@ -219,17 +421,17 @@ class EventController extends Controller
 
     public function show(Request $request, Event $event): Response
     {
-        $this->ensureSameFamilyCare($request, $event);
+        $event->load(['eventType', 'photos', 'familyCare.wilayah']);
+        $this->ensureCanViewEvent($request, $event);
 
         $user = $request->user();
         abort_unless($user !== null, 403);
-        $canManage = $user->canManageOwnRayon();
+        $canManage = $user->canManageOwnRayon() && $event->family_care_id === $user->family_care_id;
 
         if (! $canManage && ! $event->status->isVisibleToMember()) {
             abort(403, 'Acara berstatus Draft hanya dapat dilihat oleh Leader Rayon FC.');
         }
 
-        $event->load(['eventType', 'photos', 'familyCare']);
         $fc = $event->familyCare;
 
         $requestedTab = (string) $request->query('tab', 'detail');
@@ -361,6 +563,9 @@ class EventController extends Controller
             'familyCareName' => $fc?->name ?? 'Rayon FC',
             'event' => [
                 'id' => $event->id,
+                'family_care_code' => $fc?->code ?? 'FC',
+                'family_care_name' => $fc?->name ?? 'Rayon FC',
+                'wilayah_name' => $fc?->wilayah?->name,
                 'title' => $event->title,
                 'event_type_id' => $event->event_type_id,
                 'event_type_name' => $event->eventTypeName(),
