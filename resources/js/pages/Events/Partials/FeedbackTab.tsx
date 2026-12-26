@@ -96,7 +96,7 @@ export function FeedbackTab({
                                 <a
                                     href={feedbackData.feedback_url}
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                     className="block truncate font-mono text-xs text-primary hover:underline"
                                 >
                                     {feedbackData.feedback_url}
@@ -130,12 +130,12 @@ export function FeedbackTab({
                                     <span>{copied ? 'Tersalin' : 'Salin Undangan WA'}</span>
                                 </Button>
 
-                                <a href={feedbackData.feedback_url} target="_blank" rel="noreferrer">
-                                    <Button type="button" variant="outline" size="sm" className="rounded-lg bg-card">
+                                <Button asChild variant="outline" size="sm" className="rounded-lg bg-card">
+                                    <a href={feedbackData.feedback_url} target="_blank" rel="noopener noreferrer">
                                         <ExternalLink className="h-4 w-4" />
                                         <span>Portal</span>
-                                    </Button>
-                                </a>
+                                    </a>
+                                </Button>
                             </>
                         )}
 

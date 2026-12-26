@@ -6,6 +6,8 @@ import type { ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { route as routeFn } from 'ziggy-js';
 
+import { ErrorBoundary } from '@/components/shared/ErrorBoundary';
+
 declare global {
     const route: typeof routeFn;
 }
@@ -21,9 +23,13 @@ createInertiaApp({
         ) as Promise<ComponentType>,
     setup({ el, App, props }) {
         const root = createRoot(el);
-        root.render(<App {...props} />);
+        root.render(
+            <ErrorBoundary>
+                <App {...props} />
+            </ErrorBoundary>,
+        );
     },
     progress: {
-        color: '#4F46E5',
+        color: '#7743DB',
     },
 });

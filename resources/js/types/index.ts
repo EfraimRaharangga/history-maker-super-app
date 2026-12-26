@@ -341,6 +341,7 @@ export interface MemberDirectoryItem {
     primary_role_label: string;
     roles: FormattedRole[];
     is_fu_team: boolean;
+    is_leader_rayon_fc?: boolean;
     has_served_as_rayon_leader: boolean;
     is_leadership: boolean;
     is_whitelisted: boolean;
@@ -389,4 +390,15 @@ export interface HeadFeedbackItem extends FeedbackItem {
     wilayah_code: string | null;
     wilayah_name: string | null;
     color_token: FcColorToken;
+}
+
+export interface PaginationMeta {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    prev_page_url: string | null;
+    next_page_url: string | null;
 }

@@ -7,9 +7,11 @@ namespace App\Actions\Media;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Pure PHP GD server-side avatar compressor targeting strictly < 80KB (320x320 square) for cPanel hosting.
+ * Handles EXIF orientation correction and rejects unreadable/corrupt uploads.
  */
 class CompressProfileAvatarAction
 {
@@ -27,15 +29,22 @@ class CompressProfileAvatarAction
             return (string) $file->storeAs($directory, $filename, 'public');
         }
 
-        $rawBytes = @file_get_contents($file->getRealPath());
+        $realPath = $file->getRealPath();
+        $rawBytes = $realPath !== false ? @file_get_contents($realPath) : false;
         if ($rawBytes === false) {
-            return (string) $file->storeAs($directory, $filename, 'public');
+            throw ValidationException::withMessages([
+                'avatar' => 'Berkas foto tidak dapat dibaca. Gunakan format JPG, PNG, atau WebP.',
+            ]);
         }
 
         $source = @imagecreatefromstring($rawBytes);
         if ($source === false) {
-            return (string) $file->storeAs($directory, $filename, 'public');
+            throw ValidationException::withMessages([
+                'avatar' => 'Berkas foto tidak valid atau rusak. Gunakan format JPG, PNG, atau WebP.',
+            ]);
         }
+
+        $source = $this->applyExifOrientation($source, (string) $realPath);
 
         $origWidth = imagesx($source);
         $origHeight = imagesy($source);
@@ -75,13 +84,48 @@ class CompressProfileAvatarAction
         imagedestroy($source);
         imagedestroy($canvas);
 
-        if ($encoded !== null) {
-            Storage::disk('public')->put($relativePath, $encoded);
-
-            return $relativePath;
+        if ($encoded === null) {
+            throw ValidationException::withMessages([
+                'avatar' => 'Gagal mengompres foto profil. Coba unggah foto lain.',
+            ]);
         }
 
-        return (string) $file->storeAs($directory, $filename, 'public');
+        Storage::disk('public')->put($relativePath, $encoded);
+
+        return $relativePath;
+    }
+
+    /**
+     * Rotate portrait smartphone JPEGs according to EXIF Orientation before GD strips headers.
+     */
+    private function applyExifOrientation(\GdImage $image, string $path): \GdImage
+    {
+        if (! function_exists('exif_read_data') || $path === '') {
+            return $image;
+        }
+
+        $exif = @exif_read_data($path);
+        $orientation = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
+
+        $angle = match ($orientation) {
+            3 => 180,
+            6 => -90,
+            8 => 90,
+            default => 0,
+        };
+
+        if ($angle === 0) {
+            return $image;
+        }
+
+        $rotated = @imagerotate($image, $angle, 0);
+        if ($rotated instanceof \GdImage) {
+            imagedestroy($image);
+
+            return $rotated;
+        }
+
+        return $image;
     }
 
     public function deleteIfExists(?string $path): void

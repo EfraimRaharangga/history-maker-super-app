@@ -18,7 +18,12 @@ it('enforces former Rayon Leader requirement when Head Depart FC promotes Leader
     $head = User::factory()->create(['wilayah_id' => null, 'family_care_id' => null]);
     $head->assignRole(AppRole::HeadDepartFc->value);
 
+    $existingWilayah = Wilayah::query()->create(['code' => 'WIL-0', 'name' => 'Wilayah 0', 'slug' => 'wilayah-0']);
+    $existingRayon = FamilyCare::query()->create(['wilayah_id' => $existingWilayah->id, 'code' => 'FC-0A', 'name' => 'Rayon 0A', 'slug' => 'rayon-0a']);
+
     $regularMember = User::factory()->create([
+        'wilayah_id' => $existingWilayah->id,
+        'family_care_id' => $existingRayon->id,
         'has_served_as_rayon_leader' => false,
     ]);
     $regularMember->assignRole(AppRole::MemberFc->value);

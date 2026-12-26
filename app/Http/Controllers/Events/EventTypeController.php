@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\EventType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class EventTypeController extends Controller
 {
@@ -17,7 +18,14 @@ class EventTypeController extends Controller
         abort_unless($actor !== null && $actor->canManageOwnRayon(), 403);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'name' => [
+                'required',
+                'string',
+                'max:80',
+                Rule::unique('event_types', 'name')->where('family_care_id', $actor->family_care_id),
+            ],
+        ], [
+            'name.unique' => 'Jenis acara dengan nama ini sudah ada di rayon Anda.',
         ]);
 
         EventType::query()->create([
@@ -38,8 +46,17 @@ class EventTypeController extends Controller
         );
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'name' => [
+                'required',
+                'string',
+                'max:80',
+                Rule::unique('event_types', 'name')
+                    ->where('family_care_id', $actor->family_care_id)
+                    ->ignore($eventType->id),
+            ],
             'is_active' => ['required', 'boolean'],
+        ], [
+            'name.unique' => 'Jenis acara dengan nama ini sudah ada di rayon Anda.',
         ]);
 
         $eventType->update([

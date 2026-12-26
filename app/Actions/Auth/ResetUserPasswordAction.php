@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Actions\Auth;
 
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class ResetUserPasswordAction
 {
@@ -13,8 +15,15 @@ class ResetUserPasswordAction
     {
         $target->forceFill([
             'password' => Hash::make($newPassword),
-            'is_whitelisted' => true,
+            'remember_token' => Str::random(60),
+            'is_whitelisted' => $target->is_active ? true : $target->is_whitelisted,
         ])->save();
+
+        if (config('session.driver') === 'database') {
+            DB::table((string) config('session.table', 'sessions'))
+                ->where('user_id', $target->id)
+                ->delete();
+        }
 
         activity('security')
             ->causedBy($actor)

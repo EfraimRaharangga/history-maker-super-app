@@ -167,7 +167,11 @@ class EventController extends Controller
         $searchFilter = trim((string) $request->query('search', ''));
 
         $eventsQuery = Event::query()
-            ->with(['eventType', 'familyCare.wilayah', 'photos'])
+            ->with([
+                'eventType',
+                'familyCare.wilayah',
+                'photos' => static fn ($q) => $q->orderBy('sort_order')->limit(1),
+            ])
             ->withCount([
                 'attendances as present_count' => static fn ($q) => $q->where('status', AttendanceStatus::Present->value),
                 'photos',
@@ -211,12 +215,10 @@ class EventController extends Controller
             });
         }
 
-        $allEvents = $eventsQuery->get();
-
         $mapEvent = static function (Event $event) use ($managedFamilyCareId): array {
             $canManageThis = $managedFamilyCareId !== null && $event->family_care_id === $managedFamilyCareId;
             $rawExcerpt = $event->description ?: $event->devotion_content;
-            $firstPhoto = $event->photos->sortBy('sort_order')->first();
+            $firstPhoto = $event->photos->first();
 
             return [
                 'id' => $event->id,
@@ -252,18 +254,23 @@ class EventController extends Controller
             ];
         };
 
-        $upcomingEvents = $allEvents
-            ->filter(static fn (Event $e): bool => $e->status !== EventStatus::Done)
-            ->sortBy('scheduled_at')
-            ->values()
+        $upcomingEvents = (clone $eventsQuery)
+            ->where('status', '!=', EventStatus::Done->value)
+            ->orderBy('scheduled_at')
+            ->get()
             ->map($mapEvent)
+            ->values()
             ->all();
 
-        $doneEvents = $allEvents
-            ->filter(static fn (Event $e): bool => $e->status === EventStatus::Done)
-            ->sortByDesc('scheduled_at')
-            ->values()
+        $donePaginator = (clone $eventsQuery)
+            ->where('status', EventStatus::Done->value)
+            ->orderByDesc('scheduled_at')
+            ->paginate(25, ['*'], 'done_page')
+            ->withQueryString();
+
+        $doneEvents = collect($donePaginator->items())
             ->map($mapEvent)
+            ->values()
             ->all();
 
         // Managed Rayon Event Types (for Create & Manage Event Types modals)
@@ -350,6 +357,16 @@ class EventController extends Controller
             'managedFamilyCareName' => $managedFamilyCare?->name,
             'upcomingEvents' => $upcomingEvents,
             'doneEvents' => $doneEvents,
+            'donePagination' => [
+                'current_page' => $donePaginator->currentPage(),
+                'last_page' => $donePaginator->lastPage(),
+                'per_page' => $donePaginator->perPage(),
+                'total' => $donePaginator->total(),
+                'from' => $donePaginator->firstItem(),
+                'to' => $donePaginator->lastItem(),
+                'prev_page_url' => $donePaginator->previousPageUrl(),
+                'next_page_url' => $donePaginator->nextPageUrl(),
+            ],
             'activeEventTypes' => $activeEventTypes,
             'allEventTypes' => $allEventTypes,
             'filterEventTypes' => $filterEventTypes,
@@ -384,10 +401,11 @@ class EventController extends Controller
             'duration_minutes' => ['nullable', 'integer', 'min:15', 'max:720'],
             'location' => ['nullable', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:3000'],
-            'gdrive_archive_url' => ['nullable', 'url', 'max:500'],
-            'poster' => ['nullable', 'image', 'max:8192'],
+            'gdrive_archive_url' => ['nullable', 'url:http,https', 'max:500'],
+            'poster' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
         ], [
             'scheduled_at.after_or_equal' => 'Tanggal dan jam acara tidak boleh di masa lalu.',
+            'gdrive_archive_url.url' => 'Tautan arsip harus berupa URL HTTP/HTTPS yang valid.',
         ]);
 
         $status = EventStatus::tryFrom((string) ($validated['status'] ?? EventStatus::Draft->value)) ?? EventStatus::Draft;
@@ -624,16 +642,30 @@ class EventController extends Controller
             'duration_minutes' => ['nullable', 'integer', 'min:15', 'max:720'],
             'location' => ['nullable', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:3000'],
-            'gdrive_archive_url' => ['nullable', 'url', 'max:500'],
+            'gdrive_archive_url' => ['nullable', 'url:http,https', 'max:500'],
             'devotion_title' => ['nullable', 'string', 'max:180'],
             'devotion_verses' => ['nullable', 'array'],
             'devotion_verses.*' => ['nullable', 'string', 'max:100'],
             'devotion_content' => ['nullable', 'string', 'max:5000'],
-            'poster' => ['nullable', 'image', 'max:8192'],
+            'poster' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
             'remove_poster' => ['nullable', 'boolean'],
+        ], [
+            'gdrive_archive_url.url' => 'Tautan arsip harus berupa URL HTTP/HTTPS yang valid.',
         ]);
 
         $newStatus = EventStatus::from((string) $validated['status']);
+        $parsedSchedule = Carbon::parse((string) $validated['scheduled_at']);
+        if (
+            $event->status === EventStatus::Draft
+            && $newStatus === EventStatus::Draft
+            && ! $parsedSchedule->equalTo($event->scheduled_at)
+            && $parsedSchedule->isPast()
+        ) {
+            return redirect()->back()->withErrors([
+                'scheduled_at' => 'Tanggal dan jam acara Draft tidak boleh diubah ke masa lalu.',
+            ]);
+        }
+
         $posterPath = $event->poster_path;
 
         if ($request->boolean('remove_poster') && $posterPath !== null) {
@@ -670,6 +702,7 @@ class EventController extends Controller
             $payload['feedback_pin'] = $pinAction->execute(4);
             $payload['pin_expires_at'] = now()->addHours(24);
         } elseif ($newStatus === EventStatus::Done) {
+            $payload['feedback_pin'] = null;
             $payload['pin_expires_at'] = null;
         }
 
@@ -702,7 +735,7 @@ class EventController extends Controller
 
         $request->validate([
             'photos' => ['required', 'array', 'min:1', 'max:4'],
-            'photos.*' => ['required', 'image', 'max:8192'],
+            'photos.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
             'captions' => ['nullable', 'array'],
             'captions.*' => ['nullable', 'string', 'max:180'],
         ]);
@@ -866,7 +899,8 @@ class EventController extends Controller
             'changed_by' => $actor->id,
         ]);
 
-        if ($request->boolean('mark_present', true)) {
+        $markPresent = $request->boolean('mark_present', true);
+        if ($markPresent) {
             EventAttendance::query()->create([
                 'family_care_id' => $event->family_care_id,
                 'event_id' => $event->id,
@@ -877,9 +911,13 @@ class EventController extends Controller
             ]);
         }
 
+        $statusMessage = $markPresent
+            ? "Tamu baru \"{$participant->name}\" berhasil didaftarkan sebagai Participant dan dicatat hadir."
+            : "Tamu baru \"{$participant->name}\" berhasil didaftarkan sebagai Participant.";
+
         return redirect()
             ->route('events.show', ['event' => $event->id, 'tab' => 'attendance'])
-            ->with('status', "Tamu baru \"{$participant->name}\" berhasil didaftarkan sebagai Participant dan dicatat hadir.");
+            ->with('status', $statusMessage);
     }
 
     public function destroy(

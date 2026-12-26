@@ -6,6 +6,7 @@ namespace App\Services\FamilyCare;
 
 use App\Enums\AppRole;
 use App\Enums\AttendanceStatus;
+use App\Enums\MembershipChangeReason;
 use App\Models\Event;
 use App\Models\FamilyCare;
 use App\Models\FamilyCareMembershipHistory;
@@ -28,8 +29,8 @@ class HeadFcAnalyticsService
         int $yearlyFilterYear,
         ?string $yearlyWilayahId
     ): array {
-        $monthStart = preg_match('/^\d{4}-\d{2}$/', $monthlyFilter) === 1
-            ? Carbon::createFromFormat('Y-m', $monthlyFilter)->startOfMonth()
+        $monthStart = preg_match('/^(20\d{2})-(0[1-9]|1[0-2])$/', trim($monthlyFilter)) === 1
+            ? Carbon::createFromFormat('!Y-m', trim($monthlyFilter))->startOfMonth()
             : now()->startOfMonth();
         $monthEnd = $monthStart->copy()->endOfMonth();
 
@@ -191,8 +192,12 @@ class HeadFcAnalyticsService
             }
         }
 
-        // Monthly new member growth per Wilayah
+        // Monthly new member growth per Wilayah (only Joined / Promoted — excludes transfers & revocations)
         $historyCounts = FamilyCareMembershipHistory::query()
+            ->whereIn('reason', [
+                MembershipChangeReason::Joined->value,
+                MembershipChangeReason::Promoted->value,
+            ])
             ->whereIn('to_role', [
                 AppRole::MemberFc->value,
                 AppRole::LeaderRayonFc->value,

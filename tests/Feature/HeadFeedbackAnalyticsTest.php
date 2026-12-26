@@ -147,5 +147,8 @@ it('aggregates cross-Wilayah and cross-Rayon anonymous feedback with full Prayer
         ->assertInertia(fn (Assert $page) => $page
             ->has('feedbacks', 1)
             ->where('feedbacks.0.family_care_code', 'FC-2A')
+            ->has('pagination')
+            ->where('pagination.per_page', 25)
+            ->where('pagination.total', 1)
         );
 });

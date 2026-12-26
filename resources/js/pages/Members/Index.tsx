@@ -11,6 +11,7 @@ import * as React from 'react';
 import InputError from '@/components/input-error';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { PaginationBar } from '@/components/shared/PaginationBar';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -24,7 +25,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
-import type { MemberDirectoryItem } from '@/types';
+import type { MemberDirectoryItem, PaginationMeta } from '@/types';
 
 interface WilayahOption {
     id: string;
@@ -43,12 +44,14 @@ interface MembersIndexProps {
     contextLabel: string;
     scopeLevel: 'head' | 'wilayah' | 'rayon';
     members: MemberDirectoryItem[];
+    pagination?: PaginationMeta;
     summary: {
         total: number;
         leader_wilayah: number;
         leader_rayon: number;
         members: number;
         participants: number;
+        fu_team: number;
         active: number;
     };
     manageableRoles: Array<{ value: string; label: string }>;
@@ -67,6 +70,7 @@ export default function MembersIndex({
     contextLabel,
     scopeLevel,
     members = [],
+    pagination,
     summary,
     manageableRoles = [],
     wilayahOptions = [],
@@ -93,6 +97,7 @@ export default function MembersIndex({
         joined_at: todayIso,
         password: '',
         has_served_as_rayon_leader: false,
+        also_leader_rayon_fc: false,
         is_fu_team: false,
         is_active: true,
     });
@@ -131,6 +136,7 @@ export default function MembersIndex({
             joined_at: todayIso,
             password: '',
             has_served_as_rayon_leader: false,
+            also_leader_rayon_fc: false,
             is_fu_team: false,
             is_active: true,
         });
@@ -156,6 +162,7 @@ export default function MembersIndex({
             joined_at: item.joined_at ?? todayIso,
             password: '',
             has_served_as_rayon_leader: item.has_served_as_rayon_leader,
+            also_leader_rayon_fc: Boolean(item.is_leader_rayon_fc),
             is_fu_team: item.is_fu_team,
             is_active: item.is_active,
         });
@@ -246,11 +253,11 @@ export default function MembersIndex({
             base.push({
                 value: 'fu_team',
                 label: 'FU Team',
-                count: members.filter((m) => m.is_fu_team).length,
+                count: summary?.fu_team ?? 0,
             });
         }
         return base;
-    }, [scopeLevel, summary, members]);
+    }, [scopeLevel, summary]);
 
     const descriptionText =
         scopeLevel === 'head'
@@ -353,7 +360,7 @@ export default function MembersIndex({
                                         family_care_id: 'all',
                                     })
                                 }
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
                             >
                                 <option value="all">Semua Wilayah</option>
                                 {wilayahOptions.map((w) => (
@@ -369,7 +376,7 @@ export default function MembersIndex({
                                 aria-label="Filter rayon"
                                 value={filters?.family_care_id ?? 'all'}
                                 onChange={(e) => applyFilters({ family_care_id: e.target.value })}
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
                             >
                                 <option value="all">Semua Rayon</option>
                                 {availableRayonsForFilter.map((r) => (
@@ -384,7 +391,7 @@ export default function MembersIndex({
                             aria-label="Filter status"
                             value={filters?.status ?? 'all'}
                             onChange={(e) => applyFilters({ status: e.target.value })}
-                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
                         >
                             <option value="all">Semua Status</option>
                             <option value="active">Aktif</option>
@@ -405,7 +412,7 @@ export default function MembersIndex({
                                     value={searchInput}
                                     onChange={(e) => setSearchInput(e.target.value)}
                                     placeholder="Cari nama, HP, atau ID"
-                                    className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:bg-[#EFE4D6]/60 focus:outline-none sm:h-10 sm:text-sm"
+                                    className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:bg-[#EFE4D6]/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                 />
                             </div>
                             <Button
@@ -670,6 +677,8 @@ export default function MembersIndex({
                         </div>
                     </>
                 )}
+
+                <PaginationBar pagination={pagination} label="anggota" />
             </div>
 
             {/* Create / Edit Modal */}
@@ -864,9 +873,25 @@ export default function MembersIndex({
                         )}
 
                         {isLeaderWilayahRole && (
-                            <p className="rounded-lg border border-lavender/60 bg-accent px-3 py-2.5 text-xs text-accent-foreground">
-                                Syarat promosi: hanya anggota yang pernah atau sedang menjabat sebagai Leader Rayon FC yang dapat diangkat menjadi Leader Wilayah FC.
-                            </p>
+                            <div className="space-y-2.5">
+                                <p className="rounded-lg border border-lavender/60 bg-accent px-3 py-2.5 text-xs text-accent-foreground">
+                                    Syarat promosi: hanya anggota yang pernah atau sedang menjabat sebagai Leader Rayon FC yang dapat diangkat menjadi Leader Wilayah FC.
+                                </p>
+                                {form.data.family_care_id !== '' && (
+                                    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-foreground">
+                                        <Checkbox
+                                            checked={form.data.also_leader_rayon_fc}
+                                            onCheckedChange={(checked) =>
+                                                form.setData(
+                                                    'also_leader_rayon_fc',
+                                                    Boolean(checked),
+                                                )
+                                            }
+                                        />
+                                        <span>Juga menjabat sebagai Leader Rayon FC di rayon terpilih</span>
+                                    </label>
+                                )}
+                            </div>
                         )}
 
                         <div className="space-y-2.5 pt-1">

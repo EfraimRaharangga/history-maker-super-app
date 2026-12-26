@@ -72,7 +72,7 @@ function VisionWordTooltip({
                 <button
                     type="button"
                     onClick={() => setOpen((prev) => !prev)}
-                    className="inline-flex cursor-help items-center rounded border-b-2 border-dashed border-primary px-1 text-primary transition-colors duration-150 hover:bg-lavender/30 focus:outline-none"
+                    className="inline-flex cursor-help items-center rounded border-b-2 border-dashed border-primary px-1 text-primary transition-colors duration-150 hover:bg-lavender/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                     {word}
                 </button>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Members;
 
 use App\Actions\Auth\ResetUserPasswordAction;
+use App\Actions\Media\CompressProfileAvatarAction;
 use App\Enums\AppRole;
 use App\Enums\MembershipChangeReason;
 use App\Http\Controllers\Controller;
@@ -15,8 +16,10 @@ use App\Models\User;
 use App\Models\Wilayah;
 use App\Support\MemberCodeGenerator;
 use App\Support\PhoneNormalizer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -100,79 +103,98 @@ class MemberManagementController extends Controller
         $statusFilter = (string) $request->query('status', 'all');
         $searchFilter = trim((string) $request->query('search', ''));
 
-        $baseQuery = User::query()->with(['roles', 'wilayah', 'familyCare', 'membershipHistories']);
+        $scopeBase = static function (Builder $q) use ($level, $actor): void {
+            if ($level === 'wilayah') {
+                $q->forWilayah((string) $actor->wilayah_id);
+            } elseif ($level === 'rayon') {
+                $q->forFamilyCare((string) $actor->family_care_id);
+            }
+        };
 
-        if ($level === 'wilayah') {
-            $baseQuery->forWilayah((string) $actor->wilayah_id);
-        } elseif ($level === 'rayon') {
-            $baseQuery->forFamilyCare((string) $actor->family_care_id);
-        }
-
-        $scopedUsers = $baseQuery->orderBy('name')->get();
+        // SQL Summary KPIs (zero full-table PHP loading)
+        $summaryQuery = User::query();
+        $scopeBase($summaryQuery);
 
         $summary = [
-            'total' => $scopedUsers->count(),
-            'leader_wilayah' => $scopedUsers->filter(static fn (User $u): bool => $u->isLeaderWilayahFc())->count(),
-            'leader_rayon' => $scopedUsers->filter(static fn (User $u): bool => $u->isLeaderRayonFc())->count(),
-            'members' => $scopedUsers->filter(static fn (User $u): bool => ! $u->isHeadDepartFc() && ! $u->isLeaderWilayahFc() && ! $u->isLeaderRayonFc() && $u->isMemberFc())->count(),
-            'participants' => $scopedUsers->filter(static fn (User $u): bool => ! $u->isHeadDepartFc() && ! $u->isLeaderWilayahFc() && ! $u->isLeaderRayonFc() && ! $u->isMemberFc() && $u->isParticipant())->count(),
-            'active' => $scopedUsers->where('is_active', true)->count(),
+            'total' => (clone $summaryQuery)->count(),
+            'leader_wilayah' => (clone $summaryQuery)->withAnyAppRole([AppRole::LeaderWilayahFc->value])->distinct('users.id')->count('users.id'),
+            'leader_rayon' => (clone $summaryQuery)->withAnyAppRole([AppRole::LeaderRayonFc->value])->distinct('users.id')->count('users.id'),
+            'members' => (clone $summaryQuery)
+                ->withAnyAppRole([AppRole::MemberFc->value])
+                ->whereDoesntHave('roles', static fn (Builder $rq) => $rq->whereIn('name', [
+                    AppRole::HeadDepartFc->value,
+                    AppRole::LeaderWilayahFc->value,
+                    AppRole::LeaderRayonFc->value,
+                ]))
+                ->distinct('users.id')
+                ->count('users.id'),
+            'participants' => (clone $summaryQuery)
+                ->withAnyAppRole([AppRole::Participant->value])
+                ->whereDoesntHave('roles', static fn (Builder $rq) => $rq->whereIn('name', [
+                    AppRole::HeadDepartFc->value,
+                    AppRole::LeaderWilayahFc->value,
+                    AppRole::LeaderRayonFc->value,
+                    AppRole::MemberFc->value,
+                ]))
+                ->distinct('users.id')
+                ->count('users.id'),
+            'fu_team' => (clone $summaryQuery)->withAnyAppRole([AppRole::FuTeam->value])->distinct('users.id')->count('users.id'),
+            'active' => (clone $summaryQuery)->where('is_active', true)->count(),
         ];
 
-        $filtered = $scopedUsers->filter(function (User $u) use ($level, $wilayahFilter, $rayonFilter, $roleFilter, $statusFilter, $searchFilter): bool {
-            if ($level === 'head' && $wilayahFilter !== 'all' && Str::isUuid($wilayahFilter) && $u->wilayah_id !== $wilayahFilter) {
-                return false;
-            }
-            if (($level === 'head' || $level === 'wilayah') && $rayonFilter !== 'all' && Str::isUuid($rayonFilter) && $u->family_care_id !== $rayonFilter) {
-                return false;
-            }
+        $listQuery = User::query()->with(['roles', 'wilayah', 'familyCare', 'membershipHistories']);
+        $scopeBase($listQuery);
 
-            if ($roleFilter !== 'all' && ! $u->hasAppRole(AppRole::from($roleFilter))) {
-                return false;
-            }
+        if ($level === 'head' && $wilayahFilter !== 'all' && Str::isUuid($wilayahFilter)) {
+            $listQuery->where('users.wilayah_id', $wilayahFilter);
+        }
+        if (($level === 'head' || $level === 'wilayah') && $rayonFilter !== 'all' && Str::isUuid($rayonFilter)) {
+            $listQuery->where('users.family_care_id', $rayonFilter);
+        }
 
-            if ($statusFilter === 'active' && ! $u->is_active) {
-                return false;
-            }
-            if ($statusFilter === 'inactive' && $u->is_active) {
-                return false;
-            }
-            if ($statusFilter === 'whitelisted' && ! $u->is_whitelisted) {
-                return false;
-            }
+        // Safely parse role filter using tryFrom (prevents HTTP 500 on invalid query values)
+        $parsedRole = $roleFilter !== 'all' ? AppRole::tryFrom($roleFilter) : null;
+        if ($parsedRole !== null) {
+            $listQuery->whereHas('roles', static fn (Builder $rq) => $rq->where('name', $parsedRole->value));
+        }
 
-            if ($searchFilter !== '') {
-                $q = mb_strtolower($searchFilter);
-                $haystack = mb_strtolower(implode(' ', [
-                    $u->name,
-                    $u->member_code,
-                    $u->phone ?? '',
-                    $u->email ?? '',
-                    $u->wilayah?->name ?? '',
-                    $u->familyCare?->name ?? '',
-                ]));
-                if (! str_contains($haystack, $q)) {
-                    return false;
-                }
-            }
+        if ($statusFilter === 'active') {
+            $listQuery->where('users.is_active', true);
+        } elseif ($statusFilter === 'inactive') {
+            $listQuery->where('users.is_active', false);
+        } elseif ($statusFilter === 'whitelisted') {
+            $listQuery->where('users.is_whitelisted', true);
+        }
 
-            return true;
-        });
+        if ($searchFilter !== '') {
+            $like = "%{$searchFilter}%";
+            $listQuery->where(static function (Builder $sq) use ($like): void {
+                $sq->where('users.name', 'like', $like)
+                    ->orWhere('users.member_code', 'like', $like)
+                    ->orWhere('users.phone', 'like', $like)
+                    ->orWhere('users.email', 'like', $like)
+                    ->orWhereHas('wilayah', static fn (Builder $wq) => $wq->where('name', 'like', $like))
+                    ->orWhereHas('familyCare', static fn (Builder $fq) => $fq->where('name', 'like', $like));
+            });
+        }
 
-        $members = $filtered
-            ->sortBy(static function (User $u): string {
-                $rank = match ($u->fcTierRole()) {
-                    AppRole::HeadDepartFc => '1',
-                    AppRole::LeaderWilayahFc => '2',
-                    AppRole::LeaderRayonFc => '3',
-                    AppRole::MemberFc => '4',
-                    AppRole::FuTeam => '5',
-                    AppRole::Participant => '6',
-                };
+        // Portable ANSI SQL ordering by highest role tier, then alphabetical name
+        $tierOrderSql = "CASE
+            WHEN EXISTS (SELECT 1 FROM model_has_roles mhr JOIN roles r ON r.id = mhr.role_id WHERE mhr.model_id = users.id AND r.name = 'head_depart_fc') THEN 1
+            WHEN EXISTS (SELECT 1 FROM model_has_roles mhr JOIN roles r ON r.id = mhr.role_id WHERE mhr.model_id = users.id AND r.name = 'leader_wilayah_fc') THEN 2
+            WHEN EXISTS (SELECT 1 FROM model_has_roles mhr JOIN roles r ON r.id = mhr.role_id WHERE mhr.model_id = users.id AND r.name = 'leader_rayon_fc') THEN 3
+            WHEN EXISTS (SELECT 1 FROM model_has_roles mhr JOIN roles r ON r.id = mhr.role_id WHERE mhr.model_id = users.id AND r.name = 'member_fc') THEN 4
+            WHEN EXISTS (SELECT 1 FROM model_has_roles mhr JOIN roles r ON r.id = mhr.role_id WHERE mhr.model_id = users.id AND r.name = 'fu_team') THEN 5
+            ELSE 6
+        END";
 
-                return $rank.'_'.mb_strtolower($u->name);
-            })
-            ->values()
+        $paginator = $listQuery
+            ->orderByRaw($tierOrderSql)
+            ->orderBy('users.name')
+            ->paginate(25)
+            ->withQueryString();
+
+        $members = collect($paginator->items())
             ->map(function (User $u) use ($actor): array {
                 $primary = $u->fcTierRole();
                 $canEdit = $this->canActorMutateTarget($actor, $u);
@@ -196,7 +218,8 @@ class MemberManagementController extends Controller
                     'primary_role_label' => $primary->label(),
                     'roles' => $u->formattedRoles(),
                     'is_fu_team' => $u->isFuTeam(),
-                    'has_served_as_rayon_leader' => $u->hasServedAsRayonLeader(),
+                    'is_leader_rayon_fc' => $u->isLeaderRayonFc(),
+                    'has_served_as_rayon_leader' => (bool) $u->has_served_as_rayon_leader,
                     'is_leadership' => $u->isHeadDepartFc() || $u->isLeaderWilayahFc() || $u->isLeaderRayonFc(),
                     'is_whitelisted' => $u->is_whitelisted,
                     'is_active' => $u->is_active,
@@ -205,6 +228,7 @@ class MemberManagementController extends Controller
                     'can_reset_password' => $canReset,
                 ];
             })
+            ->values()
             ->all();
 
         $manageableRoles = match ($level) {
@@ -260,6 +284,16 @@ class MemberManagementController extends Controller
             'contextLabel' => $contextLabel,
             'scopeLevel' => $level,
             'members' => $members,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'prev_page_url' => $paginator->previousPageUrl(),
+                'next_page_url' => $paginator->nextPageUrl(),
+            ],
             'summary' => $summary,
             'manageableRoles' => $manageableRoles,
             'wilayahOptions' => $wilayahOptions,
@@ -267,7 +301,7 @@ class MemberManagementController extends Controller
             'filters' => [
                 'wilayah_id' => $wilayahFilter,
                 'family_care_id' => $rayonFilter,
-                'role' => $roleFilter,
+                'role' => $parsedRole?->value ?? 'all',
                 'status' => $statusFilter,
                 'search' => $searchFilter,
             ],
@@ -295,11 +329,17 @@ class MemberManagementController extends Controller
         $roleValue = (string) $request->input('role', AppRole::Participant->value);
         $isParticipant = $roleValue === AppRole::Participant->value;
 
+        $requiresRayon = $level !== 'rayon'
+            && in_array($roleValue, [AppRole::LeaderRayonFc->value, AppRole::MemberFc->value], true);
+        $requiresWilayah = $level === 'head'
+            && $roleValue === AppRole::LeaderWilayahFc->value
+            && ! $request->filled('family_care_id');
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'role' => ['required', 'string', Rule::in($allowedRoles)],
-            'wilayah_id' => ['nullable', 'uuid', 'exists:wilayahs,id'],
-            'family_care_id' => ['nullable', 'uuid', 'exists:family_cares,id'],
+            'wilayah_id' => [$requiresWilayah ? 'required' : 'nullable', 'uuid', 'exists:wilayahs,id'],
+            'family_care_id' => [$requiresRayon ? 'required' : 'nullable', 'uuid', 'exists:family_cares,id'],
             'member_code' => ['nullable', 'string', 'max:32', Rule::unique('users', 'member_code')],
             'phone' => [$isParticipant ? 'nullable' : 'required', 'string', 'max:24', Rule::unique('users', 'phone')],
             'email' => ['nullable', 'email', 'max:160', Rule::unique('users', 'email')],
@@ -307,21 +347,14 @@ class MemberManagementController extends Controller
             'joined_at' => ['nullable', 'date'],
             'password' => [$isParticipant ? 'nullable' : 'required', Password::min(8)],
             'has_served_as_rayon_leader' => ['nullable', 'boolean'],
+            'also_leader_rayon_fc' => ['nullable', 'boolean'],
             'is_fu_team' => ['nullable', 'boolean'],
             'is_active' => ['required', 'boolean'],
         ], [
             'phone.unique' => 'No. HP ini sudah terdaftar. Jika orang tersebut sudah tercatat sebagai Participant, edit datanya dan promosikan perannya.',
+            'wilayah_id.required' => 'Pilih Wilayah FC untuk peran Leader Wilayah FC.',
+            'family_care_id.required' => 'Pilih Rayon FC untuk peran Member FC atau Leader Rayon FC.',
         ]);
-
-        $hasServedFlag = $level === 'head'
-            ? $request->boolean('has_served_as_rayon_leader')
-            : false;
-
-        if ($roleValue === AppRole::LeaderWilayahFc->value && ! $hasServedFlag) {
-            return redirect()->back()->withErrors([
-                'role' => 'Hanya anggota yang pernah atau sedang menjabat sebagai Leader Rayon FC yang dapat diangkat menjadi Leader Wilayah FC.',
-            ]);
-        }
 
         // Resolve target wilayah & rayon according to actor scope
         if ($level === 'head') {
@@ -340,6 +373,20 @@ class MemberManagementController extends Controller
             $targetRayon = FamilyCare::query()->findOrFail((string) $actor->family_care_id);
             $targetWilayahId = $targetRayon->wilayah_id;
             $targetRayonId = $targetRayon->id;
+        }
+
+        $alsoRayonLeader = $roleValue === AppRole::LeaderWilayahFc->value
+            && $targetRayonId !== null
+            && $request->boolean('also_leader_rayon_fc');
+
+        $hasServedFlag = $level === 'head'
+            ? ($request->boolean('has_served_as_rayon_leader') || $alsoRayonLeader)
+            : $alsoRayonLeader;
+
+        if ($roleValue === AppRole::LeaderWilayahFc->value && ! $hasServedFlag) {
+            return redirect()->back()->withErrors([
+                'role' => 'Hanya anggota yang pernah atau sedang menjabat sebagai Leader Rayon FC yang dapat diangkat menjadi Leader Wilayah FC.',
+            ]);
         }
 
         $joinedAt = ! empty($validated['joined_at']) ? (string) $validated['joined_at'] : now()->toDateString();
@@ -362,6 +409,9 @@ class MemberManagementController extends Controller
         ]);
 
         $roles = [$roleValue];
+        if ($alsoRayonLeader && ! in_array(AppRole::LeaderRayonFc->value, $roles, true)) {
+            $roles[] = AppRole::LeaderRayonFc->value;
+        }
         if ($level === 'head' && $request->boolean('is_fu_team') && ! in_array(AppRole::FuTeam->value, $roles, true)) {
             $roles[] = AppRole::FuTeam->value;
         }
@@ -389,6 +439,7 @@ class MemberManagementController extends Controller
         abort_unless($actor !== null && $actor->canAccessMembersDirectory(), 403);
         abort_unless($this->canActorMutateTarget($actor, $member), 403, 'Anda tidak memiliki izin mengubah akun ini.');
 
+        $member->loadMissing('roles');
         $level = $this->scopeLevel($actor);
 
         $request->merge([
@@ -407,11 +458,20 @@ class MemberManagementController extends Controller
         $isParticipant = $roleValue === AppRole::Participant->value;
         $needsPassword = ! $isParticipant && empty($member->password);
 
+        $requiresRayon = $level !== 'rayon'
+            && in_array($roleValue, [AppRole::LeaderRayonFc->value, AppRole::MemberFc->value], true)
+            && $request->has('family_care_id');
+        $requiresWilayah = $level === 'head'
+            && $roleValue === AppRole::LeaderWilayahFc->value
+            && $request->has('wilayah_id')
+            && ! $request->filled('family_care_id')
+            && $member->wilayah_id === null;
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'role' => ['required', 'string', Rule::in($allowedRoles)],
-            'wilayah_id' => ['nullable', 'uuid', 'exists:wilayahs,id'],
-            'family_care_id' => ['nullable', 'uuid', 'exists:family_cares,id'],
+            'wilayah_id' => [$requiresWilayah ? 'required' : 'nullable', 'uuid', 'exists:wilayahs,id'],
+            'family_care_id' => [$requiresRayon ? 'required' : 'nullable', 'uuid', 'exists:family_cares,id'],
             'member_code' => ['nullable', 'string', 'max:32', Rule::unique('users', 'member_code')->ignore($member->id)],
             'phone' => [$isParticipant ? 'nullable' : 'required', 'string', 'max:24', Rule::unique('users', 'phone')->ignore($member->id)],
             'email' => ['nullable', 'email', 'max:160', Rule::unique('users', 'email')->ignore($member->id)],
@@ -419,35 +479,82 @@ class MemberManagementController extends Controller
             'joined_at' => ['nullable', 'date'],
             'password' => [$needsPassword ? 'required' : 'nullable', Password::min(8)],
             'has_served_as_rayon_leader' => ['nullable', 'boolean'],
+            'also_leader_rayon_fc' => ['nullable', 'boolean'],
             'is_fu_team' => ['nullable', 'boolean'],
             'is_active' => ['required', 'boolean'],
+        ], [
+            'wilayah_id.required' => 'Pilih Wilayah FC untuk peran Leader Wilayah FC.',
+            'family_care_id.required' => 'Pilih Rayon FC untuk peran Member FC atau Leader Rayon FC.',
         ]);
-
-        $willHaveServed = $member->hasServedAsRayonLeader()
-            || ($level === 'head' && $request->boolean('has_served_as_rayon_leader'))
-            || $roleValue === AppRole::LeaderRayonFc->value;
-
-        if ($roleValue === AppRole::LeaderWilayahFc->value && ! $willHaveServed) {
-            return redirect()->back()->withErrors([
-                'role' => 'Hanya anggota yang pernah atau sedang menjabat sebagai Leader Rayon FC yang dapat dipromosikan menjadi Leader Wilayah FC.',
-            ]);
-        }
 
         if ($level === 'head') {
             $targetRayon = ! empty($validated['family_care_id'])
                 ? FamilyCare::query()->findOrFail((string) $validated['family_care_id'])
-                : null;
+                : ($request->has('family_care_id') ? null : $member->familyCare);
             $targetWilayahId = $targetRayon?->wilayah_id ?? ($validated['wilayah_id'] ?? $member->wilayah_id);
             $targetRayonId = $targetRayon?->id;
         } elseif ($level === 'wilayah') {
             $targetWilayahId = (string) $actor->wilayah_id;
             $targetRayon = ! empty($validated['family_care_id'])
                 ? FamilyCare::query()->forWilayah($targetWilayahId)->findOrFail((string) $validated['family_care_id'])
-                : null;
+                : ($request->has('family_care_id') ? null : $member->familyCare);
             $targetRayonId = $targetRayon?->id;
         } else {
             $targetWilayahId = $member->wilayah_id;
             $targetRayonId = $member->family_care_id;
+        }
+
+        // Guard against clearing required Rayon/Wilayah assignment
+        if (in_array($roleValue, [AppRole::LeaderRayonFc->value, AppRole::MemberFc->value], true) && $targetRayonId === null) {
+            return redirect()->back()->withErrors([
+                'family_care_id' => 'Pilih Rayon FC untuk peran Member FC atau Leader Rayon FC.',
+            ]);
+        }
+        if ($roleValue === AppRole::LeaderWilayahFc->value && $targetWilayahId === null) {
+            return redirect()->back()->withErrors([
+                'wilayah_id' => 'Pilih Wilayah FC untuk peran Leader Wilayah FC.',
+            ]);
+        }
+
+        $nextRoles = [$roleValue];
+        if ($roleValue === AppRole::LeaderWilayahFc->value && $targetRayonId !== null) {
+            $keepRayonLeader = $request->has('also_leader_rayon_fc')
+                ? $request->boolean('also_leader_rayon_fc')
+                : $member->isLeaderRayonFc();
+
+            if ($keepRayonLeader && ! in_array(AppRole::LeaderRayonFc->value, $nextRoles, true)) {
+                $nextRoles[] = AppRole::LeaderRayonFc->value;
+            }
+        }
+
+        if ($level === 'head') {
+            $keepFu = $request->has('is_fu_team')
+                ? $request->boolean('is_fu_team')
+                : $member->isFuTeam();
+            if ($keepFu && ! in_array(AppRole::FuTeam->value, $nextRoles, true)) {
+                $nextRoles[] = AppRole::FuTeam->value;
+            }
+        } elseif ($member->isFuTeam() && ! in_array(AppRole::FuTeam->value, $nextRoles, true)) {
+            $nextRoles[] = AppRole::FuTeam->value;
+        }
+
+        // Allow Head to toggle bootstrap has_served_as_rayon_leader flag off when not actively serving as Leader Rayon FC
+        $isActivelyRayonLeader = in_array(AppRole::LeaderRayonFc->value, $nextRoles, true);
+        $hasRayonHistory = $member->membershipHistories()
+            ->where('to_role', AppRole::LeaderRayonFc->value)
+            ->exists();
+
+        $willHaveServedColumn = $isActivelyRayonLeader
+            || ($level === 'head' && $request->has('has_served_as_rayon_leader')
+                ? $request->boolean('has_served_as_rayon_leader')
+                : (bool) $member->has_served_as_rayon_leader);
+
+        $isEligibleForWilayah = $willHaveServedColumn || $hasRayonHistory;
+
+        if ($roleValue === AppRole::LeaderWilayahFc->value && ! $isEligibleForWilayah) {
+            return redirect()->back()->withErrors([
+                'role' => 'Hanya anggota yang pernah atau sedang menjabat sebagai Leader Rayon FC yang dapat dipromosikan menjadi Leader Wilayah FC.',
+            ]);
         }
 
         $previousRole = $member->fcTierRole()->value;
@@ -462,7 +569,7 @@ class MemberManagementController extends Controller
             'email' => $validated['email'] ?? null,
             'birth_date' => ! empty($validated['birth_date']) ? $validated['birth_date'] : null,
             'joined_at' => ! empty($validated['joined_at']) ? $validated['joined_at'] : $member->joined_at,
-            'has_served_as_rayon_leader' => $willHaveServed,
+            'has_served_as_rayon_leader' => $willHaveServedColumn,
             'is_whitelisted' => ! $isParticipant,
             'is_active' => (bool) $validated['is_active'],
         ];
@@ -473,18 +580,10 @@ class MemberManagementController extends Controller
 
         if (! empty($validated['password'])) {
             $payload['password'] = Hash::make((string) $validated['password']);
+            $payload['remember_token'] = Str::random(60);
         }
 
         $member->update($payload);
-
-        $nextRoles = [$roleValue];
-        if ($level === 'head') {
-            if ($request->boolean('is_fu_team') && ! in_array(AppRole::FuTeam->value, $nextRoles, true)) {
-                $nextRoles[] = AppRole::FuTeam->value;
-            }
-        } elseif ($member->isFuTeam() && ! in_array(AppRole::FuTeam->value, $nextRoles, true)) {
-            $nextRoles[] = AppRole::FuTeam->value;
-        }
         $member->syncRoles($nextRoles);
 
         if ($previousRole !== $roleValue || $previousRayonId !== $targetRayonId) {
@@ -507,8 +606,10 @@ class MemberManagementController extends Controller
             ]);
         }
 
+        $referer = $request->headers->get('referer');
+
         return redirect()
-            ->route('members.index')
+            ->to($referer ?: route('members.index'))
             ->with('status', "Data \"{$member->name}\" berhasil diperbarui.");
     }
 
@@ -532,30 +633,50 @@ class MemberManagementController extends Controller
             ->with('status', "Kata sandi untuk {$member->name} ({$member->member_code}) berhasil direset.");
     }
 
-    public function destroy(Request $request, User $member): RedirectResponse
-    {
+    public function destroy(
+        Request $request,
+        User $member,
+        CompressProfileAvatarAction $avatarCompressor
+    ): RedirectResponse {
         $actor = $request->user();
         abort_unless($actor !== null && $actor->canAccessMembersDirectory(), 403);
         abort_unless($this->canActorMutateTarget($actor, $member), 403, 'Anda tidak memiliki izin menghapus akun ini.');
 
         $name = $member->name;
         $hasAttendances = EventAttendance::query()->where('user_id', $member->id)->exists();
+        $referer = $request->headers->get('referer');
 
         if ($hasAttendances) {
             $member->update([
                 'is_active' => false,
                 'is_whitelisted' => false,
+                'remember_token' => Str::random(60),
             ]);
 
+            if (config('session.driver') === 'database') {
+                DB::table((string) config('session.table', 'sessions'))
+                    ->where('user_id', $member->id)
+                    ->delete();
+            }
+
             return redirect()
-                ->route('members.index')
+                ->to($referer ?: route('members.index'))
                 ->with('status', "\"{$name}\" dinonaktifkan agar histori kehadiran pertemuan tetap terjaga.");
         }
 
-        $member->delete();
+        // Permanently delete accounts without attendance records so phone/email/member_code can be reused
+        $avatarCompressor->deleteIfExists($member->avatar_path);
+        $member->membershipHistories()->delete();
+        $member->syncRoles([]);
+        if (config('session.driver') === 'database') {
+            DB::table((string) config('session.table', 'sessions'))
+                ->where('user_id', $member->id)
+                ->delete();
+        }
+        $member->forceDelete();
 
         return redirect()
-            ->route('members.index')
-            ->with('status', "\"{$name}\" telah dihapus dari direktori anggota.");
+            ->to($referer ?: route('members.index'))
+            ->with('status', "\"{$name}\" telah dihapus permanen dari direktori anggota.");
     }
 }

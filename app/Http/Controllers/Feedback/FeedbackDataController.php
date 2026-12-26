@@ -14,6 +14,7 @@ use App\Models\FamilyCare;
 use App\Models\Feedback;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -65,24 +66,43 @@ class FeedbackDataController extends Controller
             ])
             ->all();
 
-        $allFbQuery = Feedback::query()->forFamilyCare($fcId);
+        // SQL KPI & Breakdown Aggregations (portable ANSI SQL for SQLite + MySQL 8.4)
+        $baseScope = Feedback::query()->forFamilyCare($fcId);
         if ($eventIdFilter !== 'all' && Str::isUuid($eventIdFilter)) {
-            $allFbQuery->where('event_id', $eventIdFilter);
+            $baseScope->where('event_id', $eventIdFilter);
         }
-        $allFeedbacks = $allFbQuery->get();
+
+        $kpiRow = (clone $baseScope)
+            ->selectRaw("
+                COUNT(*) as total_feedbacks,
+                SUM(CASE WHEN is_reviewed = 0 THEN 1 ELSE 0 END) as unreviewed_count,
+                SUM(CASE WHEN suggestion_critique IS NOT NULL AND TRIM(suggestion_critique) != '' THEN 1 ELSE 0 END) as critique_count,
+                SUM(CASE WHEN needs_prayer_care = 1 THEN 1 ELSE 0 END) as prayer_care_count
+            ")
+            ->first();
 
         $kpis = [
-            'total_feedbacks' => $allFeedbacks->count(),
-            'unreviewed_count' => $allFeedbacks->where('is_reviewed', false)->count(),
-            'critique_count' => $allFeedbacks->filter(static fn (Feedback $fb): bool => ! empty(trim((string) $fb->suggestion_critique)))->count(),
-            'prayer_care_count' => $allFeedbacks->where('needs_prayer_care', true)->count(),
+            'total_feedbacks' => (int) ($kpiRow->total_feedbacks ?? 0),
+            'unreviewed_count' => (int) ($kpiRow->unreviewed_count ?? 0),
+            'critique_count' => (int) ($kpiRow->critique_count ?? 0),
+            'prayer_care_count' => (int) ($kpiRow->prayer_care_count ?? 0),
         ];
+
+        $wordCounts = (clone $baseScope)
+            ->selectRaw('word_understanding, COUNT(*) as cnt')
+            ->groupBy('word_understanding')
+            ->pluck('cnt', 'word_understanding');
+
+        $atmoCounts = (clone $baseScope)
+            ->selectRaw('atmosphere_feeling, COUNT(*) as cnt')
+            ->groupBy('atmosphere_feeling')
+            ->pluck('cnt', 'atmosphere_feeling');
 
         $wordBreakdown = array_map(
             static fn (WordUnderstanding $case): array => [
                 'value' => $case->value,
                 'label' => $case->label(),
-                'count' => $allFeedbacks->where('word_understanding', $case)->count(),
+                'count' => (int) ($wordCounts[$case->value] ?? 0),
             ],
             WordUnderstanding::cases()
         );
@@ -91,7 +111,7 @@ class FeedbackDataController extends Controller
             static fn (AtmosphereFeeling $case): array => [
                 'value' => $case->value,
                 'label' => $case->label(),
-                'count' => $allFeedbacks->where('atmosphere_feeling', $case)->count(),
+                'count' => (int) ($atmoCounts[$case->value] ?? 0),
             ],
             AtmosphereFeeling::cases()
         );
@@ -136,11 +156,14 @@ class FeedbackDataController extends Controller
             });
         }
 
-        $feedbacks = $filteredQuery
+        $paginator = $filteredQuery
             ->orderBy('is_reviewed')
             ->orderByDesc('needs_prayer_care')
             ->orderByDesc('created_at')
-            ->get()
+            ->paginate(25)
+            ->withQueryString();
+
+        $feedbacks = collect($paginator->items())
             ->map(static fn (Feedback $fb): array => [
                 'id' => $fb->id,
                 'event_id' => $fb->event_id,
@@ -162,6 +185,7 @@ class FeedbackDataController extends Controller
                 'created_at_human' => $fb->created_at?->diffForHumans() ?? 'Baru saja',
                 'created_at_formatted' => $fb->created_at?->translatedFormat('d M Y · H:i') ?? '-',
             ])
+            ->values()
             ->all();
 
         $eventOptions = $events
@@ -183,6 +207,16 @@ class FeedbackDataController extends Controller
             'atmosphereOptions' => AtmosphereFeeling::options(),
             'events' => $eventOptions,
             'feedbacks' => $feedbacks,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'prev_page_url' => $paginator->previousPageUrl(),
+                'next_page_url' => $paginator->nextPageUrl(),
+            ],
             'filters' => [
                 'dimension' => $dimension,
                 'event_id' => $eventIdFilter,
@@ -251,6 +285,8 @@ class FeedbackDataController extends Controller
 
         $nextState = ! $feedback->is_reviewed;
         $feedback->update(['is_reviewed' => $nextState]);
+
+        Cache::forget("fc:{$feedback->family_care_id}:unreviewed_feedback_count");
 
         return redirect()
             ->back()

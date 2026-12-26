@@ -30,12 +30,14 @@ export default function Login({ status }: LoginProps): React.ReactElement {
         <div className="flex min-h-dvh flex-col justify-between bg-background px-5 py-8 text-foreground sm:px-8">
             <Head title="Masuk" />
 
-            <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
+            <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
                 <div className="mb-8 space-y-3">
                     <div className="flex items-center gap-3">
                         <img
                             src="/img/logoHM.png"
                             alt="History Maker"
+                            width={40}
+                            height={40}
                             className="h-10 w-10 rounded-lg object-contain"
                         />
                         <div>
@@ -53,7 +55,7 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                 </div>
 
                 {status && (
-                    <div className="mb-5 rounded-xl bg-emerald-50/90 px-4 py-3 text-sm font-medium text-emerald-800">
+                    <div role="status" className="mb-5 rounded-xl bg-emerald-50/90 px-4 py-3 text-sm font-medium text-emerald-800">
                         {status}
                     </div>
                 )}
@@ -130,7 +132,7 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                         <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </Link>
                 </div>
-            </div>
+            </main>
 
             <footer className="mx-auto mt-8 w-full max-w-sm text-center text-xs text-muted-foreground">
                 Menjadi rumah yang menjangkau generasi · History Maker

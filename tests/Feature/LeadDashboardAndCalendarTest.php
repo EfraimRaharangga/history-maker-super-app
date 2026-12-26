@@ -9,6 +9,7 @@ use App\Models\EventType;
 use App\Models\FamilyCare;
 use App\Models\User;
 use App\Models\Wilayah;
+use App\Services\FamilyCare\CalendarFeedService;
 use Database\Seeders\RoleSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -268,4 +269,11 @@ it('allows Leader Wilayah FC to switch Rayons in own Wilayah and Head Depart FC 
             ->where('canSwitchFamilyCare', true)
             ->has('familyCareOptions', 3)
         );
+});
+
+it('parses CalendarFeedService months strictly without day overflow', function (): void {
+    $service = app(CalendarFeedService::class);
+
+    expect($service->parseMonth('2026-02')->format('Y-m-d'))->toBe('2026-02-01')
+        ->and($service->parseMonth('2026-99')->format('Y-m-d'))->toBe(now()->startOfMonth()->format('Y-m-d'));
 });

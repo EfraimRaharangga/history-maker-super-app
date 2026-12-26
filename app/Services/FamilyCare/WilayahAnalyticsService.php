@@ -6,6 +6,7 @@ namespace App\Services\FamilyCare;
 
 use App\Enums\AppRole;
 use App\Enums\AttendanceStatus;
+use App\Enums\MembershipChangeReason;
 use App\Models\Event;
 use App\Models\FamilyCare;
 use App\Models\FamilyCareMembershipHistory;
@@ -25,8 +26,8 @@ class WilayahAnalyticsService
         int $yearlyFilterYear,
         ?string $yearlyRayonId
     ): array {
-        $monthStart = preg_match('/^\d{4}-\d{2}$/', $monthlyFilter) === 1
-            ? Carbon::createFromFormat('Y-m', $monthlyFilter)->startOfMonth()
+        $monthStart = preg_match('/^(20\d{2})-(0[1-9]|1[0-2])$/', trim($monthlyFilter)) === 1
+            ? Carbon::createFromFormat('!Y-m', trim($monthlyFilter))->startOfMonth()
             : now()->startOfMonth();
         $monthEnd = $monthStart->copy()->endOfMonth();
 
@@ -172,9 +173,13 @@ class WilayahAnalyticsService
             }
         }
 
-        // Monthly member growth per Rayon
+        // Monthly member growth per Rayon (only Joined / Promoted — excludes transfers & revocations)
         $historyCounts = FamilyCareMembershipHistory::query()
             ->whereIn('family_care_id', $rayonIds)
+            ->whereIn('reason', [
+                MembershipChangeReason::Joined->value,
+                MembershipChangeReason::Promoted->value,
+            ])
             ->whereIn('to_role', [AppRole::MemberFc->value, AppRole::LeaderRayonFc->value])
             ->whereBetween('effective_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
             ->selectRaw('family_care_id, COUNT(DISTINCT user_id) as added_count')

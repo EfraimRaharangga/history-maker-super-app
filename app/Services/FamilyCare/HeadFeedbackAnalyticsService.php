@@ -11,12 +11,13 @@ use App\Models\Feedback;
 use App\Models\Wilayah;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class HeadFeedbackAnalyticsService
 {
     /**
-     * Build cross-Wilayah and cross-Rayon anonymous feedback analytics for Head Depart FC.
+     * Build cross-Wilayah and cross-Rayon anonymous feedback analytics for Head Depart FC
+     * using SQL aggregations and server-side pagination.
      *
      * @return array<string, mixed>
      */
@@ -54,55 +55,58 @@ class HeadFeedbackAnalyticsService
             ? $allRayons->where('wilayah_id', $wilayahId)->values()
             : $allRayons;
 
-        if ($familyCareId !== null) {
-            $matchedRayon = $scopedRayonOptions->firstWhere('id', $familyCareId);
-            if ($matchedRayon === null) {
-                $familyCareId = null;
-            }
+        if ($familyCareId !== null && $scopedRayonOptions->firstWhere('id', $familyCareId) === null) {
+            $familyCareId = null;
         }
 
-        // Base scope query (month + wilayah + rayon) for KPIs, distributions, and comparisons
-        $scopedFeedbacks = $this->buildBaseQuery($normalizedMonth, $wilayahId, $familyCareId)
-            ->with(['event.eventType', 'familyCare.wilayah'])
-            ->get();
+        $baseQuery = $this->buildBaseQuery($normalizedMonth, $wilayahId, $familyCareId);
 
-        $totalFeedbacks = $scopedFeedbacks->count();
-        $positiveWordCount = $scopedFeedbacks->filter(
-            static fn (Feedback $fb): bool => in_array(
-                $fb->word_understanding,
-                [WordUnderstanding::Understood, WordUnderstanding::VeryUnderstood],
-                true
-            )
-        )->count();
-        $positiveAtmosphereCount = $scopedFeedbacks->filter(
-            static fn (Feedback $fb): bool => in_array(
-                $fb->atmosphere_feeling,
-                [AtmosphereFeeling::VeryWarm, AtmosphereFeeling::Friendly],
-                true
-            )
-        )->count();
+        // SQL KPI aggregation (portable ANSI SQL for SQLite & MySQL 8.4)
+        $kpiRow = (clone $baseQuery)
+            ->selectRaw("
+                COUNT(*) as total_feedbacks,
+                COUNT(DISTINCT family_care_id) as rayons_with_feedback,
+                SUM(CASE WHEN is_reviewed = 0 THEN 1 ELSE 0 END) as unreviewed_count,
+                SUM(CASE WHEN suggestion_critique IS NOT NULL AND TRIM(suggestion_critique) != '' THEN 1 ELSE 0 END) as critique_count,
+                SUM(CASE WHEN needs_prayer_care = 1 THEN 1 ELSE 0 END) as prayer_care_count,
+                SUM(CASE WHEN word_understanding IN ('understood', 'very_understood') THEN 1 ELSE 0 END) as positive_word_count,
+                SUM(CASE WHEN atmosphere_feeling IN ('very_warm', 'friendly') THEN 1 ELSE 0 END) as positive_atmosphere_count
+            ")
+            ->first();
+
+        $totalFeedbacks = (int) ($kpiRow->total_feedbacks ?? 0);
+        $positiveWordCount = (int) ($kpiRow->positive_word_count ?? 0);
+        $positiveAtmosphereCount = (int) ($kpiRow->positive_atmosphere_count ?? 0);
 
         $kpis = [
             'total_feedbacks' => $totalFeedbacks,
-            'unreviewed_count' => $scopedFeedbacks->where('is_reviewed', false)->count(),
-            'critique_count' => $scopedFeedbacks->filter(
-                static fn (Feedback $fb): bool => ! empty(trim((string) $fb->suggestion_critique))
-            )->count(),
-            'prayer_care_count' => $scopedFeedbacks->where('needs_prayer_care', true)->count(),
+            'unreviewed_count' => (int) ($kpiRow->unreviewed_count ?? 0),
+            'critique_count' => (int) ($kpiRow->critique_count ?? 0),
+            'prayer_care_count' => (int) ($kpiRow->prayer_care_count ?? 0),
             'positive_word_pct' => $totalFeedbacks > 0
                 ? (int) round(($positiveWordCount / $totalFeedbacks) * 100)
                 : 0,
             'positive_atmosphere_pct' => $totalFeedbacks > 0
                 ? (int) round(($positiveAtmosphereCount / $totalFeedbacks) * 100)
                 : 0,
-            'rayons_with_feedback' => $scopedFeedbacks->pluck('family_care_id')->unique()->count(),
+            'rayons_with_feedback' => (int) ($kpiRow->rayons_with_feedback ?? 0),
         ];
+
+        $wordCounts = (clone $baseQuery)
+            ->selectRaw('word_understanding, COUNT(*) as cnt')
+            ->groupBy('word_understanding')
+            ->pluck('cnt', 'word_understanding');
+
+        $atmoCounts = (clone $baseQuery)
+            ->selectRaw('atmosphere_feeling, COUNT(*) as cnt')
+            ->groupBy('atmosphere_feeling')
+            ->pluck('cnt', 'atmosphere_feeling');
 
         $wordBreakdown = array_map(
             static fn (WordUnderstanding $case): array => [
                 'value' => $case->value,
                 'label' => $case->label(),
-                'count' => $scopedFeedbacks->where('word_understanding', $case)->count(),
+                'count' => (int) ($wordCounts[$case->value] ?? 0),
             ],
             WordUnderstanding::cases()
         );
@@ -111,24 +115,115 @@ class HeadFeedbackAnalyticsService
             static fn (AtmosphereFeeling $case): array => [
                 'value' => $case->value,
                 'label' => $case->label(),
-                'count' => $scopedFeedbacks->where('atmosphere_feeling', $case)->count(),
+                'count' => (int) ($atmoCounts[$case->value] ?? 0),
             ],
             AtmosphereFeeling::cases()
         );
 
-        // Wilayah Comparison (based on month filter across Wilayahs, or selected Wilayah)
-        $comparisonFeedbacks = $this->buildBaseQuery($normalizedMonth, $wilayahId, null)
-            ->with(['familyCare.wilayah'])
-            ->get();
+        // SQL Wilayah Comparison aggregation
+        $wilayahStatsQuery = DB::table('feedbacks')
+            ->join('family_cares', 'family_cares.id', '=', 'feedbacks.family_care_id')
+            ->join('events', 'events.id', '=', 'feedbacks.event_id');
+
+        if ($normalizedMonth !== 'all') {
+            $monthStart = Carbon::createFromFormat('!Y-m', $normalizedMonth)->startOfMonth();
+            $monthEnd = $monthStart->copy()->endOfMonth();
+            $wilayahStatsQuery->whereBetween('events.scheduled_at', [$monthStart, $monthEnd]);
+        }
+        if ($wilayahId !== null) {
+            $wilayahStatsQuery->where('family_cares.wilayah_id', $wilayahId);
+        }
+
+        $wilayahStats = $wilayahStatsQuery
+            ->selectRaw("
+                family_cares.wilayah_id as wilayah_id,
+                COUNT(*) as total_feedbacks,
+                SUM(CASE WHEN feedbacks.word_understanding IN ('very_not_understood', 'not_understood') OR feedbacks.atmosphere_feeling IN ('awkward', 'indifferent') THEN 1 ELSE 0 END) as needs_attention_count,
+                SUM(CASE WHEN feedbacks.is_reviewed = 0 THEN 1 ELSE 0 END) as unreviewed_count,
+                SUM(CASE WHEN feedbacks.needs_prayer_care = 1 THEN 1 ELSE 0 END) as prayer_care_count,
+                SUM(CASE WHEN feedbacks.word_understanding IN ('understood', 'very_understood') THEN 1 ELSE 0 END) as positive_word_count,
+                SUM(CASE WHEN feedbacks.atmosphere_feeling IN ('very_warm', 'friendly') THEN 1 ELSE 0 END) as positive_atmosphere_count
+            ")
+            ->groupBy('family_cares.wilayah_id')
+            ->get()
+            ->keyBy('wilayah_id');
 
         $wilayahsForComparison = $wilayahId !== null
             ? $wilayahs->where('id', $wilayahId)->values()
             : $wilayahs->where('is_active', true)->values();
 
-        $wilayahComparison = $this->buildWilayahComparison($wilayahsForComparison, $comparisonFeedbacks);
-        $rayonBreakdown = $this->buildRayonBreakdown($scopedRayonOptions, $scopedFeedbacks);
+        $wilayahComparison = $wilayahsForComparison->map(static function (Wilayah $w) use ($wilayahStats): array {
+            $row = $wilayahStats->get($w->id);
+            $total = (int) ($row->total_feedbacks ?? 0);
+            $needsAttention = (int) ($row->needs_attention_count ?? 0);
+            $positiveWord = (int) ($row->positive_word_count ?? 0);
+            $positiveAtmo = (int) ($row->positive_atmosphere_count ?? 0);
 
-        // Detailed filtered list (read-only for Head Depart FC)
+            return [
+                'wilayah_id' => $w->id,
+                'code' => $w->code,
+                'name' => $w->name,
+                'color_token' => $w->color_token,
+                'total_feedbacks' => $total,
+                'positive_count' => max(0, $total - $needsAttention),
+                'needs_attention_count' => $needsAttention,
+                'unreviewed_count' => (int) ($row->unreviewed_count ?? 0),
+                'prayer_care_count' => (int) ($row->prayer_care_count ?? 0),
+                'positive_word_pct' => $total > 0 ? (int) round(($positiveWord / $total) * 100) : 0,
+                'positive_atmosphere_pct' => $total > 0 ? (int) round(($positiveAtmo / $total) * 100) : 0,
+            ];
+        })->values()->all();
+
+        // SQL Rayon Watchlist aggregation
+        $rayonStats = (clone $baseQuery)
+            ->selectRaw("
+                family_care_id,
+                COUNT(*) as total_feedbacks,
+                SUM(CASE WHEN is_reviewed = 0 THEN 1 ELSE 0 END) as unreviewed_count,
+                SUM(CASE WHEN word_understanding IN ('very_not_understood', 'not_understood') OR atmosphere_feeling IN ('awkward', 'indifferent') THEN 1 ELSE 0 END) as needs_attention_count,
+                SUM(CASE WHEN suggestion_critique IS NOT NULL AND TRIM(suggestion_critique) != '' THEN 1 ELSE 0 END) as critique_count,
+                SUM(CASE WHEN needs_prayer_care = 1 THEN 1 ELSE 0 END) as prayer_care_count,
+                SUM(CASE WHEN word_understanding IN ('understood', 'very_understood') THEN 1 ELSE 0 END) as positive_word_count,
+                SUM(CASE WHEN atmosphere_feeling IN ('very_warm', 'friendly') THEN 1 ELSE 0 END) as positive_atmosphere_count
+            ")
+            ->groupBy('family_care_id')
+            ->get()
+            ->keyBy('family_care_id');
+
+        $rayonBreakdown = $scopedRayonOptions
+            ->map(static function (FamilyCare $fc) use ($rayonStats): array {
+                $row = $rayonStats->get($fc->id);
+                $total = (int) ($row->total_feedbacks ?? 0);
+                $positiveWord = (int) ($row->positive_word_count ?? 0);
+                $positiveAtmo = (int) ($row->positive_atmosphere_count ?? 0);
+
+                return [
+                    'family_care_id' => $fc->id,
+                    'code' => $fc->code,
+                    'name' => $fc->name,
+                    'wilayah_id' => $fc->wilayah_id,
+                    'wilayah_code' => $fc->wilayah?->code,
+                    'wilayah_name' => $fc->wilayah?->name,
+                    'color_token' => $fc->color_token,
+                    'total_feedbacks' => $total,
+                    'unreviewed_count' => (int) ($row->unreviewed_count ?? 0),
+                    'needs_attention_count' => (int) ($row->needs_attention_count ?? 0),
+                    'critique_count' => (int) ($row->critique_count ?? 0),
+                    'prayer_care_count' => (int) ($row->prayer_care_count ?? 0),
+                    'positive_word_pct' => $total > 0 ? (int) round(($positiveWord / $total) * 100) : 0,
+                    'positive_atmosphere_pct' => $total > 0 ? (int) round(($positiveAtmo / $total) * 100) : 0,
+                ];
+            })
+            ->sortBy([
+                ['needs_attention_count', 'desc'],
+                ['unreviewed_count', 'desc'],
+                ['total_feedbacks', 'desc'],
+                ['code', 'asc'],
+            ])
+            ->values()
+            ->all();
+
+        // Detailed paginated list (read-only for Head Depart FC)
         $detailQuery = $this->buildBaseQuery($normalizedMonth, $wilayahId, $familyCareId)
             ->with(['event.eventType', 'familyCare.wilayah']);
 
@@ -167,11 +262,14 @@ class HeadFeedbackAnalyticsService
             });
         }
 
-        $feedbacks = $detailQuery
+        $paginator = $detailQuery
             ->orderBy('is_reviewed')
             ->orderByDesc('needs_prayer_care')
             ->orderByDesc('created_at')
-            ->get()
+            ->paginate(25)
+            ->withQueryString();
+
+        $feedbacks = collect($paginator->items())
             ->map(static fn (Feedback $fb): array => [
                 'id' => $fb->id,
                 'event_id' => $fb->event_id,
@@ -200,6 +298,7 @@ class HeadFeedbackAnalyticsService
                 'created_at_human' => $fb->created_at?->diffForHumans() ?? 'Baru saja',
                 'created_at_formatted' => $fb->created_at?->translatedFormat('d M Y · H:i') ?? '-',
             ])
+            ->values()
             ->all();
 
         return [
@@ -209,6 +308,16 @@ class HeadFeedbackAnalyticsService
             'wilayahComparison' => $wilayahComparison,
             'rayonBreakdown' => $rayonBreakdown,
             'feedbacks' => $feedbacks,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'prev_page_url' => $paginator->previousPageUrl(),
+                'next_page_url' => $paginator->nextPageUrl(),
+            ],
             'wilayahOptions' => $wilayahs->map(static fn (Wilayah $w): array => [
                 'id' => $w->id,
                 'code' => $w->code,
@@ -247,7 +356,7 @@ class HeadFeedbackAnalyticsService
         $query = Feedback::query();
 
         if ($month !== 'all') {
-            $monthStart = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+            $monthStart = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
             $monthEnd = $monthStart->copy()->endOfMonth();
 
             $query->whereHas('event', static function (Builder $q) use ($monthStart, $monthEnd): void {
@@ -266,123 +375,6 @@ class HeadFeedbackAnalyticsService
         return $query;
     }
 
-    /**
-     * @param  Collection<int, Wilayah>  $wilayahs
-     * @param  Collection<int, Feedback>  $feedbacks
-     * @return list<array<string, mixed>>
-     */
-    private function buildWilayahComparison(Collection $wilayahs, Collection $feedbacks): array
-    {
-        $grouped = $feedbacks->groupBy(static fn (Feedback $fb): string => (string) ($fb->familyCare?->wilayah_id ?? ''));
-
-        return $wilayahs->map(function (Wilayah $w) use ($grouped): array {
-            /** @var Collection<int, Feedback> $items */
-            $items = $grouped->get($w->id, collect());
-            $total = $items->count();
-            $needsAttention = $items->filter(fn (Feedback $fb): bool => $this->needsAttention($fb))->count();
-            $positiveWord = $items->filter(
-                static fn (Feedback $fb): bool => in_array(
-                    $fb->word_understanding,
-                    [WordUnderstanding::Understood, WordUnderstanding::VeryUnderstood],
-                    true
-                )
-            )->count();
-            $positiveAtmo = $items->filter(
-                static fn (Feedback $fb): bool => in_array(
-                    $fb->atmosphere_feeling,
-                    [AtmosphereFeeling::VeryWarm, AtmosphereFeeling::Friendly],
-                    true
-                )
-            )->count();
-
-            return [
-                'wilayah_id' => $w->id,
-                'code' => $w->code,
-                'name' => $w->name,
-                'color_token' => $w->color_token,
-                'total_feedbacks' => $total,
-                'positive_count' => $total - $needsAttention,
-                'needs_attention_count' => $needsAttention,
-                'unreviewed_count' => $items->where('is_reviewed', false)->count(),
-                'prayer_care_count' => $items->where('needs_prayer_care', true)->count(),
-                'positive_word_pct' => $total > 0 ? (int) round(($positiveWord / $total) * 100) : 0,
-                'positive_atmosphere_pct' => $total > 0 ? (int) round(($positiveAtmo / $total) * 100) : 0,
-            ];
-        })->values()->all();
-    }
-
-    /**
-     * @param  Collection<int, FamilyCare>  $rayons
-     * @param  Collection<int, Feedback>  $feedbacks
-     * @return list<array<string, mixed>>
-     */
-    private function buildRayonBreakdown(Collection $rayons, Collection $feedbacks): array
-    {
-        $grouped = $feedbacks->groupBy('family_care_id');
-
-        return $rayons
-            ->map(function (FamilyCare $fc) use ($grouped): array {
-                /** @var Collection<int, Feedback> $items */
-                $items = $grouped->get($fc->id, collect());
-                $total = $items->count();
-                $needsAttention = $items->filter(fn (Feedback $fb): bool => $this->needsAttention($fb))->count();
-                $positiveWord = $items->filter(
-                    static fn (Feedback $fb): bool => in_array(
-                        $fb->word_understanding,
-                        [WordUnderstanding::Understood, WordUnderstanding::VeryUnderstood],
-                        true
-                    )
-                )->count();
-                $positiveAtmo = $items->filter(
-                    static fn (Feedback $fb): bool => in_array(
-                        $fb->atmosphere_feeling,
-                        [AtmosphereFeeling::VeryWarm, AtmosphereFeeling::Friendly],
-                        true
-                    )
-                )->count();
-
-                return [
-                    'family_care_id' => $fc->id,
-                    'code' => $fc->code,
-                    'name' => $fc->name,
-                    'wilayah_id' => $fc->wilayah_id,
-                    'wilayah_code' => $fc->wilayah?->code,
-                    'wilayah_name' => $fc->wilayah?->name,
-                    'color_token' => $fc->color_token,
-                    'total_feedbacks' => $total,
-                    'unreviewed_count' => $items->where('is_reviewed', false)->count(),
-                    'needs_attention_count' => $needsAttention,
-                    'critique_count' => $items->filter(
-                        static fn (Feedback $fb): bool => ! empty(trim((string) $fb->suggestion_critique))
-                    )->count(),
-                    'prayer_care_count' => $items->where('needs_prayer_care', true)->count(),
-                    'positive_word_pct' => $total > 0 ? (int) round(($positiveWord / $total) * 100) : 0,
-                    'positive_atmosphere_pct' => $total > 0 ? (int) round(($positiveAtmo / $total) * 100) : 0,
-                ];
-            })
-            ->sortBy([
-                ['needs_attention_count', 'desc'],
-                ['unreviewed_count', 'desc'],
-                ['total_feedbacks', 'desc'],
-                ['code', 'asc'],
-            ])
-            ->values()
-            ->all();
-    }
-
-    private function needsAttention(Feedback $fb): bool
-    {
-        return in_array(
-            $fb->word_understanding,
-            [WordUnderstanding::VeryNotUnderstood, WordUnderstanding::NotUnderstood],
-            true
-        ) || in_array(
-            $fb->atmosphere_feeling,
-            [AtmosphereFeeling::Awkward, AtmosphereFeeling::Indifferent],
-            true
-        );
-    }
-
     private function normalizeMonth(string $month): string
     {
         $trimmed = trim($month);
@@ -390,11 +382,10 @@ class HeadFeedbackAnalyticsService
             return 'all';
         }
 
-        if (preg_match('/^\d{4}-\d{2}$/', $trimmed) === 1) {
-            try {
-                return Carbon::createFromFormat('Y-m', $trimmed)->format('Y-m');
-            } catch (\Throwable) {
-                return 'all';
+        if (preg_match('/^(20\d{2})-(0[1-9]|1[0-2])$/', $trimmed) === 1) {
+            $parsed = Carbon::createFromFormat('!Y-m', $trimmed);
+            if ($parsed !== false) {
+                return $parsed->format('Y-m');
             }
         }
 

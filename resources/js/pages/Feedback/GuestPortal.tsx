@@ -57,6 +57,13 @@ export default function GuestPortal({
         [atmosphereOptions, fbForm.data.atmosphere_feeling],
     );
 
+    React.useEffect(() => {
+        if (verifiedEvent?.pin) {
+            fbForm.setData('pin', verifiedEvent.pin);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [verifiedEvent?.pin]);
+
     const handleVerify = (e: React.FormEvent<HTMLFormElement>): void => {
         e.preventDefault();
         pinForm.post(route('feedback.verify-pin'));
@@ -71,12 +78,14 @@ export default function GuestPortal({
         <div className="min-h-dvh bg-background px-5 py-8 text-foreground">
             <Head title="Feedback Anonim" />
 
-            <div className="mx-auto max-w-lg space-y-8">
+            <main className="mx-auto max-w-lg space-y-8">
                 <header className="flex items-center justify-between border-b border-border/80 pb-4">
                     <div className="flex items-center gap-2.5">
                         <img
                             src="/img/logoHM.png"
                             alt="History Maker"
+                            width={32}
+                            height={32}
                             className="h-8 w-8 object-contain"
                         />
                         <div>
@@ -106,11 +115,9 @@ export default function GuestPortal({
                             Feedback kamu telah diterima secara <strong>100% anonim</strong> tanpa
                             menyimpan identitas akun, alamat IP, maupun info perangkat.
                         </p>
-                        <Link href={route('feedback.index')}>
-                            <Button type="button" variant="outline" className="mt-2 bg-card">
-                                Isi untuk Sesi Lain
-                            </Button>
-                        </Link>
+                        <Button asChild variant="outline" className="mt-2 bg-card">
+                            <Link href={route('feedback.index')}>Isi untuk Sesi Lain</Link>
+                        </Button>
                     </div>
                 ) : !verifiedEvent ? (
                     <form onSubmit={handleVerify} className="space-y-5">
@@ -349,26 +356,40 @@ export default function GuestPortal({
                                     </div>
 
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                        <Input
-                                            value={fbForm.data.contact_name}
-                                            onChange={(e) =>
-                                                fbForm.setData('contact_name', e.target.value)
-                                            }
-                                            placeholder="Nama panggilan (opsional)"
-                                            className="bg-card text-base sm:text-sm"
-                                        />
-                                        <Input
-                                            value={fbForm.data.contact_info}
-                                            onChange={(e) =>
-                                                fbForm.setData('contact_info', e.target.value)
-                                            }
-                                            placeholder="No. WA / IG (opsional)"
-                                            className="bg-card text-base sm:text-sm"
-                                        />
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="fb-contact-name" className="text-xs font-medium text-ink">
+                                                Nama panggilan (opsional)
+                                            </Label>
+                                            <Input
+                                                id="fb-contact-name"
+                                                value={fbForm.data.contact_name}
+                                                onChange={(e) =>
+                                                    fbForm.setData('contact_name', e.target.value)
+                                                }
+                                                placeholder="Contoh: Budi"
+                                                className="bg-card text-base sm:text-sm"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="fb-contact-info" className="text-xs font-medium text-ink">
+                                                No. WA / IG (opsional)
+                                            </Label>
+                                            <Input
+                                                id="fb-contact-info"
+                                                value={fbForm.data.contact_info}
+                                                onChange={(e) =>
+                                                    fbForm.setData('contact_info', e.target.value)
+                                                }
+                                                placeholder="0812xxx / @username"
+                                                className="bg-card text-base sm:text-sm"
+                                            />
+                                        </div>
                                     </div>
                                 </div>
                             )}
                         </section>
+
+                        <InputError message={fbForm.errors.pin} />
 
                         <Button
                             type="submit"
@@ -379,7 +400,7 @@ export default function GuestPortal({
                         </Button>
                     </form>
                 )}
-            </div>
+            </main>
         </div>
     );
 }

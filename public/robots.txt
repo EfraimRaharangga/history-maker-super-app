@@ -1,2 +1,10 @@
 User-agent: *
-Disallow:
+Disallow: /login
+Disallow: /head
+Disallow: /wilayah
+Disallow: /lead
+Disallow: /members
+Disallow: /attendance
+Disallow: /feedback-data
+Disallow: /profile
+Disallow: /visi-misi

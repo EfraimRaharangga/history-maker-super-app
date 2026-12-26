@@ -172,11 +172,10 @@ class CalendarFeedService
 
     public function parseMonth(string $yearMonth): Carbon
     {
-        if (preg_match('/^\d{4}-\d{2}$/', $yearMonth) === 1) {
-            try {
-                return Carbon::createFromFormat('Y-m', $yearMonth)->startOfMonth();
-            } catch (\Throwable) {
-                // fallback below
+        if (preg_match('/^(20\d{2})-(0[1-9]|1[0-2])$/', trim($yearMonth)) === 1) {
+            $parsed = Carbon::createFromFormat('!Y-m', trim($yearMonth));
+            if ($parsed !== false) {
+                return $parsed->startOfMonth();
             }
         }
 

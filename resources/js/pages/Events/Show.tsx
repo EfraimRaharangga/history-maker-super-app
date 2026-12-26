@@ -168,6 +168,7 @@ export default function EventShow({
                                     <img
                                         src={event.poster_url}
                                         alt={event.title}
+                                        fetchPriority="high"
                                         className="w-full rounded-xl object-cover"
                                     />
                                 </div>
@@ -186,33 +187,33 @@ export default function EventShow({
                                 )}
 
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <a href={whatsappShareUrl} target="_blank" rel="noreferrer">
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-11 rounded-lg bg-card sm:h-9"
+                                    >
+                                        <a href={whatsappShareUrl} target="_blank" rel="noopener noreferrer">
+                                            <Share2 className="h-4 w-4" />
+                                            <span>Bagikan ke WhatsApp</span>
+                                        </a>
+                                    </Button>
+                                    {event.gdrive_archive_url && (
                                         <Button
-                                            type="button"
+                                            asChild
                                             variant="outline"
                                             size="sm"
                                             className="h-11 rounded-lg bg-card sm:h-9"
                                         >
-                                            <Share2 className="h-4 w-4" />
-                                            <span>Bagikan ke WhatsApp</span>
-                                        </Button>
-                                    </a>
-                                    {event.gdrive_archive_url && (
-                                        <a
-                                            href={event.gdrive_archive_url}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                        >
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                className="h-11 rounded-lg bg-card sm:h-9"
+                                            <a
+                                                href={event.gdrive_archive_url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
                                             >
                                                 <ExternalLink className="h-4 w-4" />
                                                 <span>Arsip Google Drive</span>
-                                            </Button>
-                                        </a>
+                                            </a>
+                                        </Button>
                                     )}
                                 </div>
 
@@ -253,6 +254,8 @@ export default function EventShow({
                                             <img
                                                 src={photo.url}
                                                 alt={photo.caption ?? event.title}
+                                                loading="lazy"
+                                                decoding="async"
                                                 className="aspect-square w-full rounded-lg object-cover"
                                             />
                                             {photo.caption && (

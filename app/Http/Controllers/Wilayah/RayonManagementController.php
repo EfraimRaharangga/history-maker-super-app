@@ -32,6 +32,18 @@ class RayonManagementController extends Controller
         return $actor;
     }
 
+    private function ensureCanMutateTargetUser(User $actor, User $target): void
+    {
+        if (! $actor->isHeadDepartFc()) {
+            $target->loadMissing('roles');
+            abort_if(
+                $target->id === $actor->id || $target->isHeadDepartFc() || $target->isLeaderWilayahFc(),
+                403,
+                'Anda tidak dapat mengubah, mencabut, atau mereset kata sandi akun dengan tingkat peran setara atau lebih tinggi.'
+            );
+        }
+    }
+
     public function store(Request $request, CreateFamilyCareAction $action): RedirectResponse
     {
         $actor = $request->user();
@@ -82,6 +94,7 @@ class RayonManagementController extends Controller
             if (! $actor->isHeadDepartFc() && $candidate->wilayah_id !== $wilayah->id) {
                 abort(403, 'Anda hanya dapat menugaskan anggota dari wilayah Anda sendiri.');
             }
+            $this->ensureCanMutateTargetUser($actor, $candidate);
         }
 
         $rayon = $action->execute($wilayah, $validated, $actor);
@@ -168,6 +181,7 @@ class RayonManagementController extends Controller
             if (! $actor->isHeadDepartFc() && $user->wilayah_id !== $wilayah->id) {
                 abort(403, 'Anda hanya dapat mempromosikan anggota dari wilayah Anda sendiri.');
             }
+            $this->ensureCanMutateTargetUser($actor, $user);
             $action->attachExistingAsLeader($rayon, $user, $actor);
             $name = $user->name;
         } else {
@@ -188,6 +202,7 @@ class RayonManagementController extends Controller
     ): RedirectResponse {
         $wilayah = Wilayah::query()->findOrFail((string) $rayon->wilayah_id);
         $actor = $this->authorizeWilayahAccess($request, $wilayah);
+        $this->ensureCanMutateTargetUser($actor, $leader);
 
         $action->revokeLeader($rayon, $leader, $actor);
 
@@ -204,6 +219,7 @@ class RayonManagementController extends Controller
     ): RedirectResponse {
         $wilayah = Wilayah::query()->findOrFail((string) $rayon->wilayah_id);
         $actor = $this->authorizeWilayahAccess($request, $wilayah);
+        $this->ensureCanMutateTargetUser($actor, $leader);
 
         abort_unless(
             $leader->family_care_id === $rayon->id && $leader->hasAppRole(AppRole::LeaderRayonFc),

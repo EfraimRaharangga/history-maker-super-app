@@ -10,6 +10,7 @@ import {
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -46,6 +47,11 @@ export function WilayahManagerSection({
         wilayah: WilayahListItem;
         leader: LeaderSummary;
     } | null>(null);
+    const [revokeTarget, setRevokeTarget] = React.useState<{
+        wilayah: WilayahListItem;
+        leader: LeaderSummary;
+    } | null>(null);
+    const [revoking, setRevoking] = React.useState(false);
 
     const createForm = useForm({
         code: '',
@@ -117,12 +123,24 @@ export function WilayahManagerSection({
     };
 
     const handleRevokeLeader = (w: WilayahListItem, leader: LeaderSummary): void => {
-        if (!window.confirm(`Cabut peran Leader Wilayah FC dari ${leader.name} pada ${w.name}?`)) {
-            return;
-        }
+        setRevokeTarget({ wilayah: w, leader });
+    };
+
+    const confirmRevokeLeader = (): void => {
+        if (!revokeTarget) return;
+        setRevoking(true);
         router.delete(
-            route('head.wilayahs.leaders.revoke', { wilayah: w.id, leader: leader.id }),
-            { preserveScroll: true },
+            route('head.wilayahs.leaders.revoke', {
+                wilayah: revokeTarget.wilayah.id,
+                leader: revokeTarget.leader.id,
+            }),
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setRevoking(false);
+                    setRevokeTarget(null);
+                },
+            },
         );
     };
 
@@ -560,6 +578,17 @@ export function WilayahManagerSection({
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <ConfirmDialog
+                open={revokeTarget !== null}
+                onOpenChange={(open) => !open && setRevokeTarget(null)}
+                title="Cabut Peran Leader Wilayah FC?"
+                description={`Cabut peran Leader Wilayah FC dari ${revokeTarget?.leader.name ?? ''} pada ${revokeTarget?.wilayah.name ?? ''}?`}
+                confirmLabel="Ya, Cabut Peran"
+                destructive
+                processing={revoking}
+                onConfirm={confirmRevokeLeader}
+            />
         </section>
     );
 }

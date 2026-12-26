@@ -12,7 +12,9 @@ use App\Models\FamilyCare;
 use App\Models\Feedback;
 use App\Models\User;
 use App\Models\Wilayah;
+use App\Services\FamilyCare\ShepherdRadarService;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -163,4 +165,76 @@ it('exposes ready events on /attendance and dimension filtering on /feedback-dat
             ->has('feedbacks', 1)
             ->where('feedbacks.0.suggestion_critique', 'Tambahkan sesi tanya jawab.')
         );
+});
+
+it('rate-limits public feedback PIN lookup by IP after 15 attempts', function (): void {
+    RateLimiter::clear('feedback-pin-get:127.0.0.1');
+
+    for ($i = 0; $i < 15; $i++) {
+        $this->get(route('feedback.index', ['pin' => '9999']))->assertOk();
+    }
+
+    $this->get(route('feedback.index', ['pin' => '9999']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('pinError', fn (?string $err): bool => is_string($err) && str_contains($err, 'Terlalu banyak'))
+        );
+});
+
+it('computes Shepherd Radar using heldMeets and excludes Head, Leader Wilayah, and FU Team from participant buckets', function (): void {
+    $wil = Wilayah::query()->create(['code' => 'WIL-1', 'name' => 'Wilayah 1', 'slug' => 'wilayah-1']);
+    $rayon = FamilyCare::query()->create(['wilayah_id' => $wil->id, 'code' => 'FC-1A', 'name' => 'Rayon 1A', 'slug' => 'rayon-1a']);
+    $type = EventType::query()->create(['family_care_id' => $rayon->id, 'name' => 'Regular']);
+
+    // Future Published event with 0 present attendance MUST NOT count as a held meet
+    Event::query()->create([
+        'family_care_id' => $rayon->id,
+        'event_type_id' => $type->id,
+        'title' => 'Future Meeting',
+        'status' => EventStatus::Published,
+        'scheduled_at' => now()->addDays(5),
+    ]);
+
+    $headInRayon = User::factory()->create(['wilayah_id' => $wil->id, 'family_care_id' => $rayon->id, 'joined_at' => now()->subDays(30)]);
+    $headInRayon->assignRole(AppRole::HeadDepartFc->value);
+
+    $wilayahLeaderInRayon = User::factory()->create(['wilayah_id' => $wil->id, 'family_care_id' => $rayon->id, 'joined_at' => now()->subDays(30)]);
+    $wilayahLeaderInRayon->assignRole(AppRole::LeaderWilayahFc->value);
+
+    $fuInRayon = User::factory()->create(['wilayah_id' => $wil->id, 'family_care_id' => $rayon->id, 'joined_at' => now()->subDays(30)]);
+    $fuInRayon->assignRole(AppRole::FuTeam->value);
+
+    $participant = User::factory()->participant()->create(['wilayah_id' => $wil->id, 'family_care_id' => $rayon->id, 'joined_at' => now()->subDays(30)]);
+    $participant->assignRole(AppRole::Participant->value);
+
+    $analytics = app(ShepherdRadarService::class)->getAttendanceAnalytics($rayon->id);
+    $radar = $analytics['shepherdRadar'];
+
+    $participantIds = collect([...$radar['participant_top_5'], ...$radar['participant_bottom_5']])->pluck('user_id')->all();
+    $memberIds = collect([...$radar['member_top_5'], ...$radar['member_bottom_5']])->pluck('user_id')->all();
+
+    expect($analytics['kpis']['total_events_held'])->toBe(0)
+        ->and($radar['member_top_5'])->toBeEmpty()
+        ->and($radar['participant_top_5'])->toBeEmpty()
+        ->and($participantIds)->not->toContain($headInRayon->id, $wilayahLeaderInRayon->id, $fuInRayon->id)
+        ->and($memberIds)->not->toContain($headInRayon->id, $wilayahLeaderInRayon->id, $fuInRayon->id);
+
+    // Add one held Done meet to verify non-participants remain excluded even when eligible
+    Event::query()->create([
+        'family_care_id' => $rayon->id,
+        'event_type_id' => $type->id,
+        'title' => 'Completed Meeting',
+        'status' => EventStatus::Done,
+        'scheduled_at' => now()->subDays(2),
+    ]);
+
+    $heldAnalytics = app(ShepherdRadarService::class)->getAttendanceAnalytics($rayon->id);
+    $heldRadar = $heldAnalytics['shepherdRadar'];
+    $heldParticipantIds = collect([...$heldRadar['participant_top_5'], ...$heldRadar['participant_bottom_5']])->pluck('user_id')->all();
+    $heldMemberIds = collect([...$heldRadar['member_top_5'], ...$heldRadar['member_bottom_5']])->pluck('user_id')->all();
+
+    expect($heldAnalytics['kpis']['total_events_held'])->toBe(1)
+        ->and($heldParticipantIds)->toContain($participant->id)
+        ->and($heldParticipantIds)->not->toContain($headInRayon->id, $wilayahLeaderInRayon->id, $fuInRayon->id)
+        ->and($heldMemberIds)->not->toContain($headInRayon->id, $wilayahLeaderInRayon->id, $fuInRayon->id);
 });

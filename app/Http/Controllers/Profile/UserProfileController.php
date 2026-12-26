@@ -9,7 +9,9 @@ use App\Enums\AppRole;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
@@ -111,10 +113,11 @@ class UserProfileController extends Controller
         abort_if($user === null, 401);
 
         $request->validate([
-            'avatar' => ['required', 'image', 'max:5120'],
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'avatar.required' => 'Pilih foto terlebih dahulu.',
             'avatar.image' => 'Berkas harus berupa gambar (JPG, PNG, atau WebP).',
+            'avatar.mimes' => 'Format foto yang didukung: JPG, JPEG, PNG, atau WebP.',
             'avatar.max' => 'Ukuran berkas maksimal 5MB sebelum kompresi.',
         ]);
 
@@ -155,9 +158,17 @@ class UserProfileController extends Controller
             'password.min' => 'Kata sandi baru minimal 8 karakter.',
         ]);
 
-        $user->update([
+        $user->forceFill([
             'password' => Hash::make((string) $validated['password']),
-        ]);
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        if (config('session.driver') === 'database') {
+            DB::table((string) config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->where('id', '!=', $request->session()->getId())
+                ->delete();
+        }
 
         return redirect()
             ->route('profile.show')

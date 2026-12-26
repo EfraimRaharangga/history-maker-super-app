@@ -10,6 +10,55 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.3.1] - 2026-12-26 — Production Audit Hardening, Bug Fixes, SQL Pagination & WCAG 2.2
+
+### Added
+- **Security Headers Middleware & Scoped Ziggy Groups:**
+  - Added `app/Http/Middleware/SecurityHeaders.php` registered in `bootstrap/app.php` emitting `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, and `Content-Security-Policy-Report-Only`.
+  - Added `config/ziggy.php` defining the `public` route group (`home`, `login`, `login.store`, `feedback.*`) so unauthenticated pages stop exposing internal route names.
+- **Shared Frontend Resilience & Pagination Components:**
+  - Added `resources/js/components/shared/PaginationBar.tsx`, `ErrorBoundary.tsx`, and `ConfirmDialog.tsx`, plus `PaginationMeta` and `is_leader_rayon_fc` types in `resources/js/types/index.ts`.
+  - Added 5 lazy-loaded Recharts chart partials (`HeadAnalyticsCharts.tsx`, `HeadFeedbackChart.tsx`, `WilayahAnalyticsCharts.tsx`, `LeadAttendanceChart.tsx`, `AttendanceTrendChart.tsx`).
+- **Scheduled Activity Log Pruning:**
+  - Added daily `activitylog:clean --force` schedule in `routes/console.php`.
+
+### Changed
+- **Release Version Bump (`0.3.1`):**
+  - Updated default app version from `0.3.0` to `0.3.1` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, and `resources/js/layouts/AuthenticatedLayout.tsx`.
+- **Server-Side ANSI SQL Aggregation & Pagination (25/page):**
+  - Migrated KPI/breakdown aggregations and filters to portable ANSI SQL with 25/page pagination on `MemberManagementController`, `FeedbackDataController`, `HeadFeedbackAnalyticsService`, and `EventController` (*Acara yang Sudah Selesai* tab only; *Akan Datang* stays full), wired via `<PaginationBar>` in `Members/Index.tsx`, `FeedbackData/Index.tsx`, `Head/FeedbackAnalytics.tsx`, and `Events/Index.tsx`.
+  - Cached `unreviewedFeedbackCount` for 60s per `family_care_id` in `HandleInertiaRequests.php` (invalidated in `GuestFeedbackController::store()` and `FeedbackDataController::toggleReview()`), removed duplicated `ziggy` Inertia prop, and limited `EventController::index()` photo eager-loading to 1 thumbnail per event.
+- **Frontend Performance, SEO & Asset Caching:**
+  - Updated `resources/views/app.blade.php` with scoped `@routes(auth()->check() ? null : 'public')`, Bunny Fonts `preconnect` + `display=swap` (trimmed unused weight `700`), default `<meta name="description">`, and conditional `noindex, nofollow` on auth/internal routes.
+  - Updated `public/robots.txt`, `.gitignore` (`/public/error_log`), and `public/.htaccess` (HTTPS 301 redirect, HSTS, security headers, `unset X-Powered-By`, 7-day static cache, and 1-year `immutable` cache for `/build/assets/`).
+  - Removed `@tanstack/react-table/legacy` from `Attendance/Index.tsx` (replaced with native table keeping sticky opaque first column), added `fetchPriority="high"`/`loading="lazy" decoding="async"` on images across `Events/Show.tsx`, `Events/Index.tsx`, and `ManageEventTab.tsx`, and updated `app.tsx` progress bar to `#7743DB` wrapped in `<ErrorBoundary>`.
+- **Documentation Sync:**
+  - Synced `docs/ARCHITECTURE.md`, `README.md`, and `AGENTS.md` to v0.3.1 (3-level `wilayahs` hierarchy, `done` status, `/events` Home redirect, `/head/feedback`, `/visi-misi`, `CompressProfileAvatarAction`, `SecurityHeaders`, `config/ziggy.php`, pagination, and PHP ini recommendations).
+
+### Fixed
+- **Multi-Role `/members`, Validation & Soft-Delete Reuse:**
+  - Added `also_leader_rayon_fc` checkbox and secondary role preservation in `MemberManagementController` & `Members/Index.tsx`, replaced `AppRole::from()` with `tryFrom()`, enforced required `wilayah_id`/`family_care_id`, allowed Head to toggle `has_served_as_rayon_leader` off when not actively `leader_rayon_fc`, used `forceDelete()` when removing members with zero attendances (freeing `UNIQUE` phone/email/`member_code`), and preserved query filters via Referer redirect on `update()`/`destroy()`.
+- **Domain, Media & Migration Bugs:**
+  - Reordered index creation/removal in `database/migrations/2026_12_23_000002_redesign_feedbacks_table_remove_star_rating.php` to avoid MySQL error `1553`.
+  - Fixed `PhoneNormalizer` to preserve explicit international prefixes (`+`/`00`) and fix `+62 08...` typos.
+  - Fixed `CompressEventImageAction` and `CompressProfileAvatarAction` with EXIF orientation rotation (`3`, `6`, `8`) and strict `ValidationException` instead of raw fallback storage; tightened image rules to `mimes:jpg,jpeg,png,webp` in `EventController` and `UserProfileController`.
+  - Fixed strict `!Y-m` month parsing across `CalendarFeedService`, `HeadFcAnalyticsService`, `WilayahAnalyticsService`, `LeadFcAnalyticsService`, `ShepherdRadarService`, and `HeadFeedbackAnalyticsService`; filtered growth series to `Joined`/`Promoted`; aligned `ShepherdRadarService` with `heldMeets()` and excluded non-participants (`Head`/`LeaderWilayah`/`FuTeam`).
+  - Fixed `EventController` to restrict `gdrive_archive_url` to `http`/`https`, enforce Draft past-date guard on `update()`, clear `feedback_pin`/`pin_expires_at` on `Done`, and adjust `quickAddParticipant()` flash message when `mark_present` is false; added per-Rayon `EventType` unique name rule in `EventTypeController`; rejected passwordless existing users in `CreateFamilyCareAction::attachExistingAsLeader()`.
+  - Synced `verifiedEvent.pin` via `useEffect` and displayed `<InputError>` in `GuestPortal.tsx`; switched `ManageEventTab.tsx` to `form.transform()` + `form.post()`, added `<InputError>` and `region` edit field across `ManageEventTab.tsx` and `RayonManagerSection.tsx`, and replaced `window.confirm()` with `<ConfirmDialog>` in `ManageEventTab.tsx`, `WilayahManagerSection.tsx`, and `RayonManagerSection.tsx`.
+- **WCAG 2.2 Accessibility & Craft Fixes:**
+  - Added skip-to-main-content link, `id="main-content"`/`tabIndex={-1}`, `<main>` landmarks, `aria-current="page"`, `role="status"`/`role="alert"` on flashes and `InputError`, explicit `<Label htmlFor>` bindings, logo `width`/`height`, `<Button asChild>`, separated calendar date `<button>` from event chips in `EditorialCalendar.tsx`, `rel="noopener noreferrer"` (including `FeedbackTab.tsx`), `prefers-reduced-motion`, `scroll-margin-top`/`bottom`, replaced `transition-all` in `sidebar.tsx`, and replaced bare `focus:outline-none` classes with `focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`.
+
+### Security
+- **Privilege Escalation Guard (`RayonManagementController`):**
+  - Added `ensureCanMutateTargetUser()` across `store` (`existing`), `assignLeader` (`existing`), `revokeLeader`, and `resetLeaderPassword` so non-Head users cannot mutate self, `Head Depart FC` (including dual-role), or fellow `Leader Wilayah FC`.
+- **Hardened Login, PIN Rate Limiting & Session Revocation:**
+  - Updated `LoginRequest` with `max:255` password validation, normalized `MemberCodeGenerator::normalize()` throttle keys, secondary IP limiter (`login-ip:{ip}`, 30/min), and dummy `Hash::check()` on missing users.
+  - Added IP `RateLimiter` (15 attempts / 60s) on `GET /feedback?pin=` in `GuestFeedbackController`.
+  - Updated `AuthenticatedSessionController::store()`/`destroy()` to return `Inertia::location(...)` across auth boundaries.
+  - Updated `ResetUserPasswordAction` and `UserProfileController::updatePassword()` to rotate `remember_token` and delete database sessions (and prevent `ResetUserPasswordAction` from re-whitelisting inactive users).
+
+---
+
 ## [0.3.0] - 2026-12-26 — Cross-Rayon Feedback Analytics, Unified Home Calendar, WhatsApp-Style Profile & Grouped Navigation
 
 ### Added

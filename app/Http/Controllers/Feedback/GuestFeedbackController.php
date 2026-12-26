@@ -12,6 +12,8 @@ use App\Models\Event;
 use App\Models\Feedback;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,7 +42,22 @@ class GuestFeedbackController extends Controller
     public function index(Request $request): Response
     {
         $pinParam = trim((string) $request->query('pin', ''));
-        $verifiedEvent = $pinParam !== '' ? $this->findActiveEventByPin($pinParam) : null;
+        $verifiedEvent = null;
+        $pinError = null;
+
+        if ($pinParam !== '') {
+            $throttleKey = 'feedback-pin-get:'.$request->ip();
+            if (RateLimiter::tooManyAttempts($throttleKey, 15)) {
+                $seconds = RateLimiter::availableIn($throttleKey);
+                $pinError = "Terlalu banyak percobaan PIN. Coba lagi dalam {$seconds} detik.";
+            } else {
+                RateLimiter::hit($throttleKey, 60);
+                $verifiedEvent = $this->findActiveEventByPin($pinParam);
+                if ($verifiedEvent === null) {
+                    $pinError = 'PIN 4-digit tidak ditemukan atau sudah kedaluwarsa.';
+                }
+            }
+        }
 
         return Inertia::render('Feedback/GuestPortal', [
             'initialPin' => $pinParam,
@@ -52,9 +69,7 @@ class GuestFeedbackController extends Controller
                 'event_date_formatted' => $verifiedEvent->scheduled_at->translatedFormat('d M Y · H:i').' WIB',
                 'pin' => $verifiedEvent->feedback_pin,
             ] : null,
-            'pinError' => $pinParam !== '' && $verifiedEvent === null
-                ? 'PIN 4-digit tidak ditemukan atau sudah kedaluwarsa.'
-                : null,
+            'pinError' => $pinError,
             'wordOptions' => WordUnderstanding::options(),
             'atmosphereOptions' => AtmosphereFeeling::options(),
             'submitted' => (bool) $request->session()->get('feedback_submitted', false),
@@ -127,6 +142,8 @@ class GuestFeedbackController extends Controller
             'contact_info' => $needsPrayer && ! empty($validated['contact_info']) ? trim((string) $validated['contact_info']) : null,
             'is_reviewed' => false,
         ]);
+
+        Cache::forget("fc:{$event->family_care_id}:unreviewed_feedback_count");
 
         return redirect()
             ->route('feedback.index')

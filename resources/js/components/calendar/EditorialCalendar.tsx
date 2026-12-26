@@ -169,16 +169,7 @@ export function EditorialCalendar({
                         return (
                             <div
                                 key={dateKey}
-                                onClick={() => setSelectedDate(dateKey)}
-                                role="button"
-                                tabIndex={0}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault();
-                                        setSelectedDate(dateKey);
-                                    }
-                                }}
-                                className={`min-h-14 cursor-pointer p-1.5 transition-colors duration-150 md:min-h-28 md:p-2 ${
+                                className={`min-h-14 p-1.5 transition-colors duration-150 md:min-h-28 md:p-2 ${
                                     !inCurrentMonth ? 'bg-background/80 text-muted-foreground/50' : 'bg-card'
                                 } ${
                                     isSelected
@@ -186,7 +177,13 @@ export function EditorialCalendar({
                                         : 'hover:bg-secondary/50'
                                 }`}
                             >
-                                <div className="flex items-center justify-between">
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedDate(dateKey)}
+                                    aria-label={`Pilih tanggal ${format(day, 'd MMMM yyyy', { locale: idLocale })}`}
+                                    aria-pressed={isSelected}
+                                    className="flex w-full items-center justify-between rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
                                     <span
                                         className={`inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs tabular-nums ${
                                             today
@@ -204,7 +201,7 @@ export function EditorialCalendar({
                                             {dayItems.length}
                                         </span>
                                     )}
-                                </div>
+                                </button>
 
                                 {/* Mobile Indicators: Compact Color Dots */}
                                 {dayItems.length > 0 && (
@@ -352,20 +349,19 @@ export function EditorialCalendar({
                                     Sapa dan doakan di hari spesialnya agar semakin merasakan hangatnya keluarga History Maker.
                                 </p>
                                 {activeItem.whatsapp_url ? (
-                                    <a
-                                        href={activeItem.whatsapp_url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="block"
+                                    <Button
+                                        asChild
+                                        className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
                                     >
-                                        <Button
-                                            type="button"
-                                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
+                                        <a
+                                            href={activeItem.whatsapp_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
                                         >
                                             <MessageCircle className="h-4 w-4" />
                                             <span>Ucapkan via WhatsApp</span>
-                                        </Button>
-                                    </a>
+                                        </a>
+                                    </Button>
                                 ) : (
                                     <p className="text-xs text-muted-foreground">
                                         Nomor WhatsApp belum dicantumkan di direktori
@@ -412,19 +408,19 @@ export function EditorialCalendar({
 
                                 {activeItem.event_url && (
                                     <div className="pt-2">
-                                        <Link href={activeItem.event_url}>
-                                            <Button
-                                                type="button"
-                                                className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
-                                            >
+                                        <Button
+                                            asChild
+                                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
+                                        >
+                                            <Link href={activeItem.event_url}>
                                                 <span>
                                                     {activeItem.can_manage
                                                         ? 'Buka Detail & Kelola Acara'
                                                         : 'Lihat Detail Acara'}
                                                 </span>
                                                 <ArrowUpRight className="h-4 w-4" />
-                                            </Button>
-                                        </Link>
+                                            </Link>
+                                        </Button>
                                     </div>
                                 )}
                             </div>

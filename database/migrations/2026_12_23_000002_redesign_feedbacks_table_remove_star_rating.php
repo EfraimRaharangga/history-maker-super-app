@@ -14,14 +14,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('feedbacks', function (Blueprint $table): void {
-            $table->dropIndex('fb_fc_event_rating_idx');
-        });
-
-        Schema::table('feedbacks', function (Blueprint $table): void {
-            $table->dropColumn(['rating', 'category', 'message']);
-        });
-
+        // Add replacement columns and composite indexes BEFORE dropping old index so InnoDB FK on family_care_id remains backed (prevents MySQL 1553)
         Schema::table('feedbacks', function (Blueprint $table): void {
             $table->string('word_understanding', 32)->default('understood')->after('event_id');
             $table->text('word_explanation')->nullable()->after('word_understanding');
@@ -33,10 +26,26 @@ return new class extends Migration
             $table->index(['family_care_id', 'event_id', 'word_understanding'], 'fb_fc_event_word_idx');
             $table->index(['family_care_id', 'event_id', 'atmosphere_feeling'], 'fb_fc_event_atmo_idx');
         });
+
+        Schema::table('feedbacks', function (Blueprint $table): void {
+            $table->dropIndex('fb_fc_event_rating_idx');
+        });
+
+        Schema::table('feedbacks', function (Blueprint $table): void {
+            $table->dropColumn(['rating', 'category', 'message']);
+        });
     }
 
     public function down(): void
     {
+        Schema::table('feedbacks', function (Blueprint $table): void {
+            $table->unsignedTinyInteger('rating')->default(5)->after('event_id');
+            $table->string('category', 40)->default('suggestion')->after('rating');
+            $table->text('message')->nullable()->after('category');
+
+            $table->index(['family_care_id', 'event_id', 'rating'], 'fb_fc_event_rating_idx');
+        });
+
         Schema::table('feedbacks', function (Blueprint $table): void {
             $table->dropIndex('fb_fc_event_word_idx');
             $table->dropIndex('fb_fc_event_atmo_idx');
@@ -48,14 +57,6 @@ return new class extends Migration
                 'suggestion_critique',
                 'prayer_request',
             ]);
-        });
-
-        Schema::table('feedbacks', function (Blueprint $table): void {
-            $table->unsignedTinyInteger('rating')->default(5)->after('event_id');
-            $table->string('category', 40)->default('suggestion')->after('rating');
-            $table->text('message')->nullable()->after('category');
-
-            $table->index(['family_care_id', 'event_id', 'rating'], 'fb_fc_event_rating_idx');
         });
     }
 };

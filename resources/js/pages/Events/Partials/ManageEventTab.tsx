@@ -3,6 +3,7 @@ import { ImagePlus, Lock, Save, Trash2 } from 'lucide-react';
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -29,6 +30,8 @@ export function ManageEventTab({
 }: ManageEventTabProps): React.ReactElement {
     const isLocked = event.status === 'done' || event.is_locked;
     const [confirmDoneOpen, setConfirmDoneOpen] = React.useState(false);
+    const [confirmDeleteOpen, setConfirmDeleteOpen] = React.useState(false);
+    const [deleting, setDeleting] = React.useState(false);
 
     const form = useForm({
         title: event.title,
@@ -56,29 +59,27 @@ export function ManageEventTab({
             .map((v) => v.trim())
             .filter(Boolean);
 
-        router.post(
-            route('events.update.post', event.id),
-            {
-                title: form.data.title,
-                event_type_id: form.data.event_type_id,
-                status: form.data.status,
-                scheduled_at: form.data.scheduled_at,
-                duration_minutes: form.data.duration_minutes,
-                location: form.data.location,
-                description: form.data.description,
-                gdrive_archive_url: form.data.gdrive_archive_url,
-                devotion_title: form.data.devotion_title,
-                devotion_verses: verses,
-                devotion_content: form.data.devotion_content,
-                poster: form.data.poster,
-                remove_poster: form.data.remove_poster ? '1' : '0',
-            },
-            {
-                forceFormData: true,
-                preserveScroll: true,
-                onFinish: () => setConfirmDoneOpen(false),
-            },
-        );
+        form.transform((data) => ({
+            title: data.title,
+            event_type_id: data.event_type_id,
+            status: data.status,
+            scheduled_at: data.scheduled_at,
+            duration_minutes: data.duration_minutes,
+            location: data.location,
+            description: data.description,
+            gdrive_archive_url: data.gdrive_archive_url,
+            devotion_title: data.devotion_title,
+            devotion_verses: verses,
+            devotion_content: data.devotion_content,
+            poster: data.poster,
+            remove_poster: data.remove_poster ? '1' : '0',
+        }));
+
+        form.post(route('events.update.post', event.id), {
+            forceFormData: true,
+            preserveScroll: true,
+            onFinish: () => setConfirmDoneOpen(false),
+        });
     };
 
     const handleUpdate = (e: React.FormEvent<HTMLFormElement>): void => {
@@ -103,14 +104,17 @@ export function ManageEventTab({
 
     const handleDeleteEvent = (): void => {
         if (isLocked) return;
-        if (
-            !window.confirm(
-                `Hapus acara "${event.title}" beserta seluruh absensi dan feedback terkait?`,
-            )
-        ) {
-            return;
-        }
-        router.delete(route('events.destroy', event.id));
+        setConfirmDeleteOpen(true);
+    };
+
+    const confirmDeleteEvent = (): void => {
+        setDeleting(true);
+        router.delete(route('events.destroy', event.id), {
+            onFinish: () => {
+                setDeleting(false);
+                setConfirmDeleteOpen(false);
+            },
+        });
     };
 
     return (
@@ -136,6 +140,7 @@ export function ManageEventTab({
                             onChange={(e) => form.setData('title', e.target.value)}
                             className="bg-card text-base sm:text-sm"
                         />
+                        <InputError message={form.errors.title} />
                     </div>
 
                     <div className="space-y-1.5">
@@ -153,6 +158,7 @@ export function ManageEventTab({
                                 </option>
                             ))}
                         </select>
+                        <InputError message={form.errors.event_type_id} />
                     </div>
 
                     <div className="space-y-1.5">
@@ -170,6 +176,7 @@ export function ManageEventTab({
                             <option value="published">Published</option>
                             <option value="done">Done</option>
                         </select>
+                        <InputError message={form.errors.status} />
                     </div>
 
                     <div className="space-y-1.5">
@@ -183,6 +190,7 @@ export function ManageEventTab({
                             onChange={(e) => form.setData('scheduled_at', e.target.value)}
                             className="bg-card text-base sm:text-sm"
                         />
+                        <InputError message={form.errors.scheduled_at} />
                     </div>
 
                     <div className="space-y-1.5">
@@ -194,6 +202,7 @@ export function ManageEventTab({
                             onChange={(e) => form.setData('location', e.target.value)}
                             className="bg-card text-base sm:text-sm"
                         />
+                        <InputError message={form.errors.location} />
                     </div>
                 </div>
 
@@ -207,6 +216,7 @@ export function ManageEventTab({
                         onChange={(e) => form.setData('description', e.target.value)}
                         className="w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground disabled:opacity-60 sm:text-sm"
                     />
+                    <InputError message={form.errors.description} />
                 </div>
 
                 <div className="space-y-3 rounded-xl bg-secondary/85 p-4">
@@ -261,6 +271,7 @@ export function ManageEventTab({
                             placeholder="https://drive.google.com/..."
                             className="bg-card text-base sm:text-sm"
                         />
+                        <InputError message={form.errors.gdrive_archive_url} />
                     </div>
                     <div className="space-y-1.5">
                         <Label htmlFor="me-poster">Ganti Poster (&lt; 300KB)</Label>
@@ -272,6 +283,7 @@ export function ManageEventTab({
                             onChange={(e) => form.setData('poster', e.target.files?.[0] ?? null)}
                             className="bg-card"
                         />
+                        <InputError message={form.errors.poster} />
                     </div>
                 </div>
 
@@ -279,10 +291,13 @@ export function ManageEventTab({
                     <div className="flex flex-col gap-3 border-t border-border/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
                         <Button
                             type="submit"
+                            disabled={form.processing}
                             className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
                         >
                             <Save className="h-4 w-4" />
-                            <span>Simpan Perubahan Acara</span>
+                            <span>
+                                {form.processing ? 'Menyimpan...' : 'Simpan Perubahan Acara'}
+                            </span>
                         </Button>
 
                         <Button
@@ -337,6 +352,8 @@ export function ManageEventTab({
                                 <img
                                     src={photo.url}
                                     alt={photo.caption ?? 'Highlight'}
+                                    loading="lazy"
+                                    decoding="async"
                                     className="aspect-square w-full object-cover"
                                 />
                                 {!isLocked && (
@@ -382,14 +399,26 @@ export function ManageEventTab({
                         </Button>
                         <Button
                             type="button"
+                            disabled={form.processing}
                             onClick={submitUpdate}
                             className="bg-primary text-primary-foreground hover:bg-[#6534C4]"
                         >
-                            Ya, Kunci &amp; Tandai Done
+                            {form.processing ? 'Menyimpan...' : 'Ya, Kunci & Tandai Done'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <ConfirmDialog
+                open={confirmDeleteOpen}
+                onOpenChange={setConfirmDeleteOpen}
+                title="Hapus Acara Ini?"
+                description={`Hapus acara "${event.title}" beserta seluruh catatan absensi dan feedback terkait secara permanen?`}
+                confirmLabel="Ya, Hapus Acara"
+                destructive
+                processing={deleting}
+                onConfirm={confirmDeleteEvent}
+            />
         </div>
     );
 }

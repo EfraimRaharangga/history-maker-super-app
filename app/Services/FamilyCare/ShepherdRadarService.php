@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\FamilyCare;
 
 use App\Enums\AttendanceStatus;
-use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\User;
 use App\Support\PhoneNormalizer;
@@ -39,12 +38,8 @@ class ShepherdRadarService
 
         $eventsQuery = Event::query()
             ->forFamilyCare($familyCareId)
-            ->with(['eventType', 'attendances'])
-            ->whereIn('status', [EventStatus::Published->value, EventStatus::Done->value])
-            ->where(static function ($q): void {
-                $q->where('status', EventStatus::Done->value)
-                    ->orWhereHas('attendances');
-            });
+            ->heldMeets()
+            ->with(['eventType', 'attendances']);
 
         if ($cutoffDate !== null) {
             $eventsQuery->where('scheduled_at', '>=', $cutoffDate);
@@ -106,11 +101,11 @@ class ShepherdRadarService
                 $eventEligible++;
 
                 if ($status === AttendanceStatus::Present->value) {
-                    if ($member->isLeaderRayonFc()) {
+                    if ($member->isLeaderRayonFc() || $member->isLeaderWilayahFc() || $member->isHeadDepartFc()) {
                         $leaderPresent++;
                     } elseif ($member->isMemberFc()) {
                         $memberPresent++;
-                    } else {
+                    } elseif ($member->isParticipant() && ! $member->isFuTeam()) {
                         $participantPresent++;
                     }
                 }
@@ -176,9 +171,11 @@ class ShepherdRadarService
                 : 0.0;
 
             $joinedAt = $member->effectiveJoinedAt();
-            $bucket = $member->isLeaderRayonFc()
+            $bucket = ($member->isLeaderRayonFc() || $member->isLeaderWilayahFc() || $member->isHeadDepartFc())
                 ? 'leader_rayon_fc'
-                : ($member->isMemberFc() ? 'member_fc' : 'participant');
+                : ($member->isMemberFc()
+                    ? 'member_fc'
+                    : (($member->isParticipant() && ! $member->isFuTeam()) ? 'participant' : 'other'));
 
             $isWithinGracePeriod = $bucket === 'participant' && $joinedAt->gt($graceThreshold);
 

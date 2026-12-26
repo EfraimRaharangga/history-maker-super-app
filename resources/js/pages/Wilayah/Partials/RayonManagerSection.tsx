@@ -10,6 +10,7 @@ import {
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -50,6 +51,11 @@ export function RayonManagerSection({
         rayon: RayonListItem;
         leader: LeaderSummary;
     } | null>(null);
+    const [revokeTarget, setRevokeTarget] = React.useState<{
+        rayon: RayonListItem;
+        leader: LeaderSummary;
+    } | null>(null);
+    const [revoking, setRevoking] = React.useState(false);
 
     const createForm = useForm({
         wilayah_id: wilayahId,
@@ -141,12 +147,24 @@ export function RayonManagerSection({
     };
 
     const handleRevokeLeader = (r: RayonListItem, leader: LeaderSummary): void => {
-        if (!window.confirm(`Cabut peran Leader Rayon FC dari ${leader.name} pada ${r.name}?`)) {
-            return;
-        }
+        setRevokeTarget({ rayon: r, leader });
+    };
+
+    const confirmRevokeLeader = (): void => {
+        if (!revokeTarget) return;
+        setRevoking(true);
         router.delete(
-            route('wilayah.rayons.leaders.revoke', { rayon: r.id, leader: leader.id }),
-            { preserveScroll: true },
+            route('wilayah.rayons.leaders.revoke', {
+                rayon: revokeTarget.rayon.id,
+                leader: revokeTarget.leader.id,
+            }),
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setRevoking(false);
+                    setRevokeTarget(null);
+                },
+            },
         );
     };
 
@@ -428,56 +446,75 @@ export function RayonManagerSection({
                             </div>
 
                             {createForm.data.leader_mode === 'existing' && (
-                                <select
-                                    required
-                                    value={createForm.data.existing_leader_id}
-                                    onChange={(e) =>
-                                        createForm.setData('existing_leader_id', e.target.value)
-                                    }
-                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
-                                >
-                                    <option value="">-- Pilih anggota wilayah ini --</option>
-                                    {candidateLeaders.map((cand) => (
-                                        <option key={cand.id} value={cand.id}>
-                                            {cand.name} ({cand.member_code}) · {cand.roles_label}
-                                        </option>
-                                    ))}
-                                </select>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="ry-existing-leader">Pilih anggota wilayah ini</Label>
+                                    <select
+                                        id="ry-existing-leader"
+                                        required
+                                        value={createForm.data.existing_leader_id}
+                                        onChange={(e) =>
+                                            createForm.setData('existing_leader_id', e.target.value)
+                                        }
+                                        className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                                    >
+                                        <option value="">-- Pilih anggota wilayah ini --</option>
+                                        {candidateLeaders.map((cand) => (
+                                            <option key={cand.id} value={cand.id}>
+                                                {cand.name} ({cand.member_code}) · {cand.roles_label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <InputError message={createForm.errors.existing_leader_id} />
+                                </div>
                             )}
 
                             {createForm.data.leader_mode === 'new' && (
                                 <div className="space-y-3">
-                                    <Input
-                                        required
-                                        placeholder="Nama Lengkap Leader Rayon"
-                                        value={createForm.data.new_leader_name}
-                                        onChange={(e) =>
-                                            createForm.setData('new_leader_name', e.target.value)
-                                        }
-                                        className="bg-card"
-                                    />
-                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="ry-new-leader-name">Nama Lengkap Leader Rayon</Label>
                                         <Input
+                                            id="ry-new-leader-name"
                                             required
-                                            placeholder="No. HP (0812...)"
-                                            value={createForm.data.new_leader_phone}
+                                            placeholder="Nama Lengkap Leader Rayon"
+                                            value={createForm.data.new_leader_name}
                                             onChange={(e) =>
-                                                createForm.setData('new_leader_phone', e.target.value)
+                                                createForm.setData('new_leader_name', e.target.value)
                                             }
                                             className="bg-card"
                                         />
-                                        <Input
-                                            type="password"
-                                            required
-                                            placeholder="Kata sandi min. 8"
-                                            value={createForm.data.new_leader_password}
-                                            onChange={(e) =>
-                                                createForm.setData('new_leader_password', e.target.value)
-                                            }
-                                            className="bg-card"
-                                        />
+                                        <InputError message={createForm.errors.new_leader_name} />
                                     </div>
-                                    <InputError message={createForm.errors.new_leader_phone} />
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="ry-new-leader-phone">No. HP / WhatsApp</Label>
+                                            <Input
+                                                id="ry-new-leader-phone"
+                                                required
+                                                placeholder="0812..."
+                                                value={createForm.data.new_leader_phone}
+                                                onChange={(e) =>
+                                                    createForm.setData('new_leader_phone', e.target.value)
+                                                }
+                                                className="bg-card"
+                                            />
+                                            <InputError message={createForm.errors.new_leader_phone} />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="ry-new-leader-pass">Kata sandi min. 8</Label>
+                                            <Input
+                                                id="ry-new-leader-pass"
+                                                type="password"
+                                                required
+                                                placeholder="Kata sandi min. 8"
+                                                value={createForm.data.new_leader_password}
+                                                onChange={(e) =>
+                                                    createForm.setData('new_leader_password', e.target.value)
+                                                }
+                                                className="bg-card"
+                                            />
+                                            <InputError message={createForm.errors.new_leader_password} />
+                                        </div>
+                                    </div>
                                 </div>
                             )}
                         </div>
@@ -503,36 +540,65 @@ export function RayonManagerSection({
                     </DialogHeader>
                     <form onSubmit={handleUpdate} className="space-y-4">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <Input
-                                required
-                                value={editForm.data.code}
-                                onChange={(e) => editForm.setData('code', e.target.value)}
-                            />
-                            <Input
-                                className="sm:col-span-2"
-                                required
-                                value={editForm.data.name}
-                                onChange={(e) => editForm.setData('name', e.target.value)}
-                            />
+                            <div className="space-y-1.5">
+                                <Label htmlFor="ry-edit-code">Kode</Label>
+                                <Input
+                                    id="ry-edit-code"
+                                    required
+                                    value={editForm.data.code}
+                                    onChange={(e) => editForm.setData('code', e.target.value)}
+                                />
+                                <InputError message={editForm.errors.code} />
+                            </div>
+                            <div className="space-y-1.5 sm:col-span-2">
+                                <Label htmlFor="ry-edit-name">Nama Rayon</Label>
+                                <Input
+                                    id="ry-edit-name"
+                                    required
+                                    value={editForm.data.name}
+                                    onChange={(e) => editForm.setData('name', e.target.value)}
+                                />
+                                <InputError message={editForm.errors.name} />
+                            </div>
                         </div>
-                        <Input
-                            placeholder="Jadwal rutin"
-                            value={editForm.data.regular_schedule}
-                            onChange={(e) => editForm.setData('regular_schedule', e.target.value)}
-                        />
-                        <select
-                            value={editForm.data.color_token}
-                            onChange={(e) =>
-                                editForm.setData('color_token', e.target.value as FcColorToken)
-                            }
-                            className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
-                        >
-                            {FC_COLOR_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                </option>
-                            ))}
-                        </select>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="ry-edit-region">Sub-Area</Label>
+                            <Input
+                                id="ry-edit-region"
+                                placeholder="Contoh: Tembalang Timur"
+                                value={editForm.data.region}
+                                onChange={(e) => editForm.setData('region', e.target.value)}
+                            />
+                            <InputError message={editForm.errors.region} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="ry-edit-schedule">Jadwal rutin</Label>
+                            <Input
+                                id="ry-edit-schedule"
+                                placeholder="Jadwal rutin"
+                                value={editForm.data.regular_schedule}
+                                onChange={(e) => editForm.setData('regular_schedule', e.target.value)}
+                            />
+                            <InputError message={editForm.errors.regular_schedule} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="ry-edit-color">Warna Kalender</Label>
+                            <select
+                                id="ry-edit-color"
+                                value={editForm.data.color_token}
+                                onChange={(e) =>
+                                    editForm.setData('color_token', e.target.value as FcColorToken)
+                                }
+                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                            >
+                                {FC_COLOR_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                    </option>
+                                ))}
+                            </select>
+                            <InputError message={editForm.errors.color_token} />
+                        </div>
                         <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
                             <Checkbox
                                 checked={editForm.data.is_active}
@@ -581,44 +647,64 @@ export function RayonManagerSection({
                         </div>
 
                         {assignForm.data.leader_mode === 'existing' ? (
-                            <select
-                                required
-                                value={assignForm.data.existing_leader_id}
-                                onChange={(e) =>
-                                    assignForm.setData('existing_leader_id', e.target.value)
-                                }
-                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
-                            >
-                                <option value="">-- Pilih anggota --</option>
-                                {candidateLeaders.map((cand) => (
-                                    <option key={cand.id} value={cand.id}>
-                                        {cand.name} ({cand.member_code}) · {cand.roles_label}
-                                    </option>
-                                ))}
-                            </select>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="ry-assign-existing">Pilih anggota wilayah ini</Label>
+                                <select
+                                    id="ry-assign-existing"
+                                    required
+                                    value={assignForm.data.existing_leader_id}
+                                    onChange={(e) =>
+                                        assignForm.setData('existing_leader_id', e.target.value)
+                                    }
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                                >
+                                    <option value="">-- Pilih anggota --</option>
+                                    {candidateLeaders.map((cand) => (
+                                        <option key={cand.id} value={cand.id}>
+                                            {cand.name} ({cand.member_code}) · {cand.roles_label}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError message={assignForm.errors.existing_leader_id} />
+                            </div>
                         ) : (
                             <div className="space-y-3">
-                                <Input
-                                    required
-                                    placeholder="Nama Lengkap"
-                                    value={assignForm.data.new_leader_name}
-                                    onChange={(e) => assignForm.setData('new_leader_name', e.target.value)}
-                                />
-                                <Input
-                                    required
-                                    placeholder="No. HP (0812...)"
-                                    value={assignForm.data.new_leader_phone}
-                                    onChange={(e) => assignForm.setData('new_leader_phone', e.target.value)}
-                                />
-                                <Input
-                                    type="password"
-                                    required
-                                    placeholder="Kata sandi min. 8"
-                                    value={assignForm.data.new_leader_password}
-                                    onChange={(e) =>
-                                        assignForm.setData('new_leader_password', e.target.value)
-                                    }
-                                />
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="ry-assign-name">Nama Lengkap</Label>
+                                    <Input
+                                        id="ry-assign-name"
+                                        required
+                                        placeholder="Nama Lengkap"
+                                        value={assignForm.data.new_leader_name}
+                                        onChange={(e) => assignForm.setData('new_leader_name', e.target.value)}
+                                    />
+                                    <InputError message={assignForm.errors.new_leader_name} />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="ry-assign-phone">No. HP / WhatsApp</Label>
+                                    <Input
+                                        id="ry-assign-phone"
+                                        required
+                                        placeholder="0812..."
+                                        value={assignForm.data.new_leader_phone}
+                                        onChange={(e) => assignForm.setData('new_leader_phone', e.target.value)}
+                                    />
+                                    <InputError message={assignForm.errors.new_leader_phone} />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="ry-assign-pass">Kata sandi min. 8</Label>
+                                    <Input
+                                        id="ry-assign-pass"
+                                        type="password"
+                                        required
+                                        placeholder="Kata sandi min. 8"
+                                        value={assignForm.data.new_leader_password}
+                                        onChange={(e) =>
+                                            assignForm.setData('new_leader_password', e.target.value)
+                                        }
+                                    />
+                                    <InputError message={assignForm.errors.new_leader_password} />
+                                </div>
                             </div>
                         )}
 
@@ -644,23 +730,32 @@ export function RayonManagerSection({
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleResetPassword} className="space-y-4">
-                        <Input
-                            type="password"
-                            required
-                            placeholder="Kata sandi baru min. 8 karakter"
-                            value={resetForm.data.password}
-                            onChange={(e) => resetForm.setData('password', e.target.value)}
-                        />
-                        <InputError message={resetForm.errors.password} />
-                        <Input
-                            type="password"
-                            required
-                            placeholder="Konfirmasi kata sandi"
-                            value={resetForm.data.password_confirmation}
-                            onChange={(e) =>
-                                resetForm.setData('password_confirmation', e.target.value)
-                            }
-                        />
+                        <div className="space-y-1.5">
+                            <Label htmlFor="ry-reset-pass">Kata sandi baru</Label>
+                            <Input
+                                id="ry-reset-pass"
+                                type="password"
+                                required
+                                placeholder="Minimal 8 karakter"
+                                value={resetForm.data.password}
+                                onChange={(e) => resetForm.setData('password', e.target.value)}
+                            />
+                            <InputError message={resetForm.errors.password} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="ry-reset-pass-confirm">Konfirmasi kata sandi</Label>
+                            <Input
+                                id="ry-reset-pass-confirm"
+                                type="password"
+                                required
+                                placeholder="Ulangi kata sandi baru"
+                                value={resetForm.data.password_confirmation}
+                                onChange={(e) =>
+                                    resetForm.setData('password_confirmation', e.target.value)
+                                }
+                            />
+                            <InputError message={resetForm.errors.password_confirmation} />
+                        </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
                                 Batal
@@ -672,6 +767,17 @@ export function RayonManagerSection({
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <ConfirmDialog
+                open={revokeTarget !== null}
+                onOpenChange={(open) => !open && setRevokeTarget(null)}
+                title="Cabut Peran Leader Rayon FC?"
+                description={`Cabut peran Leader Rayon FC dari ${revokeTarget?.leader.name ?? ''} pada ${revokeTarget?.rayon.name ?? ''}?`}
+                confirmLabel="Ya, Cabut Peran"
+                destructive
+                processing={revoking}
+                onConfirm={confirmRevokeLeader}
+            />
         </section>
     );
 }

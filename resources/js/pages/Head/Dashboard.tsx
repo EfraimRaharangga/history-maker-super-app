@@ -1,21 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowUpRight, Trophy } from 'lucide-react';
 import * as React from 'react';
-import {
-    Area,
-    AreaChart,
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Legend,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
 
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { Skeleton } from '@/components/ui/skeleton';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import { getFcColor } from '@/lib/fc-colors';
 import type {
@@ -25,6 +14,16 @@ import type {
 } from '@/types';
 
 import { WilayahManagerSection } from './Partials/WilayahManagerSection';
+
+const HeadMembersBarChart = React.lazy(() =>
+    import('./Partials/HeadAnalyticsCharts').then((m) => ({ default: m.HeadMembersBarChart })),
+);
+const HeadMonthlyMeetsBarChart = React.lazy(() =>
+    import('./Partials/HeadAnalyticsCharts').then((m) => ({ default: m.HeadMonthlyMeetsBarChart })),
+);
+const HeadYearlyMeetsAreaChart = React.lazy(() =>
+    import('./Partials/HeadAnalyticsCharts').then((m) => ({ default: m.HeadYearlyMeetsAreaChart })),
+);
 
 interface HeadDashboardProps {
     monthlyFilter: string;
@@ -209,46 +208,9 @@ export default function HeadDashboard({
                         {membersPerWilayahSeries.length === 0 ? (
                             <EmptyState title="Belum ada Wilayah aktif" />
                         ) : (
-                            <div className="h-72 w-full">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart
-                                        data={membersPerWilayahSeries}
-                                        margin={{ top: 10, right: 12, left: -16, bottom: 0 }}
-                                    >
-                                        <CartesianGrid strokeDasharray="3 3" stroke="#E5D9CC" vertical={false} />
-                                        <XAxis
-                                            dataKey="code"
-                                            tick={{ fill: '#685B75', fontSize: 12 }}
-                                            axisLine={{ stroke: '#E5D9CC' }}
-                                            tickLine={false}
-                                        />
-                                        <YAxis
-                                            allowDecimals={false}
-                                            tick={{ fill: '#685B75', fontSize: 12 }}
-                                            axisLine={false}
-                                            tickLine={false}
-                                        />
-                                        <Tooltip
-                                            contentStyle={{
-                                                backgroundColor: '#FFFFFF',
-                                                borderColor: '#E5D9CC',
-                                                borderRadius: '8px',
-                                                fontSize: '12px',
-                                                color: '#23192D',
-                                            }}
-                                        />
-                                        <Legend wrapperStyle={{ fontSize: '12px' }} />
-                                        <Bar dataKey="leaders" name="Leader" stackId="m" fill="#3D236B" />
-                                        <Bar
-                                            dataKey="members"
-                                            name="Member FC"
-                                            stackId="m"
-                                            fill="#7743DB"
-                                            radius={[4, 4, 0, 0]}
-                                        />
-                                    </BarChart>
-                                </ResponsiveContainer>
-                            </div>
+                            <React.Suspense fallback={<Skeleton className="h-72 w-full rounded-xl" />}>
+                                <HeadMembersBarChart data={membersPerWilayahSeries} />
+                            </React.Suspense>
                         )}
                     </div>
 
@@ -284,20 +246,9 @@ export default function HeadDashboard({
                                     Pertemuan terlaksana (Done atau Published dengan absensi)
                                 </p>
                             </div>
-                            <div className="h-64 w-full">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart
-                                        data={meetsPerWilayahMonthlySeries}
-                                        margin={{ top: 10, right: 8, left: -20, bottom: 0 }}
-                                    >
-                                        <CartesianGrid strokeDasharray="3 3" stroke="#E5D9CC" vertical={false} />
-                                        <XAxis dataKey="code" tick={{ fill: '#685B75', fontSize: 12 }} axisLine={{ stroke: '#E5D9CC' }} tickLine={false} />
-                                        <YAxis allowDecimals={false} tick={{ fill: '#685B75', fontSize: 12 }} axisLine={false} tickLine={false} />
-                                        <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E5D9CC', borderRadius: '8px', fontSize: '12px', color: '#23192D' }} />
-                                        <Bar dataKey="meets_count" name="Jumlah Meet" fill="#3D236B" radius={[4, 4, 0, 0]} />
-                                    </BarChart>
-                                </ResponsiveContainer>
-                            </div>
+                            <React.Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                                <HeadMonthlyMeetsBarChart data={meetsPerWilayahMonthlySeries} />
+                            </React.Suspense>
                         </div>
 
                         <div className="space-y-4 lg:col-span-5">
@@ -360,7 +311,7 @@ export default function HeadDashboard({
                                     onChange={(e) =>
                                         navigateQuery({ yearly_wilayah_id: e.target.value })
                                     }
-                                    className="h-11 min-w-0 flex-1 rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus:outline-none sm:h-10 sm:flex-none sm:text-sm"
+                                    className="h-11 min-w-0 flex-1 rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:flex-none sm:text-sm"
                                 >
                                     {wilayahs.map((w) => (
                                         <option key={w.id} value={w.id}>
@@ -372,7 +323,7 @@ export default function HeadDashboard({
                                     aria-label="Pilih tahun"
                                     value={yearlyFilterYear}
                                     onChange={(e) => navigateQuery({ year: Number(e.target.value) })}
-                                    className="h-11 shrink-0 rounded-lg bg-secondary px-3 font-mono text-base font-medium tabular-nums text-foreground focus:outline-none sm:h-10 sm:text-sm"
+                                    className="h-11 shrink-0 rounded-lg bg-secondary px-3 font-mono text-base font-medium tabular-nums text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                 >
                                     {yearOptions.map((y) => (
                                         <option key={y} value={y}>
@@ -383,20 +334,9 @@ export default function HeadDashboard({
                             </div>
                         </div>
 
-                        <div className="h-72 w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <AreaChart
-                                    data={yearlyMeetsSeries}
-                                    margin={{ top: 10, right: 12, left: -16, bottom: 0 }}
-                                >
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E5D9CC" vertical={false} />
-                                    <XAxis dataKey="month_label" tick={{ fill: '#685B75', fontSize: 12 }} axisLine={{ stroke: '#E5D9CC' }} tickLine={false} />
-                                    <YAxis allowDecimals={false} tick={{ fill: '#685B75', fontSize: 12 }} axisLine={false} tickLine={false} />
-                                    <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E5D9CC', borderRadius: '8px', fontSize: '12px', color: '#23192D' }} />
-                                    <Area type="monotone" dataKey="meets_count" name="Jumlah Meet" stroke="#7743DB" fill="#C3ACD0" fillOpacity={0.35} strokeWidth={2} />
-                                </AreaChart>
-                            </ResponsiveContainer>
-                        </div>
+                        <React.Suspense fallback={<Skeleton className="h-72 w-full rounded-xl" />}>
+                            <HeadYearlyMeetsAreaChart data={yearlyMeetsSeries} />
+                        </React.Suspense>
                     </div>
                 </section>
 

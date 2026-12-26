@@ -82,7 +82,7 @@ export default function AuthenticatedLayout({
     const page = usePage<SharedData>();
     const user = page.props.auth?.user;
     const unreviewedFeedbackCount = page.props.auth?.unreviewedFeedbackCount ?? 0;
-    const appVersion = page.props.appVersion ?? '0.3.0';
+    const appVersion = page.props.appVersion ?? '0.3.1';
     const abilities = user?.abilities;
     const currentUrl = page.url;
 
@@ -344,16 +344,25 @@ export default function AuthenticatedLayout({
 
     return (
         <div className="flex min-h-dvh flex-col bg-background text-foreground">
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-primary-foreground focus:outline-none"
+            >
+                Lewati ke konten utama
+            </a>
+
             {/* Top Bar — Mobile: Logo + History Maker + 3-dot Menu; Desktop: Full Editorial Nav */}
             <header className="sticky top-0 z-30 border-b border-border/80 bg-background/95 backdrop-blur-sm">
                 <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
                     <Link
                         href={route('home')}
-                        className="flex min-w-0 items-center gap-2.5 text-ink"
+                        className="flex min-w-0 items-center gap-2.5 text-ink focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                     >
                         <img
                             src="/img/logoHM.png"
                             alt="History Maker"
+                            width={28}
+                            height={28}
                             className="h-7 w-7 shrink-0 rounded object-contain"
                         />
                         <div className="min-w-0">
@@ -378,7 +387,8 @@ export default function AuthenticatedLayout({
                                         <Link
                                             key={entry.key}
                                             href={entry.href}
-                                            className={`relative inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                                            aria-current={active ? 'page' : undefined}
+                                            className={`relative inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none ${
                                                 active
                                                     ? 'bg-primary text-primary-foreground'
                                                     : 'text-muted-foreground hover:bg-secondary hover:text-ink'
@@ -403,7 +413,7 @@ export default function AuthenticatedLayout({
                                         <DropdownMenuTrigger asChild>
                                             <button
                                                 type="button"
-                                                className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 focus:outline-none ${
+                                                className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none ${
                                                     active
                                                         ? 'bg-primary text-primary-foreground'
                                                         : 'text-muted-foreground hover:bg-secondary hover:text-ink'
@@ -468,7 +478,7 @@ export default function AuthenticatedLayout({
                                     <DropdownMenuTrigger asChild>
                                         <button
                                             type="button"
-                                            className="inline-flex h-10 items-center gap-2 rounded-lg bg-secondary px-2.5 text-xs text-foreground transition-colors duration-150 hover:bg-[#EFE4D6] focus:outline-none"
+                                            className="inline-flex h-10 items-center gap-2 rounded-lg bg-secondary px-2.5 text-xs text-foreground transition-colors duration-150 hover:bg-[#EFE4D6] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                                         >
                                             {user.avatar_url ? (
                                                 <img
@@ -522,7 +532,7 @@ export default function AuthenticatedLayout({
                                             <a
                                                 href={route('feedback.index')}
                                                 target="_blank"
-                                                rel="noreferrer"
+                                                rel="noopener noreferrer"
                                                 className="cursor-pointer"
                                             >
                                                 <ExternalLink className="h-4 w-4 text-muted-foreground" />
@@ -550,7 +560,7 @@ export default function AuthenticatedLayout({
                                         <button
                                             type="button"
                                             aria-label="Menu lainnya"
-                                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink transition-colors duration-150 hover:bg-secondary focus:outline-none"
+                                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink transition-colors duration-150 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                                         >
                                             <MoreVertical className="h-5 w-5" />
                                         </button>
@@ -594,16 +604,26 @@ export default function AuthenticatedLayout({
             </header>
 
             {/* Main Content Canvas */}
-            <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-10 sm:px-6 sm:pt-8 lg:px-8">
+            <main
+                id="main-content"
+                tabIndex={-1}
+                className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-10 focus:outline-none sm:px-6 sm:pt-8 lg:px-8"
+            >
                 {page.props.flash?.status && (
-                    <div className="mb-6 flex items-center gap-2.5 rounded-lg bg-emerald-50/90 px-4 py-3 text-sm text-emerald-800">
+                    <div
+                        role="status"
+                        className="mb-6 flex items-center gap-2.5 rounded-lg bg-emerald-50/90 px-4 py-3 text-sm text-emerald-800"
+                    >
                         <CheckCircle2 className="h-4 w-4 shrink-0" />
                         <span className="font-medium">{page.props.flash.status}</span>
                     </div>
                 )}
 
                 {page.props.flash?.error && (
-                    <div className="mb-6 rounded-lg bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+                    <div
+                        role="alert"
+                        className="mb-6 rounded-lg bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+                    >
                         {page.props.flash.error}
                     </div>
                 )}
@@ -633,7 +653,7 @@ export default function AuthenticatedLayout({
                         <a
                             href={route('feedback.index')}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex min-h-10 items-center hover:text-primary sm:min-h-0"
                         >
                             Portal Feedback Anonim
@@ -670,7 +690,8 @@ export default function AuthenticatedLayout({
                                 <Link
                                     key={entry.key}
                                     href={entry.href}
-                                    className={`relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 pt-2 pb-1 text-xs transition-colors duration-150 ${
+                                    aria-current={active ? 'page' : undefined}
+                                    className={`relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 pt-2 pb-1 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none ${
                                         active
                                             ? 'font-semibold text-primary'
                                             : 'text-muted-foreground hover:text-ink'

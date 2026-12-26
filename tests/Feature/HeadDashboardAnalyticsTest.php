@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Enums\AppRole;
 use App\Enums\EventStatus;
+use App\Enums\MembershipChangeReason;
 use App\Models\Event;
 use App\Models\EventType;
 use App\Models\FamilyCare;
+use App\Models\FamilyCareMembershipHistory;
 use App\Models\User;
 use App\Models\Wilayah;
 use Database\Seeders\RoleSeeder;
@@ -96,5 +98,56 @@ it('aggregates across Wilayahs with COUNT(DISTINCT), excludes Draft events from 
             ->where('top5Wilayahs.0.meets_count', 2)
             ->where('top5Wilayahs.1.code', 'WIL-1')
             ->where('top5Wilayahs.1.meets_count', 1)
+        );
+});
+
+it('counts only Joined and Promoted in member growth series and handles invalid month safely', function (): void {
+    $wil = Wilayah::query()->create(['code' => 'WIL-1', 'name' => 'Wilayah 1', 'slug' => 'wilayah-1']);
+    $rayon = FamilyCare::query()->create(['wilayah_id' => $wil->id, 'code' => 'FC-1A', 'name' => 'Rayon 1A', 'slug' => 'rayon-1a']);
+
+    $head = User::factory()->create(['wilayah_id' => null, 'family_care_id' => null]);
+    $head->assignRole(AppRole::HeadDepartFc->value);
+
+    $user = User::factory()->create(['wilayah_id' => $wil->id, 'family_care_id' => $rayon->id]);
+    $user->assignRole(AppRole::MemberFc->value);
+
+    $today = now()->toDateString();
+    FamilyCareMembershipHistory::query()->create([
+        'user_id' => $user->id,
+        'wilayah_id' => $wil->id,
+        'family_care_id' => $rayon->id,
+        'from_role' => null,
+        'to_role' => AppRole::MemberFc->value,
+        'reason' => MembershipChangeReason::Joined,
+        'effective_date' => $today,
+        'changed_by' => $head->id,
+    ]);
+    FamilyCareMembershipHistory::query()->create([
+        'user_id' => $user->id,
+        'wilayah_id' => $wil->id,
+        'family_care_id' => $rayon->id,
+        'from_role' => AppRole::MemberFc->value,
+        'to_role' => AppRole::MemberFc->value,
+        'reason' => MembershipChangeReason::Transferred,
+        'effective_date' => $today,
+        'changed_by' => $head->id,
+    ]);
+    FamilyCareMembershipHistory::query()->create([
+        'user_id' => $user->id,
+        'wilayah_id' => $wil->id,
+        'family_care_id' => $rayon->id,
+        'from_role' => AppRole::LeaderRayonFc->value,
+        'to_role' => AppRole::MemberFc->value,
+        'reason' => MembershipChangeReason::LeaderRevoked,
+        'effective_date' => $today,
+        'changed_by' => $head->id,
+    ]);
+
+    $this->actingAs($head)
+        ->get(route('head.dashboard', ['month' => '2026-99']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Head/Dashboard')
+            ->where('memberGrowthPerWilayahSeries.0.added_count', 1)
         );
 });

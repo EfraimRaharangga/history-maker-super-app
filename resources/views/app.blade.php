@@ -4,6 +4,10 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="theme-color" content="#FFFBF5">
+        <meta name="description" content="{{ $ogMeta['description'] ?? 'History Maker Semarang Family Care Hub — Manajemen komunitas sel, acara, absensi, dan masukan anonim.' }}">
+        @if (request()->routeIs('login', 'head.*', 'wilayah.*', 'lead.*', 'members.*', 'attendance.*', 'feedback.data', 'profile.*', 'vision-mission.*'))
+            <meta name="robots" content="noindex, nofollow">
+        @endif
 
         <title inertia>{{ config('app.name', 'History Maker') }}</title>
 
@@ -16,13 +20,13 @@
         @endif
 
         <link rel="icon" type="image/png" href="/img/logoHM.png">
-        <link rel="preconnect" href="https://fonts.bunny.net">
+        <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
         <link
-            href="https://fonts.bunny.net/css?family=jetbrains-mono:400,500,600,700|plus-jakarta-sans:400,500,600,700|space-grotesk:500,600,700"
+            href="https://fonts.bunny.net/css?family=jetbrains-mono:400,500,600|plus-jakarta-sans:400,500,600|space-grotesk:500,600&display=swap"
             rel="stylesheet"
         />
 
-        @routes
+        @routes(auth()->check() ? null : 'public')
         @viteReactRefresh
         @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         @inertiaHead

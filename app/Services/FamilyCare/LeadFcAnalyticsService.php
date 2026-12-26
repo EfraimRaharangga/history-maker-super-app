@@ -21,8 +21,8 @@ class LeadFcAnalyticsService
      */
     public function getDashboardData(FamilyCare $rayon, string $yearMonth): array
     {
-        $monthStart = preg_match('/^\d{4}-\d{2}$/', $yearMonth) === 1
-            ? Carbon::createFromFormat('Y-m', $yearMonth)->startOfMonth()
+        $monthStart = preg_match('/^(20\d{2})-(0[1-9]|1[0-2])$/', trim($yearMonth)) === 1
+            ? Carbon::createFromFormat('!Y-m', trim($yearMonth))->startOfMonth()
             : now()->startOfMonth();
         $monthEnd = $monthStart->copy()->endOfMonth();
 
@@ -61,9 +61,9 @@ class LeadFcAnalyticsService
                 }
                 if ($attendee->isLeaderRayonFc()) {
                     $leaderPresent++;
-                } elseif ($attendee->isMemberFc()) {
+                } elseif ($attendee->isMemberFc() || $attendee->isHeadDepartFc() || $attendee->isLeaderWilayahFc()) {
                     $memberPresent++;
-                } else {
+                } elseif ($attendee->isParticipant() && ! $attendee->isFuTeam()) {
                     $participantPresent++;
                 }
             }

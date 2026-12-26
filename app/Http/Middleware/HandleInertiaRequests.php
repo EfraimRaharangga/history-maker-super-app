@@ -6,8 +6,8 @@ namespace App\Http\Middleware;
 
 use App\Models\Feedback;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
-use Tighten\Ziggy\Ziggy;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -30,17 +30,22 @@ class HandleInertiaRequests extends Middleware
             $user->loadMissing(['roles', 'wilayah', 'familyCare.wilayah']);
 
             if ($user->canManageOwnRayon()) {
-                $unreviewedFeedbackCount = Feedback::query()
-                    ->forFamilyCare((string) $user->family_care_id)
-                    ->where('is_reviewed', false)
-                    ->count();
+                $fcId = (string) $user->family_care_id;
+                $unreviewedFeedbackCount = (int) Cache::remember(
+                    "fc:{$fcId}:unreviewed_feedback_count",
+                    60,
+                    static fn (): int => Feedback::query()
+                        ->forFamilyCare($fcId)
+                        ->where('is_reviewed', false)
+                        ->count()
+                );
             }
         }
 
         return [
             ...parent::share($request),
             'name' => config('app.name', 'History Maker'),
-            'appVersion' => (string) config('app.version', '0.3.0'),
+            'appVersion' => (string) config('app.version', '0.3.1'),
             'auth' => [
                 'user' => $user !== null ? [
                     'id' => $user->id,
@@ -78,10 +83,6 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => $request->session()->get('status'),
                 'error' => $request->session()->get('error'),
-            ],
-            'ziggy' => static fn (): array => [
-                ...(new Ziggy)->toArray(),
-                'location' => $request->url(),
             ],
         ];
     }

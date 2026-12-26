@@ -1,10 +1,4 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { flexRender } from '@tanstack/react-table';
-import {
-    getCoreRowModel,
-    type LegacyColumnDef,
-    useLegacyTable,
-} from '@tanstack/react-table/legacy';
 import {
     ArrowRight,
     ClipboardCheck,
@@ -13,21 +7,16 @@ import {
     Users,
 } from 'lucide-react';
 import * as React from 'react';
-import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Legend,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
 
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { Skeleton } from '@/components/ui/skeleton';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import type { AttendanceStatusValue, EventTypeItem, ReadyAttendanceEvent } from '@/types';
+
+const AttendanceTrendChart = React.lazy(
+    () => import('./Partials/AttendanceTrendChart'),
+);
 
 interface RadarMemberStat {
     user_id: string;
@@ -155,56 +144,6 @@ export default function AttendanceIndex({
         return <span className="font-mono text-xs text-muted-foreground/50">-</span>;
     };
 
-    const columns = React.useMemo<LegacyColumnDef<MatrixRow>[]>(() => {
-        const baseCols: LegacyColumnDef<MatrixRow>[] = [
-            {
-                id: 'member',
-                header: 'Anggota',
-                cell: ({ row }) => (
-                    <div className="min-w-36">
-                        <div className="font-medium text-ink">{row.original.name}</div>
-                        <div className="text-xs text-muted-foreground">{row.original.role_label}</div>
-                    </div>
-                ),
-            },
-        ];
-
-        const eventCols: LegacyColumnDef<MatrixRow>[] = matrixEvents.map((ev) => ({
-            id: `event-${ev.id}`,
-            header: () => (
-                <div className="min-w-20 text-center">
-                    <div className="font-mono text-xs tabular-nums text-muted-foreground">{ev.date_short}</div>
-                    <div className="truncate font-sans text-xs font-medium text-foreground" title={ev.title}>
-                        {ev.short_title}
-                    </div>
-                </div>
-            ),
-            cell: ({ row }) => (
-                <div className="text-center">{renderStatusText(row.original.statuses[ev.id])}</div>
-            ),
-        }));
-
-        const rateCol: LegacyColumnDef<MatrixRow> = {
-            id: 'rate',
-            header: () => <div className="text-right">Kehadiran</div>,
-            cell: ({ row }) => (
-                <div className="text-right font-mono text-xs font-medium tabular-nums text-foreground">
-                    {row.original.eligible_count > 0
-                        ? `${row.original.attendance_rate.toFixed(0)}% (${row.original.present_count}/${row.original.eligible_count})`
-                        : '-'}
-                </div>
-            ),
-        };
-
-        return [...baseCols, ...eventCols, rateCol];
-    }, [matrixEvents]);
-
-    const table = useLegacyTable({
-        data: filteredMatrixRows,
-        columns,
-        getCoreRowModel: getCoreRowModel(),
-    });
-
     const renderRadarList = (
         title: string,
         subtitle: string,
@@ -247,8 +186,8 @@ export default function AttendanceIndex({
                                     <a
                                         href={item.whatsapp_url}
                                         target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-[#EFE4D6] sm:min-h-9"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-[#EFE4D6] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none sm:min-h-9"
                                     >
                                         <MessageCircle className="h-4 w-4" />
                                         <span>Sapa WA</span>
@@ -281,7 +220,7 @@ export default function AttendanceIndex({
                     description="Catat kehadiran langsung, pantau tren, dan temukan anggota yang perlu disapa"
                 />
 
-                {/* NEW SECTION (Before First Chart): Events Ready for Attendance */}
+                {/* Events Ready for Attendance */}
                 <section className="space-y-3 rounded-xl bg-secondary/85 p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -299,7 +238,7 @@ export default function AttendanceIndex({
                         <p className="rounded-lg bg-card px-4 py-4 text-xs text-muted-foreground">
                             Belum ada acara berstatus <strong>Published</strong>. Ubah status acara menjadi Published di menu{' '}
                             <Link href={route('events.index')} className="font-medium text-primary underline">
-                                Acara FC
+                                Home
                             </Link>{' '}
                             untuk membuka absensi.
                         </p>
@@ -309,7 +248,7 @@ export default function AttendanceIndex({
                                 <Link
                                     key={ev.id}
                                     href={ev.attendance_url}
-                                    className="group flex flex-col gap-2 px-4 py-3.5 transition-colors duration-150 hover:bg-background sm:flex-row sm:items-center sm:justify-between"
+                                    className="group flex flex-col gap-2 px-4 py-3.5 transition-colors duration-150 hover:bg-background focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-center sm:justify-between"
                                 >
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -345,7 +284,7 @@ export default function AttendanceIndex({
                         aria-label="Rentang waktu"
                         value={filters?.period ?? '90d'}
                         onChange={(e) => applyFilters({ period: e.target.value })}
-                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
                     >
                         <option value="30d">30 Hari Terakhir</option>
                         <option value="90d">3 Bulan Terakhir (90 Hari)</option>
@@ -357,7 +296,7 @@ export default function AttendanceIndex({
                         aria-label="Jenis acara"
                         value={filters?.event_type_id ?? 'all'}
                         onChange={(e) => applyFilters({ event_type_id: e.target.value })}
-                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
                     >
                         <option value="all">Semua Jenis Acara</option>
                         {eventTypes.map((t) => (
@@ -393,7 +332,7 @@ export default function AttendanceIndex({
                     </div>
                 </section>
 
-                {/* First Chart: Attendance Stacked Bar by Role */}
+                {/* First Chart: Lazy-loaded Attendance Stacked Bar by Role */}
                 <section className="space-y-4">
                     <div className="flex items-baseline justify-between gap-2">
                         <div>
@@ -415,44 +354,9 @@ export default function AttendanceIndex({
                             description="Catat kehadiran melalui section Event Siap Absen di atas untuk mulai memantau tren."
                         />
                     ) : (
-                        <div className="h-72 w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={chartSeries} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E5D9CC" vertical={false} />
-                                    <XAxis
-                                        dataKey="event_date"
-                                        tick={{ fill: '#685B75', fontSize: 12 }}
-                                        axisLine={{ stroke: '#E5D9CC' }}
-                                        tickLine={false}
-                                    />
-                                    <YAxis
-                                        allowDecimals={false}
-                                        tick={{ fill: '#685B75', fontSize: 12 }}
-                                        axisLine={false}
-                                        tickLine={false}
-                                    />
-                                    <Tooltip
-                                        contentStyle={{
-                                            backgroundColor: '#FFFFFF',
-                                            borderColor: '#E5D9CC',
-                                            borderRadius: '8px',
-                                            fontSize: '12px',
-                                            color: '#23192D',
-                                        }}
-                                    />
-                                    <Legend wrapperStyle={{ fontSize: '12px' }} />
-                                    <Bar dataKey="leader_rayon_fc" name="Leader Rayon FC" stackId="a" fill="#3D236B" />
-                                    <Bar dataKey="member_fc" name="Member FC" stackId="a" fill="#7743DB" />
-                                    <Bar
-                                        dataKey="participant"
-                                        name="Participant"
-                                        stackId="a"
-                                        fill="#C3ACD0"
-                                        radius={[4, 4, 0, 0]}
-                                    />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
+                        <React.Suspense fallback={<Skeleton className="h-72 w-full rounded-xl" />}>
+                            <AttendanceTrendChart data={chartSeries} />
+                        </React.Suspense>
                     )}
                 </section>
 
@@ -501,7 +405,7 @@ export default function AttendanceIndex({
                     </div>
                 </section>
 
-                {/* Attendance Matrix Table */}
+                {/* Lightweight Native Attendance Matrix Table */}
                 <section className="space-y-4 border-t border-border/80 pt-8">
                     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                         <h2 className="font-heading text-lg font-semibold text-ink">
@@ -516,7 +420,8 @@ export default function AttendanceIndex({
                                 value={matrixSearch}
                                 onChange={(e) => setMatrixSearch(e.target.value)}
                                 placeholder="Filter nama"
-                                className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:h-10 sm:text-sm"
+                                aria-label="Filter nama anggota pada matriks kehadiran"
+                                className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                             />
                         </div>
                     </div>
@@ -529,46 +434,59 @@ export default function AttendanceIndex({
                         <div className="overflow-x-auto">
                             <table className="w-full border-collapse text-left text-sm">
                                 <thead>
-                                    {table.getHeaderGroups().map((hg) => (
-                                        <tr key={hg.id} className="border-b border-border">
-                                            {hg.headers.map((header, idx) => (
-                                                <th
-                                                    key={header.id}
-                                                    className={`px-3 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground ${
-                                                        idx === 0
-                                                            ? 'sticky left-0 z-10 border-r border-border/60 bg-[#FFFBF5]'
-                                                            : ''
-                                                    }`}
-                                                >
-                                                    {header.isPlaceholder
-                                                        ? null
-                                                        : flexRender(
-                                                              header.column.columnDef.header,
-                                                              header.getContext(),
-                                                          )}
-                                                </th>
-                                            ))}
-                                        </tr>
-                                    ))}
+                                    <tr className="border-b border-border">
+                                        <th className="sticky left-0 z-10 border-r border-border/60 bg-[#FFFBF5] px-3 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                            Anggota
+                                        </th>
+                                        {matrixEvents.map((ev) => (
+                                            <th
+                                                key={ev.id}
+                                                className="px-3 py-3 text-center text-xs font-medium whitespace-nowrap text-muted-foreground"
+                                            >
+                                                <div className="min-w-20 text-center">
+                                                    <div className="font-mono text-xs tabular-nums text-muted-foreground">
+                                                        {ev.date_short}
+                                                    </div>
+                                                    <div
+                                                        className="truncate font-sans text-xs font-medium text-foreground"
+                                                        title={ev.title}
+                                                    >
+                                                        {ev.short_title}
+                                                    </div>
+                                                </div>
+                                            </th>
+                                        ))}
+                                        <th className="px-3 py-3 text-right text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                            Kehadiran
+                                        </th>
+                                    </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border/70">
-                                    {table.getRowModel().rows.map((row) => (
-                                        <tr key={row.id} className="group hover:bg-secondary/60">
-                                            {row.getVisibleCells().map((cell, idx) => (
+                                    {filteredMatrixRows.map((row) => (
+                                        <tr key={row.user_id} className="group hover:bg-secondary/60">
+                                            <td className="sticky left-0 z-10 border-r border-border/60 bg-[#FFFBF5] px-3 py-3 whitespace-nowrap group-hover:bg-[#F7EFE5]">
+                                                <div className="min-w-36">
+                                                    <div className="font-medium text-ink">
+                                                        {row.name}
+                                                    </div>
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {row.role_label}
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            {matrixEvents.map((ev) => (
                                                 <td
-                                                    key={cell.id}
-                                                    className={`px-3 py-3 whitespace-nowrap ${
-                                                        idx === 0
-                                                            ? 'sticky left-0 z-10 border-r border-border/60 bg-[#FFFBF5] group-hover:bg-[#F7EFE5]'
-                                                            : ''
-                                                    }`}
+                                                    key={ev.id}
+                                                    className="px-3 py-3 text-center whitespace-nowrap"
                                                 >
-                                                    {flexRender(
-                                                        cell.column.columnDef.cell,
-                                                        cell.getContext(),
-                                                    )}
+                                                    {renderStatusText(row.statuses[ev.id])}
                                                 </td>
                                             ))}
+                                            <td className="px-3 py-3 text-right font-mono text-xs font-medium whitespace-nowrap tabular-nums text-foreground">
+                                                {row.eligible_count > 0
+                                                    ? `${row.attendance_rate.toFixed(0)}% (${row.present_count}/${row.eligible_count})`
+                                                    : '-'}
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>

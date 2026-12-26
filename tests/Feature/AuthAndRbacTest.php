@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\AppRole;
+use App\Http\Requests\Auth\LoginRequest;
 use App\Models\FamilyCare;
 use App\Models\User;
 use App\Models\Wilayah;
@@ -195,4 +196,76 @@ it('enforces 3-level RBAC isolation and supports multi-role Head / Leader Wilaya
 
     $this->actingAs($fuTeam)->get(route('events.index'))->assertForbidden();
     $this->actingAs($fuTeam)->get(route('head.feedback.index'))->assertForbidden();
+});
+
+it('sets security headers on web responses and normalizes Member ID throttle keys', function (): void {
+    $response = $this->get(route('login'))->assertOk();
+
+    $response->assertHeader('X-Frame-Options', 'DENY')
+        ->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('Referrer-Policy')
+        ->assertHeader('Permissions-Policy')
+        ->assertHeader('Content-Security-Policy-Report-Only');
+
+    $req1 = LoginRequest::create('/login', 'POST', ['identifier' => '  hm-ld-01  ']);
+    $req1->server->set('REMOTE_ADDR', '127.0.0.1');
+
+    $req2 = LoginRequest::create('/login', 'POST', ['identifier' => 'HM-LD-01']);
+    $req2->server->set('REMOTE_ADDR', '127.0.0.1');
+
+    expect($req1->throttleKey())->toBe($req2->throttleKey());
+});
+
+it('forbids Leader Wilayah FC from mutating dual-role Head Depart FC or fellow Leader Wilayah FC via Rayon management', function (): void {
+    $wil = Wilayah::query()->create(['code' => 'WIL-1', 'name' => 'Wilayah 1', 'slug' => 'wilayah-1']);
+    $rayon = FamilyCare::query()->create(['wilayah_id' => $wil->id, 'code' => 'FC-1A', 'name' => 'Rayon 1A', 'slug' => 'rayon-1a']);
+
+    $actorWilayah = User::factory()->create([
+        'wilayah_id' => $wil->id,
+        'family_care_id' => null,
+        'has_served_as_rayon_leader' => true,
+    ]);
+    $actorWilayah->assignRole(AppRole::LeaderWilayahFc->value);
+
+    $dualHead = User::factory()->create([
+        'wilayah_id' => $wil->id,
+        'family_care_id' => $rayon->id,
+        'has_served_as_rayon_leader' => true,
+    ]);
+    $dualHead->syncRoles([AppRole::HeadDepartFc->value, AppRole::LeaderRayonFc->value]);
+
+    $fellowWilayah = User::factory()->create([
+        'wilayah_id' => $wil->id,
+        'family_care_id' => null,
+        'has_served_as_rayon_leader' => true,
+    ]);
+    $fellowWilayah->assignRole(AppRole::LeaderWilayahFc->value);
+
+    // Reset password forbidden on dual Head & fellow Leader Wilayah
+    $this->actingAs($actorWilayah)
+        ->post(route('wilayah.rayons.leaders.reset-password', [$rayon, $dualHead]), [
+            'password' => 'hackedpass123',
+            'password_confirmation' => 'hackedpass123',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($actorWilayah)
+        ->post(route('wilayah.rayons.leaders.reset-password', [$rayon, $fellowWilayah]), [
+            'password' => 'hackedpass123',
+            'password_confirmation' => 'hackedpass123',
+        ])
+        ->assertForbidden();
+
+    // Revoke forbidden on dual Head
+    $this->actingAs($actorWilayah)
+        ->delete(route('wilayah.rayons.leaders.revoke', [$rayon, $dualHead]))
+        ->assertForbidden();
+
+    // Reassign forbidden on fellow Leader Wilayah
+    $this->actingAs($actorWilayah)
+        ->post(route('wilayah.rayons.leaders.assign', $rayon), [
+            'leader_mode' => 'existing',
+            'existing_leader_id' => $fellowWilayah->id,
+        ])
+        ->assertForbidden();
 });

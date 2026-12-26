@@ -22,13 +22,14 @@ Users can hold **multiple roles simultaneously** (e.g., `Member FC` + `FU Team`,
 | **`Participant`** | Walk-in guests/newcomers tracked in attendance & directory (including optional birth date). No login access until promoted to `Member FC`. |
 | **`FU Team`** | Follow-Up team role pre-seeded and multi-role ready for the upcoming **Thrive** module. Currently accesses `/profile`. |
 
-### Key Implemented Modules (v0.2.0)
-- **Phone / Member ID Authentication (`/login`):** Single-field login accepting normalized Indonesian phone numbers (`08xxx`, `+628xxx`, `628xxx` → E.164) or auto/custom Member ID (`HM-YYYY-XXXX`) + password. Whitelist-only with tiered supervisor password reset.
-- **3-Level Dashboards (`/head`, `/wilayah`, `/lead`):** Google-Calendar-style schedules, Wilayah & Rayon managers, multi-role-safe KPI strips (`COUNT(DISTINCT)`), comparative Recharts charts, Top 5 Wilayah / Rayon leaderboards, and birthday projections (Feb 29 leap-year handling + WhatsApp greeting link).
-- **Unified Event Hub (`/events` & `/events/{event}`):** Strict lifecycle (`Draft`, `Published`, `Done`) — past-date creation blocked, highlight photos (max 4, `< 300KB`) uploaded while `Published`, confirmation dialog before `Done`, and permanent read-only locking (`403`) once `Done`. Includes 1-click attendance check-in and **Quick-Add Participant**.
-- **Attendance & Shepherd Radar (`/attendance`):** **Ready-to-Attend Events** section before the first chart, stacked role attendance trend, 4-card Shepherd Radar (`Member FC` & `Participant`, excluding `Leader Rayon FC`, 14-day grace period), and scrollable matrix.
-- **100% Anonymous 4-Dimension Feedback (`/feedback` & `/feedback-data`):** Public 4-digit PIN portal storing zero `user_id`, IP, UA, or star ratings. Captures Firman & Pengajaran, Penerimaan (with dynamic follow-up prompts), optional Saran & Kritik, and optional Prayer & Care request. Leader page includes **Ready-to-Feedback Events**, distribution bars, and dimension tabs (`Semua`, `Firman`, `Penerimaan`, `Saran & Kritik`, `Prayer & Care`).
-- **Tiered Member Directory (`/members`), Header & Footer:** Scoped to `Head Depart FC`, `Leader Wilayah FC`, and `Leader Rayon FC`. Global shell includes role/Wilayah/Rayon header context, unread Feedback indicator dot, Radix account dropdown, and footer displaying `v{appVersion}`.
+### Key Implemented Modules (v0.3.1)
+- **Phone / Member ID Authentication (`/login`):** Single-field login accepting normalized Indonesian & international phone numbers (`08xxx`, `+628xxx`, `+62 08xxx`, `+81xxx` → E.164 digits) or auto/custom Member ID (`HM-YYYY-XXXX`) + password. Whitelist-only with dual IP/identifier rate limiting, dummy hash check, session revocation on password reset/change, and `Inertia::location()` reload across auth boundaries.
+- **Unified Home Calendar & Blog-Style Event Hub (`/events` & `/events/{event}`):** Dynamic calendar tailored per role (`Head`: all Wilayahs; `Leader Wilayah`: own Wilayah; `Leader Rayon`: own Rayon + Drafts + manage; `Member FC`: blog-only without calendar), birthday projections (Feb 29 leap-year handling + WhatsApp greeting link), magazine/blog layout, and paginated *Acara yang Sudah Selesai* archive (25/page). Strict lifecycle (`Draft`, `Published`, `Done`) — past-date creation blocked, highlight photos (max 4, `< 300KB`, EXIF-rotated) uploaded while `Published`, confirmation dialog before `Done`, and permanent locking (`403`, clears active PIN) once `Done`.
+- **3-Level Dashboards (`/head`, `/head/feedback`, `/wilayah`, `/lead`):** Wilayah & Rayon managers, multi-role-safe KPI strips (`COUNT(DISTINCT)`), lazy-loaded Recharts visualizations, Top 5 Wilayah / Rayon leaderboards, and dedicated read-only **Cross-Rayon Feedback Analytics** for `Head Depart FC` at `/head/feedback` (25/page).
+- **Attendance & Shepherd Radar (`/attendance`):** **Ready-to-Attend Events** section before the lazy-loaded stacked role attendance trend, 4-card Shepherd Radar (uses `heldMeets()`, excludes leaders/FU Team, 14-day grace period), and native scrollable matrix with sticky opaque first column.
+- **100% Anonymous 4-Dimension Feedback (`/feedback` & `/feedback-data`):** Public IP-rate-limited 4-digit PIN portal storing zero `user_id`, IP, UA, or star ratings. Captures Firman & Pengajaran, Penerimaan (with dynamic follow-up prompts), optional Saran & Kritik, and optional Prayer & Care request. Leader page includes **Ready-to-Feedback Events**, SQL-aggregated distribution bars, dimension tabs (`Semua`, `Firman`, `Penerimaan`, `Saran & Kritik`, `Prayer & Care`), and 25/page pagination.
+- **Tiered Member Directory (`/members`), WhatsApp-Style Profile (`/profile`) & Standalone Visi & Misi (`/visi-misi`):** SQL-filtered/paginated (25/page) directory scoped to `Head Depart FC`, `Leader Wilayah FC`, and `Leader Rayon FC` with dual-role `Leader Wilayah FC + Leader Rayon FC` support. Focused profile page with bottom-sheet editors and compressed `320x320` `< 80KB` avatar upload. Global shell features mobile 3-dot header menu, grouped `Dashboard`/`Layanan` submenus, unread Feedback indicator dot (cached 60s), skip-to-content link, and footer displaying `v{appVersion}`.
+- **Production Hardening (v0.3.1):** Scoped Ziggy route groups (`config/ziggy.php`), `SecurityHeaders` middleware (`Content-Security-Policy-Report-Only`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`), hardened `public/.htaccess` (HTTPS 301, HSTS, static & immutable Vite caching), `ErrorBoundary`, WCAG 2.2 focus rings, `ConfirmDialog` replacements, and daily `activitylog:clean --force` scheduling.
 
 ---
 
@@ -39,7 +40,7 @@ Users can hold **multiple roles simultaneously** (e.g., `Member FC` + `FU Team`,
 | **Backend** | PHP 8.4, Laravel 13 (`^13.0`), Inertia.js Laravel (`^3.0`), Laravel Wayfinder, Ziggy (`^2.7`) |
 | **RBAC & Audit** | `spatie/laravel-permission` (`^8.5`), `spatie/laravel-activitylog` (`^5.1`) |
 | **Frontend** | React 19, `@inertiajs/react` (`^3.0`), TypeScript, Tailwind CSS v4, shadcn/ui (Radix UI), `lucide-react` |
-| **Data Viz & Dates** | Recharts (`^3.x`), TanStack Table (`^9.x`), `date-fns` (`^4.x`, `id` locale) |
+| **Data Viz & Dates** | Recharts (`^3.x`, lazy-loaded chunks), `date-fns` (`^4.x`, `id` locale) |
 | **Database & Hosting** | MySQL 8.4 LTS (InnoDB, `utf8mb4`), cPanel-native database drivers (`sessions`, `cache`, `jobs`), PHP GD |
 | **Testing & Quality** | Pest v4 (`^4.0`), Laravel Pint, TypeScript (`tsc --noEmit`), Vite 6 |
 
@@ -48,7 +49,7 @@ Users can hold **multiple roles simultaneously** (e.g., `Member FC` + `FU Team`,
 ## 3. Local Development Setup
 
 ### Prerequisites
-- **PHP 8.4+** with extensions: `pdo_mysql`, `pdo_sqlite`, `gd`, `intl`, `mbstring`, `bcmath`, `xml`, `curl`, `zip`
+- **PHP 8.4+** with extensions: `pdo_mysql`, `pdo_sqlite`, `gd`, `exif`, `intl`, `opcache`, `mbstring`, `bcmath`, `xml`, `curl`, `zip`
 - **Composer 2.8+**
 - **Node.js 20+ / 24+** and `npm`
 - **MySQL 8.4 LTS** (or SQLite for rapid local prototyping/testing)
@@ -83,10 +84,10 @@ composer run dev
 
 | Role | Member ID | Phone (`08...` or `628...`) | Default Home |
 | :--- | :--- | :--- | :--- |
-| **Head Depart FC** | `HM-HEAD-01` | `081100000001` | `/head` |
-| **Leader Wilayah FC 1** | `HM-LW-01` | `081210000001` | `/wilayah` |
-| **Leader Rayon FC 1A** | `HM-LR-01` | `081200000001` | `/lead` |
-| **Leader Rayon FC 1A** | `HM-LR-02` | `081200000002` | `/lead` |
+| **Head Depart FC** | `HM-HEAD-01` | `081100000001` | `/events` |
+| **Leader Wilayah FC 1** | `HM-LW-01` | `081210000001` | `/events` |
+| **Leader Rayon FC 1A** | `HM-LR-01` | `081200000001` | `/events` |
+| **Leader Rayon FC 1A** | `HM-LR-02` | `081200000002` | `/events` |
 | **Member FC 1A (+ FU Team)** | `HM-M1-01` | `081301000001` | `/events` |
 | **FU Team (Thrive)** | `HM-FU-01` | `081100000099` | `/profile` |
 | **Public Anonymous Feedback** | — | Active Rayon 1A PIN: `1111` | `/feedback` |
@@ -135,19 +136,18 @@ This application is architected to run reliably on budget cPanel shared hosting 
    - Upload the repository (including `public/build/`) to `/home/<cpanel_user>/history-maker-app`.
    - Point your domain/subdomain **Document Root** to `/home/<cpanel_user>/history-maker-app/public`.
 3. **Configure PHP 8.4 & Run Production Commands:**
-   - Select **PHP 8.4** in cPanel MultiPHP Manager and ensure `pdo_mysql`, `gd`, `intl`, `mbstring`, `bcmath`, `xml` are enabled.
+   - Select **PHP 8.4** in cPanel MultiPHP Manager and ensure `pdo_mysql`, `gd`, `exif`, `intl`, `opcache`, `mbstring`, `bcmath`, `xml` are enabled.
+   - Recommended `php.ini` / MultiPHP INI Editor values: `upload_max_filesize = 10M`, `post_max_size = 36M`, `memory_limit = 256M`, `expose_php = Off`, and configure `error_log` outside `public/`.
    - Run via cPanel Terminal:
      ```bash
      composer install --no-dev --optimize-autoloader
      php artisan storage:link
      php artisan migrate --force
      php artisan db:seed --class=RoleSeeder --force
-     php artisan config:cache
-     php artisan route:cache
-     php artisan view:cache
+     php artisan optimize
      ```
 4. **Configure the Single cPanel Cron Job:**
-   Add one once-per-minute cron job in cPanel **Cron Jobs** to run Laravel's scheduler (handles hourly expired feedback PIN cleanup and future scheduled jobs):
+   Add one once-per-minute cron job in cPanel **Cron Jobs** to run Laravel's scheduler (handles hourly expired feedback PIN cleanup, daily `activitylog:clean --force`, and future scheduled jobs):
    ```cron
    * * * * * /usr/local/bin/php /home/<cpanel_user>/history-maker-app/artisan schedule:run >> /dev/null 2>&1
    ```

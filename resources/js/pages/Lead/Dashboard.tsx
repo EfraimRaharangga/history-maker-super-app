@@ -1,21 +1,14 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowUpRight } from 'lucide-react';
 import * as React from 'react';
-import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Legend,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
 
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { Skeleton } from '@/components/ui/skeleton';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import type { FcColorToken } from '@/types';
+
+const LeadAttendanceChart = React.lazy(() => import('./Partials/LeadAttendanceChart'));
 
 interface LeadDashboardProps {
     selectedFamilyCare: {
@@ -103,7 +96,7 @@ export default function LeadDashboard({
                             aria-label="Pilih Rayon FC"
                             value={selectedFamilyCare.id}
                             onChange={(e) => navigateQuery({ fc_id: e.target.value })}
-                            className="h-11 w-full rounded-lg border border-lavender bg-card px-3 text-base font-medium text-ink focus:outline-none sm:h-10 sm:w-auto sm:min-w-60 sm:text-sm"
+                            className="h-11 w-full rounded-lg border border-lavender bg-card px-3 text-base font-medium text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:min-w-60 sm:text-sm"
                         >
                             {familyCareOptions.map((fc) => (
                                 <option key={fc.id} value={fc.id}>
@@ -208,44 +201,9 @@ export default function LeadDashboard({
                             description="Pilih bulan lain atau catat kehadiran pertemuan rayon terlebih dahulu."
                         />
                     ) : (
-                        <div className="h-72 w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={attendanceSeries} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E5D9CC" vertical={false} />
-                                    <XAxis
-                                        dataKey="date_label"
-                                        tick={{ fill: '#685B75', fontSize: 12 }}
-                                        axisLine={{ stroke: '#E5D9CC' }}
-                                        tickLine={false}
-                                    />
-                                    <YAxis
-                                        allowDecimals={false}
-                                        tick={{ fill: '#685B75', fontSize: 12 }}
-                                        axisLine={false}
-                                        tickLine={false}
-                                    />
-                                    <Tooltip
-                                        contentStyle={{
-                                            backgroundColor: '#FFFFFF',
-                                            borderColor: '#E5D9CC',
-                                            borderRadius: '8px',
-                                            fontSize: '12px',
-                                            color: '#23192D',
-                                        }}
-                                    />
-                                    <Legend wrapperStyle={{ fontSize: '12px' }} />
-                                    <Bar dataKey="leader_rayon_fc" name="Leader Rayon FC" stackId="a" fill="#3D236B" />
-                                    <Bar dataKey="member_fc" name="Member FC" stackId="a" fill="#7743DB" />
-                                    <Bar
-                                        dataKey="participant"
-                                        name="Participant"
-                                        stackId="a"
-                                        fill="#C3ACD0"
-                                        radius={[4, 4, 0, 0]}
-                                    />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
+                        <React.Suspense fallback={<Skeleton className="h-72 w-full rounded-xl" />}>
+                            <LeadAttendanceChart data={attendanceSeries} />
+                        </React.Suspense>
                     )}
                 </section>
             </div>

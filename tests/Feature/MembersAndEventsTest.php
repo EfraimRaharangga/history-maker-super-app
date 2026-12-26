@@ -15,6 +15,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
     $this->seed(RoleSeeder::class);
@@ -227,4 +228,204 @@ it('rejects past-date event creation, allows highlight uploads while Published, 
     $this->actingAs($member1)->get(route('events.show', $event1))->assertOk();
     $this->actingAs($member1)->post(route('events.store'), ['title' => 'Hack'])->assertForbidden();
     $this->actingAs($leader1)->get(route('events.show', $eventR2))->assertNotFound();
+});
+
+it('handles dual-role Leader Wilayah+Rayon preservation, invalid role filters, bootstrap flag toggle, required assignments, and forceDelete reuse on /members', function (): void {
+    $wil = Wilayah::query()->create(['code' => 'WIL-1', 'name' => 'Wilayah 1', 'slug' => 'wilayah-1']);
+    $r1 = FamilyCare::query()->create(['wilayah_id' => $wil->id, 'code' => 'FC-1A', 'name' => 'Rayon 1A', 'slug' => 'rayon-1a']);
+
+    $head = User::factory()->create(['wilayah_id' => null, 'family_care_id' => null]);
+    $head->assignRole(AppRole::HeadDepartFc->value);
+
+    // Invalid role filter does not throw ValueError
+    $this->actingAs($head)
+        ->get(route('members.index', ['role' => 'nonexistent_role']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Members/Index')
+            ->has('pagination')
+            ->where('pagination.per_page', 25)
+        );
+
+    // Dual role Leader Wilayah + Leader Rayon preserved on edit when also_leader_rayon_fc omitted
+    $dual = User::factory()->create([
+        'wilayah_id' => $wil->id,
+        'family_care_id' => $r1->id,
+        'has_served_as_rayon_leader' => true,
+    ]);
+    $dual->syncRoles([AppRole::LeaderWilayahFc->value, AppRole::LeaderRayonFc->value]);
+
+    $this->actingAs($head)
+        ->patch(route('members.update', $dual), [
+            'name' => 'Dual Updated',
+            'role' => AppRole::LeaderWilayahFc->value,
+            'wilayah_id' => $wil->id,
+            'family_care_id' => $r1->id,
+            'phone' => $dual->phone,
+            'is_active' => true,
+        ])
+        ->assertRedirect(route('members.index'));
+
+    $dual->refresh()->load('roles');
+    expect($dual->isLeaderWilayahFc())->toBeTrue()
+        ->and($dual->isLeaderRayonFc())->toBeTrue();
+
+    // Toggling also_leader_rayon_fc to false cleanly removes Leader Rayon FC
+    $this->actingAs($head)
+        ->patch(route('members.update', $dual), [
+            'name' => 'Wilayah Only',
+            'role' => AppRole::LeaderWilayahFc->value,
+            'wilayah_id' => $wil->id,
+            'family_care_id' => $r1->id,
+            'also_leader_rayon_fc' => false,
+            'phone' => $dual->phone,
+            'is_active' => true,
+        ])
+        ->assertRedirect(route('members.index'));
+
+    $dual->refresh()->load('roles');
+    expect($dual->isLeaderWilayahFc())->toBeTrue()
+        ->and($dual->isLeaderRayonFc())->toBeFalse();
+
+    // Head can turn off has_served_as_rayon_leader bootstrap flag when not actively Leader Rayon FC
+    $member = User::factory()->create([
+        'wilayah_id' => $wil->id,
+        'family_care_id' => $r1->id,
+        'has_served_as_rayon_leader' => true,
+    ]);
+    $member->assignRole(AppRole::MemberFc->value);
+
+    $this->actingAs($head)
+        ->patch(route('members.update', $member), [
+            'name' => $member->name,
+            'role' => AppRole::MemberFc->value,
+            'wilayah_id' => $wil->id,
+            'family_care_id' => $r1->id,
+            'phone' => $member->phone,
+            'has_served_as_rayon_leader' => false,
+            'is_active' => true,
+        ])
+        ->assertRedirect(route('members.index'));
+
+    expect($member->fresh()->has_served_as_rayon_leader)->toBeFalse();
+
+    // Validation requires family_care_id for Member FC and wilayah_id for Leader Wilayah FC
+    $this->actingAs($head)
+        ->post(route('members.store'), [
+            'name' => 'No Rayon',
+            'role' => AppRole::MemberFc->value,
+            'phone' => '081900001111',
+            'password' => 'password123',
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors('family_care_id');
+
+    $this->actingAs($head)
+        ->post(route('members.store'), [
+            'name' => 'No Wilayah',
+            'role' => AppRole::LeaderWilayahFc->value,
+            'phone' => '081900002222',
+            'password' => 'password123',
+            'has_served_as_rayon_leader' => true,
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors('wilayah_id');
+
+    // Deleting a member with zero attendances uses forceDelete() and frees UNIQUE phone/email
+    $temp = User::factory()->create([
+        'wilayah_id' => $wil->id,
+        'family_care_id' => $r1->id,
+        'phone' => '628188887777',
+        'email' => 'reuse@historymaker.test',
+    ]);
+    $temp->assignRole(AppRole::MemberFc->value);
+
+    $this->actingAs($head)->delete(route('members.destroy', $temp))->assertRedirect(route('members.index'));
+    expect(User::withTrashed()->find($temp->id))->toBeNull();
+
+    $this->actingAs($head)
+        ->post(route('members.store'), [
+            'name' => 'Reused Contact',
+            'role' => AppRole::MemberFc->value,
+            'family_care_id' => $r1->id,
+            'phone' => '08188887777',
+            'email' => 'reuse@historymaker.test',
+            'password' => 'password123',
+            'is_active' => true,
+        ])
+        ->assertRedirect(route('members.index'));
+});
+
+it('clears feedback PIN on Done, restricts gdrive URL schemes, rejects duplicate EventType per Rayon, exposes donePagination, and tailors quickAddParticipant flash', function (): void {
+    $wil = Wilayah::query()->create(['code' => 'WIL-1', 'name' => 'Wilayah 1', 'slug' => 'wilayah-1']);
+    $r1 = FamilyCare::query()->create(['wilayah_id' => $wil->id, 'code' => 'FC-1A', 'name' => 'Rayon 1A', 'slug' => 'rayon-1a']);
+    $type = EventType::query()->create(['family_care_id' => $r1->id, 'name' => 'Komsel']);
+
+    $leader = User::factory()->create([
+        'wilayah_id' => $wil->id,
+        'family_care_id' => $r1->id,
+        'has_served_as_rayon_leader' => true,
+    ]);
+    $leader->assignRole(AppRole::LeaderRayonFc->value);
+
+    // Duplicate EventType rejected per Rayon
+    $this->actingAs($leader)
+        ->post(route('event-types.store'), ['name' => 'Komsel'])
+        ->assertSessionHasErrors('name');
+
+    // Non-HTTP gdrive_archive_url rejected
+    $this->actingAs($leader)
+        ->post(route('events.store'), [
+            'title' => 'Unsafe Link',
+            'event_type_id' => $type->id,
+            'status' => EventStatus::Published->value,
+            'scheduled_at' => now()->addDays(2)->format('Y-m-d\TH:i'),
+            'gdrive_archive_url' => 'ftp://example.com/archive',
+        ])
+        ->assertSessionHasErrors('gdrive_archive_url');
+
+    // Event with PIN cleared when transitioned to Done
+    $ev = Event::query()->create([
+        'family_care_id' => $r1->id,
+        'event_type_id' => $type->id,
+        'title' => 'Ready To Lock',
+        'status' => EventStatus::Published,
+        'scheduled_at' => now()->addDay(),
+        'feedback_pin' => '4567',
+        'pin_expires_at' => now()->addHours(24),
+    ]);
+
+    // quickAddParticipant with mark_present=false omits "dan dicatat hadir"
+    $this->actingAs($leader)
+        ->post(route('events.participants.quick', $ev), [
+            'name' => 'Tamu Tanpa Hadir',
+            'phone' => '081955554444',
+            'mark_present' => false,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status', fn (?string $msg): bool => is_string($msg) && ! str_contains($msg, 'dan dicatat hadir'));
+
+    $this->actingAs($leader)
+        ->post(route('events.update.post', $ev), [
+            'title' => 'Ready To Lock',
+            'event_type_id' => $type->id,
+            'status' => EventStatus::Done->value,
+            'scheduled_at' => $ev->scheduled_at->format('Y-m-d\TH:i'),
+            'duration_minutes' => 90,
+        ])
+        ->assertRedirect();
+
+    $ev->refresh();
+    expect($ev->feedback_pin)->toBeNull()
+        ->and($ev->pin_expires_at)->toBeNull();
+
+    // /events exposes donePagination
+    $this->actingAs($leader)
+        ->get(route('events.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Events/Index')
+            ->has('donePagination')
+            ->where('donePagination.per_page', 25)
+        );
 });

@@ -11,6 +11,7 @@ import * as React from 'react';
 
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { PaginationBar } from '@/components/shared/PaginationBar';
 import { type ViewMode, ViewModeToggle } from '@/components/shared/ViewModeToggle';
 import { Button } from '@/components/ui/button';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
@@ -18,6 +19,7 @@ import type {
     FeedbackBreakdownItem,
     FeedbackChoiceOption,
     FeedbackItem,
+    PaginationMeta,
     ReadyFeedbackEvent,
 } from '@/types';
 
@@ -41,6 +43,7 @@ interface FeedbackDataProps {
         feedbacks_count: number;
     }>;
     feedbacks: FeedbackItem[];
+    pagination?: PaginationMeta;
     filters: {
         dimension: 'all' | 'word' | 'atmosphere' | 'critique' | 'prayer';
         event_id: string;
@@ -61,6 +64,7 @@ export default function FeedbackDataIndex({
     atmosphereOptions = [],
     events = [],
     feedbacks = [],
+    pagination,
     filters,
 }: FeedbackDataProps): React.ReactElement {
     const [viewMode, setViewMode] = React.useState<ViewMode>('cards');
@@ -270,7 +274,7 @@ export default function FeedbackDataIndex({
                                             <a
                                                 href={ev.guest_portal_url}
                                                 target="_blank"
-                                                rel="noreferrer"
+                                                rel="noopener noreferrer"
                                                 className="inline-flex min-h-10 items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-ink sm:min-h-0"
                                             >
                                                 <ExternalLink className="h-4 w-4" />
@@ -391,7 +395,7 @@ export default function FeedbackDataIndex({
                                         value={searchInput}
                                         onChange={(e) => setSearchInput(e.target.value)}
                                         placeholder="Cari teks"
-                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:h-10 sm:text-sm"
+                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                     />
                                 </div>
                                 <Button
@@ -589,6 +593,8 @@ export default function FeedbackDataIndex({
                         </table>
                     </div>
                 )}
+
+                <PaginationBar pagination={pagination} label="feedback" />
             </div>
         </AuthenticatedLayout>
     );

@@ -6,21 +6,13 @@ import {
     X,
 } from 'lucide-react';
 import * as React from 'react';
-import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Legend,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
 
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { PaginationBar } from '@/components/shared/PaginationBar';
 import { type ViewMode, ViewModeToggle } from '@/components/shared/ViewModeToggle';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import { getFcColor } from '@/lib/fc-colors';
 import type {
@@ -29,7 +21,10 @@ import type {
     HeadFeedbackItem,
     HeadFeedbackRayonSummary,
     HeadFeedbackWilayahSummary,
+    PaginationMeta,
 } from '@/types';
+
+const HeadFeedbackChart = React.lazy(() => import('./Partials/HeadFeedbackChart'));
 
 interface HeadFeedbackAnalyticsProps {
     kpis: {
@@ -46,6 +41,7 @@ interface HeadFeedbackAnalyticsProps {
     wilayahComparison: HeadFeedbackWilayahSummary[];
     rayonBreakdown: HeadFeedbackRayonSummary[];
     feedbacks: HeadFeedbackItem[];
+    pagination?: PaginationMeta;
     wilayahOptions: Array<{
         id: string;
         code: string;
@@ -82,6 +78,7 @@ export default function HeadFeedbackAnalytics({
     wilayahComparison = [],
     rayonBreakdown = [],
     feedbacks = [],
+    pagination,
     wilayahOptions = [],
     rayonOptions = [],
     wordOptions = [],
@@ -194,7 +191,7 @@ export default function HeadFeedbackAnalytics({
                         aria-label="Filter Wilayah"
                         value={filters.wilayah_id}
                         onChange={(e) => applyFilters({ wilayah_id: e.target.value })}
-                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
                     >
                         <option value="all">Semua Wilayah ({wilayahOptions.length})</option>
                         {wilayahOptions.map((w) => (
@@ -208,7 +205,7 @@ export default function HeadFeedbackAnalytics({
                         aria-label="Filter Rayon"
                         value={filters.family_care_id}
                         onChange={(e) => applyFilters({ family_care_id: e.target.value })}
-                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
                     >
                         <option value="all">Semua Rayon ({rayonOptions.length})</option>
                         {rayonOptions.map((r) => (
@@ -362,55 +359,9 @@ export default function HeadFeedbackAnalytics({
                         {wilayahComparison.length === 0 ? (
                             <EmptyState title="Belum ada Wilayah aktif" />
                         ) : (
-                            <div className="h-72 w-full">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart
-                                        data={wilayahComparison}
-                                        margin={{ top: 10, right: 12, left: -16, bottom: 0 }}
-                                    >
-                                        <CartesianGrid
-                                            strokeDasharray="3 3"
-                                            stroke="#E5D9CC"
-                                            vertical={false}
-                                        />
-                                        <XAxis
-                                            dataKey="code"
-                                            tick={{ fill: '#685B75', fontSize: 12 }}
-                                            axisLine={{ stroke: '#E5D9CC' }}
-                                            tickLine={false}
-                                        />
-                                        <YAxis
-                                            allowDecimals={false}
-                                            tick={{ fill: '#685B75', fontSize: 12 }}
-                                            axisLine={false}
-                                            tickLine={false}
-                                        />
-                                        <Tooltip
-                                            contentStyle={{
-                                                backgroundColor: '#FFFFFF',
-                                                borderColor: '#E5D9CC',
-                                                borderRadius: '8px',
-                                                fontSize: '12px',
-                                                color: '#23192D',
-                                            }}
-                                        />
-                                        <Legend wrapperStyle={{ fontSize: '12px' }} />
-                                        <Bar
-                                            dataKey="positive_count"
-                                            name="Positif"
-                                            stackId="fb"
-                                            fill="#3D236B"
-                                        />
-                                        <Bar
-                                            dataKey="needs_attention_count"
-                                            name="Perlu Perhatian"
-                                            stackId="fb"
-                                            fill="#C3ACD0"
-                                            radius={[4, 4, 0, 0]}
-                                        />
-                                    </BarChart>
-                                </ResponsiveContainer>
-                            </div>
+                            <React.Suspense fallback={<Skeleton className="h-72 w-full rounded-xl" />}>
+                                <HeadFeedbackChart data={wilayahComparison} />
+                            </React.Suspense>
                         )}
                     </div>
 
@@ -572,7 +523,7 @@ export default function HeadFeedbackAnalytics({
                                         value={searchInput}
                                         onChange={(e) => setSearchInput(e.target.value)}
                                         placeholder="Cari teks, acara, atau rayon"
-                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:h-10 sm:text-sm"
+                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                     />
                                 </div>
                                 <Button
@@ -799,6 +750,8 @@ export default function HeadFeedbackAnalytics({
                         </table>
                     </div>
                 )}
+
+                <PaginationBar pagination={pagination} label="feedback" />
             </div>
         </AuthenticatedLayout>
     );

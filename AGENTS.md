@@ -17,6 +17,9 @@ This document defines mandatory architectural invariants, security boundaries, U
   - Tiered `/members` directory accessible to `Head Depart FC` (all Wilayah/Rayon + FU Team + bootstrap flag + Wilayah/Rayon transfers), `Leader Wilayah FC` (own Wilayah + Rayon transfers + promote/revoke `Leader Rayon FC`), and `Leader Rayon FC` (own Rayon `Member FC`/`Participant`).
   - 100% anonymous 4-dimension `/feedback` portal and `/feedback-data` dimension tabs (`Semua`, `Firman`, `Penerimaan`, `Saran & Kritik`, `Prayer & Care`) with zero star ratings anywhere.
   - Enhanced `AuthenticatedLayout.tsx` Header (role/Wilayah/Rayon context, unread Feedback amber dot, Radix `DropdownMenu` account menu) and Footer (History Maker branding, quick links, and monospace `v{appVersion}`).
+- **v0.3.1 (Completed — Cross-Rayon Feedback, Unified Home Calendar, WhatsApp-Style Profile & Production Audit Hardening):**
+  - Cross-Rayon read-only feedback analytics (`/head/feedback`), unified dynamic calendar & blog-style `/events` (`Home` default redirect for Head/Leader Wilayah/Leader Rayon/Member FC; `/profile` for FU Team), standalone `/visi-misi`, WhatsApp-style `/profile` with bottom-sheet editors & compressed `< 80KB` avatar upload, mobile 3-dot header menu & grouped `Dashboard`/`Layanan` submenus.
+  - Production audit hardening: `SecurityHeaders` middleware (`Content-Security-Policy-Report-Only`), hardened `public/.htaccess`, scoped Ziggy route groups (`config/ziggy.php`), dual login & PIN rate limiting, session revocation on password reset/change, EXIF rotation & strict upload validation, ANSI SQL KPIs + 25/page pagination, lazy-loaded Recharts chunks, `ErrorBoundary`, `ConfirmDialog`, and WCAG 2.2 focus rings.
 - **Next Major Milestone (Planned — Thrive & FU Team Module):**
   - Monthly **Thrive** service events, check-in, and Follow-Up (`FU Team`) workflows converting Thrive newcomers into Rayon FC `Participant` records using the existing `users` table as the Single Person Directory. Do not create duplicate person tables when designing Thrive.
 
@@ -57,12 +60,13 @@ Never violate the following rules when modifying or adding features:
    - Every `member_code` input MUST pass through `App\Support\MemberCodeGenerator::normalize()` or `generate()`.
 9. **Preserve Historical Integrity:**
    - When removing a member who already has `event_attendances` records, deactivate (`is_active = false`, `is_whitelisted = false`) instead of hard-deleting.
+   - When removing a member with **zero** `event_attendances` records, `forceDelete()` so their `UNIQUE` phone, email, and `member_code` can be reused cleanly (deleting avatar, histories, roles, and sessions).
    - Record creations, promotions, transfers, and leader assignments/revocations in `family_care_membership_histories` (with `wilayah_id` and `family_care_id`).
 10. **Single Definition of "Held Meet" (`Event::scopeHeldMeets()`):**
     - All Head/Wilayah/Lead analytics and Top 5 leaderboards MUST use `Event::scopeHeldMeets()` (`done` OR `published` with `scheduled_at <= now()` and `>= 1` `present` attendance). Never count `draft` events or future events as held meets.
-11. **cPanel Shared Hosting Constraints & `< 300KB` Media:**
+11. **cPanel Shared Hosting Constraints & `< 300KB` / `< 80KB` Media:**
     - Zero Redis, zero Supervisor, zero Node.js SSR in production. Keep `SESSION_DRIVER=database`, `CACHE_STORE=database`, `QUEUE_CONNECTION=database`.
-    - All uploaded posters and highlight photos MUST pass through `App\Actions\Media\CompressEventImageAction` (pure PHP GD, `< 300KB`). Cap highlight photos at 4 per event; uploads allowed while `Published`.
+    - All uploaded posters and highlight photos MUST pass through `App\Actions\Media\CompressEventImageAction` (pure PHP GD, EXIF-rotated, `< 300KB`, throws `ValidationException` on corrupt files). Profile avatars MUST pass through `App\Actions\Media\CompressProfileAvatarAction` (pure PHP GD, EXIF-rotated, `320x320`, `< 80KB`). Cap highlight photos at 4 per event; uploads allowed while `Published`.
 12. **Leap-Year Birthday Handling & Zero Lazy Loading:**
     - Map Feb 29 birthdays to Feb 28 in non-leap years across 7-day padded calendar grids.
     - `Model::preventLazyLoading(! app()->isProduction())` is enabled globally in `AppServiceProvider`. Always eager-load relationships explicitly (`with(...)`).
@@ -74,7 +78,7 @@ Never violate the following rules when modifying or adding features:
 Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimum:
 - **Mobile-First (Figma Methodology):** Design every view for `375px` mobile screens first (`>= 44px` touch targets, bottom nav `< md`, `text-base sm:text-sm` inputs, mobile card list on `/members`, sticky opaque first column on `/attendance` matrix, horizontal scroll `border-b-2` tabs, 1-column stacked modals with `max-h-[90dvh]`, and full-width mobile filters).
 - **Balanced Editorial Violet Palette (3 WCAG AA Text Roles):** `#FFFBF5` warm cream canvas, `#F7EFE5` warm sand surfaces, `#E5D9CC` hairline dividers, `#C3ACD0` soft lavender accents, `#7743DB` royal violet primary, and 3 text roles (`#23192D` headings, `#42354F` body, `#685B75` muted/meta).
-- **Anti-AI-Slop (`/unslop` Craft Contract):** Avoid nested bordered card grids, neon gradients, glassmorphism, rainbow badge spam, `UPPERCASE` wide-tracked labels, `< 12px` text, `font-bold` on PINs, `transition-all`, and twin 50/50 bar charts. Prefer unboxed horizontal KPI strips with `tabular-nums`, `6px` status dots, nested radii (`rounded-xl` / `rounded-lg` / `rounded-md`), sentence-case labels, uniform `16px`/`20px` `lucide-react` icons, and borderless editorial tables.
+- **Anti-AI-Slop (`/unslop` Craft Contract):** Avoid nested bordered card grids, neon gradients, glassmorphism, rainbow badge spam, `UPPERCASE` wide-tracked labels, `< 12px` text, `font-bold` on PINs, `transition-all`, and twin 50/50 bar charts. Prefer unboxed horizontal KPI strips with `tabular-nums`, `6px` status dots, nested radii (`rounded-xl` / `rounded-lg` / `rounded-md`), sentence-case labels, uniform `16px`/`20px` `lucide-react` icons, borderless editorial tables, `focus-visible:ring-2` rings, and `<ConfirmDialog>` instead of native `window.confirm()`.
 - **No "Co-Leader" / "Wakil Leader" Labels:** Always use equal leadership titles (`Leader Wilayah FC`, `Leader Rayon FC`).
 - **Zero-Emoji Rule:** NEVER place Unicode emojis in `app/`, `resources/js/`, `database/`, or `tests/`. Use `lucide-react` icons exclusively.
 - **Indonesian User-Facing Copy (Strict English Status Labels):** User-facing UI labels, headings, validation messages, and empty states use warm Indonesian. Event statuses are strictly `Draft`, `Published`, `Done` (no parenthetical descriptions). Keep code identifiers, comments, tests, and technical docs in English.
@@ -87,10 +91,11 @@ Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimu
 | :--- | :--- |
 | `app/Enums/` | `AppRole`, `EventStatus`, `AttendanceStatus`, `WordUnderstanding`, `AtmosphereFeeling`, `MembershipChangeReason` |
 | `app/Support/` | `PhoneNormalizer`, `MemberCodeGenerator` |
-| `app/Actions/` | `Auth/ResetUserPasswordAction`, `FamilyCare/WilayahManagementAction`, `FamilyCare/CreateFamilyCareAction`, `Events/GenerateEventPinAction`, `Media/CompressEventImageAction` |
+| `app/Actions/` | `Auth/ResetUserPasswordAction`, `FamilyCare/WilayahManagementAction`, `FamilyCare/CreateFamilyCareAction`, `Events/GenerateEventPinAction`, `Media/CompressEventImageAction`, `Media/CompressProfileAvatarAction` |
 | `app/Services/FamilyCare/` | `HeadFcAnalyticsService`, `HeadFeedbackAnalyticsService`, `WilayahAnalyticsService`, `LeadFcAnalyticsService`, `CalendarFeedService`, `ShepherdRadarService` |
-| `app/Http/Middleware/` | `EnsureWhitelistedActiveUser`, `EnsureHeadDepartFc`, `EnsureLeaderWilayahOrHead`, `EnsureLeaderFc`, `EnsureCanAccessEvents`, `EnsureCanManageMembers`, `HandleInertiaRequests` |
+| `app/Http/Middleware/` | `SecurityHeaders`, `EnsureWhitelistedActiveUser`, `EnsureHeadDepartFc`, `EnsureLeaderWilayahOrHead`, `EnsureLeaderFc`, `EnsureCanAccessEvents`, `EnsureCanManageMembers`, `HandleInertiaRequests` |
 | `app/Http/Controllers/` | `Auth/`, `Head/`, `Wilayah/`, `Lead/`, `Events/`, `Attendance/`, `Feedback/`, `Members/`, `Profile/` |
+| `config/` | `app.php` (version `0.3.1`), `ziggy.php` (`public` unauthenticated route group) |
 | `resources/js/layouts/` | `AuthenticatedLayout.tsx` (Header w/ context + unread Feedback dot + Radix Account Dropdown, Mobile Bottom Nav, Footer w/ `v{appVersion}`) |
 | `resources/js/components/calendar/` | `EditorialCalendar.tsx` (Mobile-First Google-Calendar-style component) |
 | `resources/js/lib/fc-colors.ts` | 8 muted editorial color tokens for Wilayah & Rayon FC |

@@ -20,6 +20,7 @@ import { EditorialCalendar } from '@/components/calendar/EditorialCalendar';
 import InputError from '@/components/input-error';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { PaginationBar } from '@/components/shared/PaginationBar';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -34,7 +35,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import { getFcColor } from '@/lib/fc-colors';
-import type { CalendarEventItem, EventSummaryItem, EventTypeItem } from '@/types';
+import type { CalendarEventItem, EventSummaryItem, EventTypeItem, PaginationMeta } from '@/types';
 
 interface EventsIndexProps {
     viewerScope: 'head' | 'wilayah' | 'rayon' | 'member';
@@ -62,6 +63,7 @@ interface EventsIndexProps {
     managedFamilyCareName: string | null;
     upcomingEvents: EventSummaryItem[];
     doneEvents: EventSummaryItem[];
+    donePagination?: PaginationMeta;
     activeEventTypes: EventTypeItem[];
     allEventTypes: EventTypeItem[];
     filterEventTypes: Array<{ value: string; label: string }>;
@@ -119,6 +121,8 @@ function EventEditorialCover({
                 <img
                     src={coverSrc}
                     alt={event.title}
+                    loading={variant === 'card' ? 'lazy' : 'eager'}
+                    decoding="async"
                     className="h-full w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
                 />
             </div>
@@ -172,6 +176,7 @@ export default function EventsIndex({
     managedFamilyCareName,
     upcomingEvents = [],
     doneEvents = [],
+    donePagination,
     activeEventTypes = [],
     allEventTypes = [],
     filterEventTypes = [],
@@ -345,7 +350,7 @@ export default function EventsIndex({
                                             onChange={(e) =>
                                                 navigateQuery({ wilayah_id: e.target.value })
                                             }
-                                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
                                         >
                                             <option value="all">
                                                 Semua Wilayah ({wilayahOptions.length})
@@ -365,7 +370,7 @@ export default function EventsIndex({
                                             onChange={(e) =>
                                                 navigateQuery({ family_care_id: e.target.value })
                                             }
-                                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
                                         >
                                             <option value="all">
                                                 Semua Rayon ({rayonOptions.length})
@@ -421,7 +426,7 @@ export default function EventsIndex({
                                     : 'border-transparent text-muted-foreground hover:text-ink'
                             }`}
                         >
-                            Acara yang Sudah Selesai ({doneEvents.length})
+                            Acara yang Sudah Selesai ({donePagination?.total ?? doneEvents.length})
                         </button>
                     </div>
 
@@ -436,7 +441,7 @@ export default function EventsIndex({
                                         : { event_type_name: e.target.value },
                                 )
                             }
-                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
                         >
                             <option value="all">Semua Jenis Acara</option>
                             {filterEventTypes.map((t) => (
@@ -459,7 +464,7 @@ export default function EventsIndex({
                                     value={searchInput}
                                     onChange={(e) => setSearchInput(e.target.value)}
                                     placeholder="Cari judul, lokasi, atau rayon"
-                                    className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:h-10 sm:text-sm"
+                                    className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                 />
                             </div>
                         </form>
@@ -688,6 +693,10 @@ export default function EventsIndex({
                                 </div>
                             )}
                         </div>
+                    )}
+
+                    {tab === 'done' && (
+                        <PaginationBar pagination={donePagination} label="acara" />
                     )}
                 </section>
             </div>

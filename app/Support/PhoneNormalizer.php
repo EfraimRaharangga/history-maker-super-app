@@ -21,18 +21,24 @@ final class PhoneNormalizer
             return null;
         }
 
+        $hasPlusPrefix = str_starts_with($trimmed, '+');
         $digits = preg_replace('/\D+/', '', $trimmed) ?? '';
         if ($digits === '') {
             return null;
         }
 
-        if (str_starts_with($digits, '00')) {
+        $hasDoubleZeroPrefix = str_starts_with($digits, '00');
+        if ($hasDoubleZeroPrefix) {
             $digits = substr($digits, 2);
         }
 
-        if (str_starts_with($digits, '0')) {
+        $isInternational = $hasPlusPrefix || $hasDoubleZeroPrefix;
+
+        if (str_starts_with($digits, '620')) {
+            $digits = '62'.substr($digits, 3);
+        } elseif (! $isInternational && str_starts_with($digits, '0')) {
             $digits = '62'.substr($digits, 1);
-        } elseif (str_starts_with($digits, '8') && strlen($digits) >= 9 && strlen($digits) <= 13) {
+        } elseif (! $isInternational && str_starts_with($digits, '8') && strlen($digits) >= 9 && strlen($digits) <= 13) {
             $digits = '62'.$digits;
         }
 

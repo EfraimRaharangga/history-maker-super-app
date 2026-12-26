@@ -193,7 +193,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                             type="button"
                             onClick={() => openSheet('avatar')}
                             aria-label="Ubah foto profil"
-                            className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-lavender/60 bg-accent transition-opacity duration-150 hover:opacity-90 focus:outline-none sm:h-32 sm:w-32"
+                            className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-lavender/60 bg-accent transition-opacity duration-150 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-32 sm:w-32"
                         >
                             {profile.avatar_url ? (
                                 <img
@@ -212,7 +212,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                             type="button"
                             onClick={() => openSheet('avatar')}
                             aria-label="Unggah foto profil"
-                            className="absolute right-0 bottom-0 inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-colors duration-150 hover:bg-[#6534C4] focus:outline-none"
+                            className="absolute right-0 bottom-0 inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-colors duration-150 hover:bg-[#6534C4] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                             <Camera className="h-4 w-4" />
                         </button>

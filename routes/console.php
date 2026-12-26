@@ -14,3 +14,5 @@ Schedule::call(static function (): void {
         ->where('pin_expires_at', '<', now()->subHour())
         ->update(['feedback_pin' => null]);
 })->hourly()->name('cleanup-expired-feedback-pins');
+
+Schedule::command('activitylog:clean --force')->daily()->name('cleanup-old-activity-logs');

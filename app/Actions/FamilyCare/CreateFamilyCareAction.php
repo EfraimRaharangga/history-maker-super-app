@@ -16,6 +16,7 @@ use App\Support\PhoneNormalizer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Manages Rayon FC (`family_cares`) creation and Leader Rayon FC assignment under a parent Wilayah.
@@ -80,6 +81,12 @@ class CreateFamilyCareAction
 
     public function attachExistingAsLeader(FamilyCare $rayon, User $user, User $actor): User
     {
+        if (empty($user->password)) {
+            throw ValidationException::withMessages([
+                'existing_leader_id' => 'Anggota ini belum memiliki kata sandi. Atur kata sandi terlebih dahulu di Direktori Anggota sebelum mempromosikannya sebagai Leader Rayon FC.',
+            ]);
+        }
+
         $user->loadMissing('roles');
         $previousRole = $user->fcTierRole()->value;
 
