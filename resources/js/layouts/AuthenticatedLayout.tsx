@@ -168,13 +168,13 @@ export default function AuthenticatedLayout({
     };
 
     return (
-        <div className="flex min-h-dvh flex-col bg-[#FCFCFA] text-stone-800">
+        <div className="flex min-h-dvh flex-col bg-background text-foreground">
             {/* Top Bar — Role & Scope Context, Subtle Unread Indicator, Account Dropdown */}
-            <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-[#FCFCFA]/95 backdrop-blur-sm">
+            <header className="sticky top-0 z-30 border-b border-border/80 bg-background/95 backdrop-blur-sm">
                 <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
                     <Link
                         href={route('home')}
-                        className="flex min-w-0 items-center gap-2.5 text-stone-900"
+                        className="flex min-w-0 items-center gap-2.5 text-ink"
                     >
                         <img
                             src="/img/logoHM.png"
@@ -182,10 +182,10 @@ export default function AuthenticatedLayout({
                             className="h-7 w-7 shrink-0 rounded object-contain"
                         />
                         <div className="min-w-0">
-                            <div className="truncate font-heading text-sm font-semibold tracking-tight text-stone-900">
+                            <div className="truncate font-heading text-sm font-semibold text-ink">
                                 History Maker
                             </div>
-                            <div className="truncate text-[11px] leading-none text-stone-400">
+                            <div className="truncate text-xs leading-tight text-muted-foreground">
                                 {subtitleContext}
                             </div>
                         </div>
@@ -201,13 +201,13 @@ export default function AuthenticatedLayout({
                                     <Link
                                         key={item.key}
                                         href={item.href}
-                                        className={`relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                                        className={`relative inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors duration-150 ${
                                             active
-                                                ? 'bg-stone-900 text-white'
-                                                : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                                                ? 'bg-primary text-primary-foreground'
+                                                : 'text-muted-foreground hover:bg-secondary hover:text-ink'
                                         }`}
                                     >
-                                        <item.icon className="h-3.5 w-3.5" />
+                                        <item.icon className="h-4 w-4 shrink-0" />
                                         <span>{item.label}</span>
                                         {item.badgeCount && (
                                             <span
@@ -230,30 +230,30 @@ export default function AuthenticatedLayout({
                                     <DropdownMenuTrigger asChild>
                                         <button
                                             type="button"
-                                            className="inline-flex h-9 items-center gap-2 rounded-md bg-stone-100/80 px-2.5 text-xs text-stone-800 transition-colors hover:bg-stone-200/70 focus:outline-none"
+                                            className="inline-flex h-10 items-center gap-2 rounded-lg bg-secondary px-3 text-xs text-foreground transition-colors duration-150 hover:bg-[#EFE4D6] focus:outline-none"
                                         >
                                             <div className="max-w-32 truncate font-medium">
                                                 {user.name}
                                             </div>
-                                            <ChevronDown className="h-3.5 w-3.5 text-stone-400" />
+                                            <ChevronDown className="h-4 w-4 text-muted-foreground" />
                                         </button>
                                     </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-60 bg-white">
+                                    <DropdownMenuContent align="end" className="w-60 rounded-xl border-border bg-card">
                                         <DropdownMenuLabel className="space-y-0.5 font-normal">
-                                            <div className="text-sm font-semibold text-stone-900">
+                                            <div className="text-sm font-semibold text-ink">
                                                 {user.name}
                                             </div>
-                                            <div className="font-mono text-[11px] text-stone-400">
+                                            <div className="font-mono text-xs tabular-nums text-muted-foreground">
                                                 {user.member_code}
                                             </div>
-                                            <div className="pt-0.5 text-[11px] text-stone-500">
+                                            <div className="pt-0.5 text-xs text-muted-foreground">
                                                 {user.formatted_roles.map((r) => r.label).join(' · ')}
                                             </div>
                                         </DropdownMenuLabel>
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem asChild>
                                             <Link href={route('profile.show')} className="cursor-pointer">
-                                                <UserCircle className="h-4 w-4 text-stone-500" />
+                                                <UserCircle className="h-4 w-4 text-muted-foreground" />
                                                 <span>Profil &amp; Kata Sandi</span>
                                             </Link>
                                         </DropdownMenuItem>
@@ -264,7 +264,7 @@ export default function AuthenticatedLayout({
                                                 rel="noreferrer"
                                                 className="cursor-pointer"
                                             >
-                                                <ExternalLink className="h-4 w-4 text-stone-500" />
+                                                <ExternalLink className="h-4 w-4 text-muted-foreground" />
                                                 <span>Portal Feedback Anonim</span>
                                             </a>
                                         </DropdownMenuItem>
@@ -285,7 +285,7 @@ export default function AuthenticatedLayout({
                             type="button"
                             onClick={() => setMobileMenuOpen((prev) => !prev)}
                             aria-label="Buka menu"
-                            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100 md:hidden"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary md:hidden"
                         >
                             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
                         </button>
@@ -294,11 +294,11 @@ export default function AuthenticatedLayout({
 
                 {/* Mobile Slide-down Drawer */}
                 {mobileMenuOpen && (
-                    <div className="border-t border-stone-200/80 bg-[#FCFCFA] px-4 py-4 md:hidden">
+                    <div className="border-t border-border/80 bg-background px-4 py-4 md:hidden">
                         {user && (
-                            <div className="mb-3 rounded-lg bg-stone-100/80 px-3.5 py-2.5">
-                                <div className="text-sm font-medium text-stone-900">{user.name}</div>
-                                <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-stone-500">
+                            <div className="mb-3 rounded-xl bg-secondary px-4 py-3">
+                                <div className="text-sm font-medium text-ink">{user.name}</div>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
                                     <span>{user.member_code}</span>
                                     <span>·</span>
                                     <span>
@@ -308,7 +308,7 @@ export default function AuthenticatedLayout({
                             </div>
                         )}
 
-                        <div className="divide-y divide-stone-200/70">
+                        <div className="divide-y divide-border/70">
                             {navItems.map((item) => {
                                 const active = isItemActive(item.matchPrefix);
                                 return (
@@ -316,8 +316,8 @@ export default function AuthenticatedLayout({
                                         key={item.key}
                                         href={item.href}
                                         onClick={() => setMobileMenuOpen(false)}
-                                        className={`flex min-h-11 items-center justify-between gap-3 py-2 text-sm ${
-                                            active ? 'font-semibold text-indigo-700' : 'text-stone-700'
+                                        className={`flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm ${
+                                            active ? 'font-semibold text-primary' : 'text-foreground'
                                         }`}
                                     >
                                         <span className="flex items-center gap-3">
@@ -325,7 +325,7 @@ export default function AuthenticatedLayout({
                                             <span>{item.label}</span>
                                         </span>
                                         {item.badgeCount && (
-                                            <span className="rounded bg-amber-100 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-800">
+                                            <span className="rounded-md bg-amber-100 px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800">
                                                 {item.badgeCount} baru
                                             </span>
                                         )}
@@ -337,7 +337,7 @@ export default function AuthenticatedLayout({
                         <button
                             type="button"
                             onClick={handleLogout}
-                            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-stone-100 px-3 text-sm font-medium text-rose-700 hover:bg-rose-50"
+                            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-secondary px-3 text-sm font-medium text-rose-700 hover:bg-rose-50"
                         >
                             <LogOut className="h-4 w-4" />
                             <span>Keluar dari Aplikasi</span>
@@ -365,30 +365,33 @@ export default function AuthenticatedLayout({
             </main>
 
             {/* Editorial Footer with App Version */}
-            <footer className="mt-auto border-t border-stone-200/80 bg-[#FCFCFA] pb-20 md:pb-0">
-                <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-stone-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+            <footer className="mt-auto border-t border-border/80 bg-secondary/75 pb-20 md:pb-0">
+                <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
                     <div className="space-y-0.5">
-                        <div className="font-medium text-stone-700">
+                        <div className="font-medium text-ink">
                             History Maker Semarang · Family Care Hub
                         </div>
-                        <div className="text-[11px] text-stone-400">
-                            Menjadi rumah yang menjangkau generasi.
+                        <div className="text-xs text-muted-foreground">
+                            Menjadi rumah yang menjangkau generasi
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                         <a
                             href={route('feedback.index')}
                             target="_blank"
                             rel="noreferrer"
-                            className="hover:text-stone-900"
+                            className="inline-flex min-h-10 items-center hover:text-primary sm:min-h-0"
                         >
                             Portal Feedback Anonim
                         </a>
-                        <Link href={route('profile.show')} className="hover:text-stone-900">
+                        <Link
+                            href={route('profile.show')}
+                            className="inline-flex min-h-10 items-center hover:text-primary sm:min-h-0"
+                        >
                             Profil
                         </Link>
-                        <span className="font-mono text-[11px] text-stone-400">
+                        <span className="font-mono text-xs tabular-nums text-muted-foreground">
                             v{appVersion}
                         </span>
                     </div>
@@ -398,7 +401,7 @@ export default function AuthenticatedLayout({
             {/* Mobile-First Bottom Navigation Bar */}
             <nav
                 aria-label="Navigasi bawah"
-                className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#FCFCFA]/95 backdrop-blur-sm md:hidden"
+                className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border/90 bg-background/95 backdrop-blur-sm md:hidden"
             >
                 <div
                     className="mx-auto grid max-w-lg"
@@ -412,15 +415,15 @@ export default function AuthenticatedLayout({
                             <Link
                                 key={item.key}
                                 href={item.href}
-                                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 pt-2 pb-1 text-[11px] transition-colors ${
+                                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 pt-2 pb-1 text-xs transition-colors duration-150 ${
                                     active
-                                        ? 'font-semibold text-stone-900'
-                                        : 'text-stone-400 hover:text-stone-700'
+                                        ? 'font-semibold text-primary'
+                                        : 'text-muted-foreground hover:text-ink'
                                 }`}
                             >
                                 <span className="relative">
                                     <item.icon
-                                        className={`h-5 w-5 ${active ? 'text-indigo-600' : 'text-stone-400'}`}
+                                        className={`h-5 w-5 ${active ? 'text-primary' : 'text-muted-foreground'}`}
                                     />
                                     {item.badgeCount && (
                                         <span className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-amber-500" />
@@ -435,7 +438,7 @@ export default function AuthenticatedLayout({
                         <button
                             type="button"
                             onClick={() => setMobileMenuOpen((prev) => !prev)}
-                            className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 pt-2 pb-1 text-[11px] text-stone-400 hover:text-stone-700"
+                            className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 pt-2 pb-1 text-xs text-muted-foreground hover:text-ink"
                         >
                             <Menu className="h-5 w-5" />
                             <span>Lainnya</span>

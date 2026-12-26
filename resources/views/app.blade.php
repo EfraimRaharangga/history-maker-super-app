@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-        <meta name="theme-color" content="#FCFCFA">
+        <meta name="theme-color" content="#FFFBF5">
 
         <title inertia>{{ config('app.name', 'History Maker') }}</title>
 
@@ -27,7 +27,7 @@
         @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         @inertiaHead
     </head>
-    <body class="bg-[#FCFCFA] font-sans text-[#292524] antialiased selection:bg-indigo-100 selection:text-indigo-900">
+    <body class="bg-[#FFFBF5] font-sans text-[#42354F] antialiased selection:bg-[#C3ACD0]/40 selection:text-[#23192D]">
         @inertia
     </body>
 </html>

@@ -10,29 +10,29 @@ interface ViewModeToggleProps {
 
 export function ViewModeToggle({ value, onChange }: ViewModeToggleProps): React.ReactElement {
     return (
-        <div className="inline-flex rounded-md bg-stone-100/90 p-0.5 text-xs">
+        <div className="inline-flex rounded-lg bg-secondary p-1 text-xs">
             <button
                 type="button"
                 onClick={() => onChange('cards')}
-                className={`inline-flex min-h-8 items-center gap-1.5 rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors duration-150 sm:min-h-8 ${
                     value === 'cards'
-                        ? 'bg-white text-stone-900 shadow-2xs'
-                        : 'text-stone-500 hover:text-stone-800'
+                        ? 'bg-card text-primary shadow-2xs'
+                        : 'text-muted-foreground hover:text-ink'
                 }`}
             >
-                <LayoutGrid className="h-3.5 w-3.5" />
+                <LayoutGrid className="h-4 w-4" />
                 <span>Kartu</span>
             </button>
             <button
                 type="button"
                 onClick={() => onChange('table')}
-                className={`inline-flex min-h-8 items-center gap-1.5 rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors duration-150 sm:min-h-8 ${
                     value === 'table'
-                        ? 'bg-white text-stone-900 shadow-2xs'
-                        : 'text-stone-500 hover:text-stone-800'
+                        ? 'bg-card text-primary shadow-2xs'
+                        : 'text-muted-foreground hover:text-ink'
                 }`}
             >
-                <Table2 className="h-3.5 w-3.5" />
+                <Table2 className="h-4 w-4" />
                 <span>Tabel</span>
             </button>
         </div>

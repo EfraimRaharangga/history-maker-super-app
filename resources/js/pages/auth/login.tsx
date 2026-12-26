@@ -27,7 +27,7 @@ export default function Login({ status }: LoginProps): React.ReactElement {
     };
 
     return (
-        <div className="flex min-h-dvh flex-col justify-between bg-[#FCFCFA] px-5 py-8 text-stone-800 sm:px-8">
+        <div className="flex min-h-dvh flex-col justify-between bg-background px-5 py-8 text-foreground sm:px-8">
             <Head title="Masuk" />
 
             <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
@@ -39,28 +39,28 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                             className="h-10 w-10 rounded-lg object-contain"
                         />
                         <div>
-                            <p className="font-mono text-[11px] font-medium tracking-wider text-stone-400 uppercase">
+                            <p className="text-xs font-medium text-primary">
                                 History Maker · Semarang
                             </p>
-                            <h1 className="font-heading text-xl font-semibold tracking-tight text-stone-900">
+                            <h1 className="font-heading text-xl font-semibold text-ink">
                                 Family Care Hub
                             </h1>
                         </div>
                     </div>
-                    <p className="text-sm leading-relaxed text-stone-500">
-                        Masuk menggunakan nomor HP/WhatsApp atau ID Anggota yang terdaftar di komunitas.
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                        Masuk dengan nomor HP/WhatsApp atau ID Anggota Anda
                     </p>
                 </div>
 
                 {status && (
-                    <div className="mb-5 rounded-lg bg-emerald-50/90 px-4 py-3 text-sm font-medium text-emerald-800">
+                    <div className="mb-5 rounded-xl bg-emerald-50/90 px-4 py-3 text-sm font-medium text-emerald-800">
                         {status}
                     </div>
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <div className="space-y-1.5">
-                        <Label htmlFor="identifier" className="text-xs font-medium text-stone-700">
+                        <Label htmlFor="identifier" className="text-xs font-medium text-foreground">
                             No. HP / WhatsApp atau ID Anggota
                         </Label>
                         <Input
@@ -71,14 +71,14 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                             required
                             value={form.data.identifier}
                             onChange={(e) => form.setData('identifier', e.target.value)}
-                            placeholder="Contoh: 081234567890 atau HM-LR-01"
-                            className="h-11 bg-white text-base sm:text-sm"
+                            placeholder="081234567890 atau HM-LR-01"
+                            className="h-11 rounded-lg bg-card text-base sm:text-sm"
                         />
                         <InputError message={form.errors.identifier} />
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label htmlFor="password" className="text-xs font-medium text-stone-700">
+                        <Label htmlFor="password" className="text-xs font-medium text-foreground">
                             Kata Sandi
                         </Label>
                         <Input
@@ -88,14 +88,14 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                             required
                             value={form.data.password}
                             onChange={(e) => form.setData('password', e.target.value)}
-                            placeholder="Masukkan kata sandi"
-                            className="h-11 bg-white text-base sm:text-sm"
+                            placeholder="Kata sandi"
+                            className="h-11 rounded-lg bg-card text-base sm:text-sm"
                         />
                         <InputError message={form.errors.password} />
                     </div>
 
                     <div className="flex items-center justify-between pt-1">
-                        <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-600">
+                        <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-muted-foreground">
                             <Checkbox
                                 checked={form.data.remember}
                                 onCheckedChange={(checked) => form.setData('remember', Boolean(checked))}
@@ -107,32 +107,32 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                     <Button
                         type="submit"
                         disabled={form.processing}
-                        className="h-11 w-full bg-stone-900 text-sm font-medium text-white hover:bg-stone-800"
+                        className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-[#6534C4]"
                     >
                         <KeyRound className="h-4 w-4" />
                         <span>{form.processing ? 'Memverifikasi...' : 'Masuk ke Aplikasi'}</span>
                     </Button>
                 </form>
 
-                <div className="mt-8 border-t border-stone-200/80 pt-5 space-y-3">
-                    <p className="text-xs leading-relaxed text-stone-500">
-                        Lupa kata sandi atau belum terdaftar? Hubungi <strong>Leader Rayon FC</strong>, <strong>Leader Wilayah FC</strong>, atau <strong>Head Depart FC</strong> untuk reset kata sandi.
+                <div className="mt-8 space-y-3 border-t border-border/80 pt-5">
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                        Lupa kata sandi? Hubungi <strong>Leader Rayon FC</strong>, <strong>Leader Wilayah FC</strong>, atau <strong>Head Depart FC</strong> untuk reset kata sandi.
                     </p>
 
                     <Link
                         href={route('feedback.index')}
-                        className="flex min-h-11 items-center justify-between rounded-lg bg-stone-100/80 px-4 py-2.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-200/70"
+                        className="flex min-h-12 items-center justify-between rounded-xl bg-secondary px-4 py-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-[#EFE4D6]"
                     >
-                        <span className="inline-flex items-center gap-2">
-                            <MessageSquareHeart className="h-4 w-4 text-indigo-600" />
+                        <span className="inline-flex items-center gap-2.5">
+                            <MessageSquareHeart className="h-4 w-4 shrink-0 text-primary" />
                             <span>Isi Feedback Anonim (PIN 4-Digit)</span>
                         </span>
-                        <ArrowRight className="h-3.5 w-3.5 text-stone-400" />
+                        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </Link>
                 </div>
             </div>
 
-            <footer className="mx-auto mt-8 w-full max-w-sm text-center text-[11px] text-stone-400">
+            <footer className="mx-auto mt-8 w-full max-w-sm text-center text-xs text-muted-foreground">
                 Menjadi rumah yang menjangkau generasi · History Maker
             </footer>
         </div>

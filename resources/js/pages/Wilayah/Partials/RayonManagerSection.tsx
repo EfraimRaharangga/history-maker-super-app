@@ -169,17 +169,17 @@ export function RayonManagerSection({
     };
 
     return (
-        <section className="space-y-5 border-t border-stone-200/80 pt-8">
+        <section className="space-y-5 border-t border-border/80 pt-8">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <p className="font-mono text-[11px] font-medium tracking-wider text-stone-400 uppercase">
-                        Manajemen Rayon
+                    <p className="text-xs font-medium text-muted-foreground">
+                        Manajemen rayon
                     </p>
-                    <h2 className="font-heading text-lg font-semibold text-stone-900">
-                        Buat &amp; Kelola Rayon FC di {wilayahName} ({rayons.length})
+                    <h2 className="font-heading text-lg font-semibold text-ink">
+                        Buat &amp; Kelola Rayon FC di {wilayahName}
                     </h2>
-                    <p className="text-xs text-stone-500">
-                        Tambahkan Rayon FC baru dan promosikan Member FC atau buat akun Leader Rayon FC dengan tanggung jawab setara.
+                    <p className="text-xs text-muted-foreground">
+                        Promosikan Member FC atau buat akun Leader Rayon FC dengan tanggung jawab setara
                     </p>
                 </div>
 
@@ -189,14 +189,14 @@ export function RayonManagerSection({
                         createForm.clearErrors();
                         setCreateOpen(true);
                     }}
-                    className="h-10 bg-stone-900 text-white hover:bg-stone-800"
+                    className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
                 >
                     <Plus className="h-4 w-4" />
                     <span>Buat Rayon Baru</span>
                 </Button>
             </div>
 
-            <div className="divide-y divide-stone-200/70 border-t border-stone-200/70">
+            <div className="divide-y divide-border/70 border-t border-border/70">
                 {rayons.map((r) => {
                     const color = getFcColor(r.color_token);
 
@@ -205,26 +205,26 @@ export function RayonManagerSection({
                             key={r.id}
                             className="flex flex-col gap-4 py-4 lg:flex-row lg:items-center lg:justify-between"
                         >
-                            <div className="min-w-0 space-y-1.5">
+                            <div className="min-w-0 space-y-2">
                                 <div className="flex flex-wrap items-center gap-2.5">
                                     <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color.dot}`} />
-                                    <span className="font-heading text-sm font-semibold text-stone-900">
+                                    <span className="font-heading text-sm font-semibold text-ink">
                                         {r.name}
                                     </span>
-                                    <span className="font-mono text-[11px] text-stone-400">
+                                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
                                         {r.code}
                                     </span>
-                                    <span className="inline-flex items-center gap-1 text-xs text-stone-500">
+                                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                                         <span
                                             className={`h-1.5 w-1.5 rounded-full ${
-                                                r.is_active ? 'bg-emerald-500' : 'bg-stone-400'
+                                                r.is_active ? 'bg-emerald-500' : 'bg-muted-foreground'
                                             }`}
                                         />
                                         {r.is_active ? 'Aktif' : 'Nonaktif'}
                                     </span>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                                     {r.region && <span>{r.region}</span>}
                                     {r.regular_schedule && (
                                         <>
@@ -233,12 +233,12 @@ export function RayonManagerSection({
                                         </>
                                     )}
                                     <span aria-hidden="true">·</span>
-                                    <span className="font-mono text-stone-700">
+                                    <span className="font-mono tabular-nums text-foreground">
                                         {r.members_count} Anggota · {r.participants_count} Tamu
                                     </span>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
                                     {r.leaders.length === 0 ? (
                                         <span className="text-xs text-amber-700">
                                             Belum ada Leader Rayon terhubung
@@ -247,34 +247,40 @@ export function RayonManagerSection({
                                         r.leaders.map((leader) => (
                                             <div
                                                 key={leader.id}
-                                                className="inline-flex items-center gap-1.5 rounded-md bg-stone-100/90 px-2.5 py-1 text-xs text-stone-700"
+                                                className="flex w-full items-center justify-between gap-2 rounded-lg bg-secondary px-3 py-1.5 text-xs text-foreground sm:w-auto sm:py-1"
                                             >
-                                                <span className="font-medium text-stone-900">
-                                                    {leader.name}
-                                                </span>
-                                                <span className="font-mono text-[10px] text-stone-400">
-                                                    ({leader.member_code})
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        resetForm.reset();
-                                                        resetForm.clearErrors();
-                                                        setResetTarget({ rayon: r, leader });
-                                                    }}
-                                                    title={`Reset kata sandi ${leader.name}`}
-                                                    className="ml-1 rounded p-0.5 text-stone-400 hover:bg-stone-200/80 hover:text-stone-900"
-                                                >
-                                                    <KeyRound className="h-3 w-3" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleRevokeLeader(r, leader)}
-                                                    title={`Cabut peran Leader Rayon ${leader.name}`}
-                                                    className="rounded p-0.5 text-stone-400 hover:bg-rose-100 hover:text-rose-700"
-                                                >
-                                                    <UserMinus className="h-3 w-3" />
-                                                </button>
+                                                <div className="min-w-0">
+                                                    <span className="font-medium text-ink">
+                                                        {leader.name}
+                                                    </span>
+                                                    <span className="ml-1.5 font-mono text-xs tabular-nums text-muted-foreground">
+                                                        ({leader.member_code})
+                                                    </span>
+                                                </div>
+                                                <div className="flex shrink-0 items-center gap-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            resetForm.reset();
+                                                            resetForm.clearErrors();
+                                                            setResetTarget({ rayon: r, leader });
+                                                        }}
+                                                        title={`Reset kata sandi ${leader.name}`}
+                                                        aria-label={`Reset kata sandi ${leader.name}`}
+                                                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-[#E7DAC9] hover:text-ink sm:h-8 sm:w-8"
+                                                    >
+                                                        <KeyRound className="h-4 w-4" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRevokeLeader(r, leader)}
+                                                        title={`Cabut peran Leader Rayon ${leader.name}`}
+                                                        aria-label={`Cabut peran Leader Rayon ${leader.name}`}
+                                                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-rose-100 hover:text-rose-700 sm:h-8 sm:w-8"
+                                                    >
+                                                        <UserMinus className="h-4 w-4" />
+                                                    </button>
+                                                </div>
                                             </div>
                                         ))
                                     )}
@@ -291,9 +297,9 @@ export function RayonManagerSection({
                                         assignForm.clearErrors();
                                         setAssignRayon(r);
                                     }}
-                                    className="h-9 bg-white text-xs"
+                                    className="min-h-11 rounded-lg bg-card text-xs sm:min-h-9"
                                 >
-                                    <UserPlus className="h-3.5 w-3.5" />
+                                    <UserPlus className="h-4 w-4" />
                                     <span>Hubungkan Leader Rayon</span>
                                 </Button>
 
@@ -302,18 +308,18 @@ export function RayonManagerSection({
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => openEdit(r)}
-                                    className="h-9 text-xs text-stone-600 hover:bg-stone-100"
+                                    className="min-h-11 rounded-lg text-xs text-muted-foreground hover:bg-secondary sm:min-h-9"
                                 >
-                                    <Pencil className="h-3.5 w-3.5" />
+                                    <Pencil className="h-4 w-4" />
                                     <span>Edit</span>
                                 </Button>
 
                                 <Link
                                     href={route('lead.dashboard', { fc_id: r.id })}
-                                    className="inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                                    className="inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-xs font-medium text-primary transition-colors duration-150 hover:bg-accent sm:min-h-9"
                                 >
                                     <span>Pantau</span>
-                                    <ArrowUpRight className="h-3.5 w-3.5" />
+                                    <ArrowUpRight className="h-4 w-4" />
                                 </Link>
                             </div>
                         </div>
@@ -374,7 +380,7 @@ export function RayonManagerSection({
                                     onChange={(e) =>
                                         createForm.setData('color_token', e.target.value as FcColorToken)
                                     }
-                                    className="flex h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                                 >
                                     {FC_COLOR_OPTIONS.map((opt) => (
                                         <option key={opt.value} value={opt.value}>
@@ -396,8 +402,8 @@ export function RayonManagerSection({
                             />
                         </div>
 
-                        <div className="space-y-3 rounded-lg bg-stone-100/80 p-4">
-                            <p className="text-xs font-semibold text-stone-900">
+                        <div className="space-y-3 rounded-xl bg-secondary/85 p-4">
+                            <p className="text-xs font-semibold text-ink">
                                 Penugasan Leader Rayon FC
                             </p>
                             <div className="grid grid-cols-3 gap-1.5 text-xs">
@@ -406,10 +412,10 @@ export function RayonManagerSection({
                                         key={mode}
                                         type="button"
                                         onClick={() => createForm.setData('leader_mode', mode)}
-                                        className={`min-h-9 rounded-md px-2 font-medium ${
+                                        className={`min-h-11 rounded-lg px-2 font-medium transition-colors duration-150 sm:min-h-9 ${
                                             createForm.data.leader_mode === mode
-                                                ? 'bg-stone-900 text-white'
-                                                : 'bg-white text-stone-600'
+                                                ? 'bg-primary text-primary-foreground'
+                                                : 'bg-card text-muted-foreground'
                                         }`}
                                     >
                                         {mode === 'existing'
@@ -428,7 +434,7 @@ export function RayonManagerSection({
                                     onChange={(e) =>
                                         createForm.setData('existing_leader_id', e.target.value)
                                     }
-                                    className="flex h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                                 >
                                     <option value="">-- Pilih anggota wilayah ini --</option>
                                     {candidateLeaders.map((cand) => (
@@ -448,9 +454,9 @@ export function RayonManagerSection({
                                         onChange={(e) =>
                                             createForm.setData('new_leader_name', e.target.value)
                                         }
-                                        className="bg-white"
+                                        className="bg-card"
                                     />
-                                    <div className="grid grid-cols-2 gap-3">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <Input
                                             required
                                             placeholder="No. HP (0812...)"
@@ -458,7 +464,7 @@ export function RayonManagerSection({
                                             onChange={(e) =>
                                                 createForm.setData('new_leader_phone', e.target.value)
                                             }
-                                            className="bg-white"
+                                            className="bg-card"
                                         />
                                         <Input
                                             type="password"
@@ -468,7 +474,7 @@ export function RayonManagerSection({
                                             onChange={(e) =>
                                                 createForm.setData('new_leader_password', e.target.value)
                                             }
-                                            className="bg-white"
+                                            className="bg-card"
                                         />
                                     </div>
                                     <InputError message={createForm.errors.new_leader_phone} />
@@ -496,14 +502,14 @@ export function RayonManagerSection({
                         <DialogDescription>Perbarui info dan jadwal rayon.</DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleUpdate} className="space-y-4">
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <Input
                                 required
                                 value={editForm.data.code}
                                 onChange={(e) => editForm.setData('code', e.target.value)}
                             />
                             <Input
-                                className="col-span-2"
+                                className="sm:col-span-2"
                                 required
                                 value={editForm.data.name}
                                 onChange={(e) => editForm.setData('name', e.target.value)}
@@ -519,7 +525,7 @@ export function RayonManagerSection({
                             onChange={(e) =>
                                 editForm.setData('color_token', e.target.value as FcColorToken)
                             }
-                            className="flex h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
+                            className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                         >
                             {FC_COLOR_OPTIONS.map((opt) => (
                                 <option key={opt.value} value={opt.value}>
@@ -527,7 +533,7 @@ export function RayonManagerSection({
                                 </option>
                             ))}
                         </select>
-                        <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700">
+                        <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
                             <Checkbox
                                 checked={editForm.data.is_active}
                                 onCheckedChange={(checked) => editForm.setData('is_active', Boolean(checked))}
@@ -563,10 +569,10 @@ export function RayonManagerSection({
                                     key={mode}
                                     type="button"
                                     onClick={() => assignForm.setData('leader_mode', mode)}
-                                    className={`min-h-9 rounded-md font-medium ${
+                                    className={`min-h-11 rounded-lg font-medium transition-colors duration-150 sm:min-h-9 ${
                                         assignForm.data.leader_mode === mode
-                                            ? 'bg-stone-900 text-white'
-                                            : 'bg-stone-100 text-stone-600'
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'bg-secondary text-muted-foreground'
                                     }`}
                                 >
                                     {mode === 'existing' ? 'Pilih Member Eksisting' : 'Buat Akun Baru'}
@@ -581,7 +587,7 @@ export function RayonManagerSection({
                                 onChange={(e) =>
                                     assignForm.setData('existing_leader_id', e.target.value)
                                 }
-                                className="flex h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
+                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                             >
                                 <option value="">-- Pilih anggota --</option>
                                 {candidateLeaders.map((cand) => (

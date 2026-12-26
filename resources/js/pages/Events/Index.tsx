@@ -123,8 +123,8 @@ export default function EventsIndex({
                     title="Pusat Acara FC"
                     description={
                         canManageEvents
-                            ? 'Buat dan kelola pertemuan Rayon FC, catatan absensi, PIN feedback anonim, materi renungan, dan galeri dokumentasi.'
-                            : 'Lihat jadwal pertemuan mendatang, ringkasan renungan, dan dokumentasi acara Family Care Anda.'
+                            ? 'Kelola pertemuan Rayon FC, absensi, PIN feedback, dan dokumentasi'
+                            : 'Lihat jadwal pertemuan, ringkasan renungan, dan dokumentasi FC'
                     }
                     actions={
                         canManageEvents ? (
@@ -133,7 +133,7 @@ export default function EventsIndex({
                                     type="button"
                                     variant="outline"
                                     onClick={() => setTypesOpen(true)}
-                                    className="h-10 bg-white"
+                                    className="h-11 w-full rounded-lg bg-card sm:h-10 sm:w-auto"
                                 >
                                     <Settings2 className="h-4 w-4" />
                                     <span>Jenis Acara</span>
@@ -141,7 +141,7 @@ export default function EventsIndex({
                                 <Button
                                     type="button"
                                     onClick={() => setCreateOpen(true)}
-                                    className="h-10 bg-stone-900 text-white hover:bg-stone-800"
+                                    className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
                                 >
                                     <CalendarPlus className="h-4 w-4" />
                                     <span>Buat Acara</span>
@@ -152,15 +152,15 @@ export default function EventsIndex({
                 />
 
                 {/* Tabs + Filter */}
-                <div className="flex flex-col justify-between gap-4 border-b border-stone-200/80 pb-3 sm:flex-row sm:items-center">
-                    <div className="flex items-center gap-6">
+                <div className="space-y-4">
+                    <div className="no-scrollbar flex items-center gap-6 overflow-x-auto border-b border-border/80">
                         <button
                             type="button"
                             onClick={() => setTab('upcoming')}
-                            className={`text-sm transition-colors ${
+                            className={`-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-0.5 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 ${
                                 tab === 'upcoming'
-                                    ? 'font-medium text-stone-900 underline decoration-stone-900 decoration-2 underline-offset-[14px]'
-                                    : 'text-stone-500 hover:text-stone-800'
+                                    ? 'border-primary font-medium text-primary'
+                                    : 'border-transparent text-muted-foreground hover:text-ink'
                             }`}
                         >
                             Akan Datang ({upcomingEvents.length})
@@ -168,22 +168,22 @@ export default function EventsIndex({
                         <button
                             type="button"
                             onClick={() => setTab('done')}
-                            className={`text-sm transition-colors ${
+                            className={`-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-0.5 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 ${
                                 tab === 'done'
-                                    ? 'font-medium text-stone-900 underline decoration-stone-900 decoration-2 underline-offset-[14px]'
-                                    : 'text-stone-500 hover:text-stone-800'
+                                    ? 'border-primary font-medium text-primary'
+                                    : 'border-transparent text-muted-foreground hover:text-ink'
                             }`}
                         >
                             Arsip Done ({doneEvents.length})
                         </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
                         <select
                             aria-label="Filter jenis acara"
                             value={filters?.event_type_id ?? 'all'}
                             onChange={(e) => applyFilters({ event_type_id: e.target.value })}
-                            className="h-9 rounded-md bg-stone-100/80 px-3 text-xs text-stone-800 focus:outline-none"
+                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
                         >
                             <option value="all">Semua Jenis Acara</option>
                             {allEventTypes.map((t) => (
@@ -198,15 +198,15 @@ export default function EventsIndex({
                                 e.preventDefault();
                                 applyFilters({ search: searchInput });
                             }}
-                            className="flex flex-1 items-center gap-1.5 sm:w-56"
+                            className="flex w-full items-center gap-2 sm:w-64"
                         >
                             <div className="relative flex-1">
-                                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                 <input
                                     value={searchInput}
                                     onChange={(e) => setSearchInput(e.target.value)}
-                                    placeholder="Cari acara..."
-                                    className="h-9 w-full rounded-md bg-stone-100/80 pr-3 pl-8 text-base text-stone-800 placeholder:text-stone-400 focus:outline-none sm:text-sm"
+                                    placeholder="Cari acara"
+                                    className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:h-10 sm:text-sm"
                                 />
                             </div>
                         </form>
@@ -228,31 +228,31 @@ export default function EventsIndex({
                         }
                     />
                 ) : (
-                    <div className="divide-y divide-stone-200/70">
+                    <div className="divide-y divide-border/70">
                         {displayedEvents.map((ev) => {
                             const dotColor =
                                 ev.status === 'published'
                                     ? 'bg-emerald-500'
                                     : ev.status === 'draft'
                                       ? 'bg-amber-500'
-                                      : 'bg-stone-400';
+                                      : 'bg-muted-foreground';
 
                             return (
                                 <Link
                                     key={ev.id}
                                     href={route('events.show', ev.id)}
-                                    className="group flex flex-col gap-4 py-5 transition-colors hover:bg-stone-100/50 sm:flex-row sm:items-center sm:justify-between sm:px-2"
+                                    className="group flex flex-col gap-4 py-5 transition-colors duration-150 hover:bg-secondary/60 sm:flex-row sm:items-center sm:justify-between sm:px-2"
                                 >
                                     <div className="flex min-w-0 items-start gap-4">
                                         {ev.poster_url && (
                                             <img
                                                 src={ev.poster_url}
                                                 alt={ev.title}
-                                                className="h-16 w-16 shrink-0 rounded-md object-cover"
+                                                className="h-16 w-16 shrink-0 rounded-lg object-cover"
                                             />
                                         )}
                                         <div className="min-w-0 space-y-1">
-                                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-stone-500">
+                                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
                                                 <span className="inline-flex items-center gap-1.5">
                                                     <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
                                                     <span>{ev.status_label}</span>
@@ -262,25 +262,25 @@ export default function EventsIndex({
                                                 {canManageEvents && ev.is_pin_active && ev.feedback_pin && (
                                                     <>
                                                         <span aria-hidden="true">·</span>
-                                                        <span className="font-mono font-semibold text-indigo-700">
+                                                        <span className="font-mono font-semibold tabular-nums text-primary">
                                                             PIN {ev.feedback_pin}
                                                         </span>
                                                     </>
                                                 )}
                                             </div>
 
-                                            <h3 className="font-heading text-base font-semibold text-stone-900 group-hover:text-indigo-700">
+                                            <h3 className="font-heading text-base font-semibold text-ink group-hover:text-primary">
                                                 {ev.title}
                                             </h3>
 
-                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
-                                                <span className="inline-flex items-center gap-1 font-mono">
-                                                    <Clock className="h-3.5 w-3.5 text-stone-400" />
+                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                                <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                                                    <Clock className="h-4 w-4 text-muted-foreground" />
                                                     {ev.event_date_formatted}
                                                 </span>
                                                 {ev.location && (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <MapPin className="h-3.5 w-3.5 text-stone-400" />
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        <MapPin className="h-4 w-4 text-muted-foreground" />
                                                         {ev.location}
                                                     </span>
                                                 )}
@@ -289,18 +289,18 @@ export default function EventsIndex({
                                     </div>
 
                                     <div className="flex items-center justify-between gap-4 sm:justify-end">
-                                        <div className="flex items-center gap-4 font-mono text-xs text-stone-500">
-                                            <span className="inline-flex items-center gap-1">
-                                                <Users className="h-3.5 w-3.5 text-stone-400" />
+                                        <div className="flex items-center gap-4 font-mono text-xs tabular-nums text-muted-foreground">
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <Users className="h-4 w-4 text-muted-foreground" />
                                                 {ev.present_count}
                                             </span>
                                             {canManageEvents && ev.feedbacks_count > 0 && (
-                                                <span className="text-stone-500">
+                                                <span className="text-muted-foreground">
                                                     {ev.feedbacks_count} masukan
                                                 </span>
                                             )}
                                         </div>
-                                        <ArrowRight className="h-4 w-4 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-stone-900" />
+                                        <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary" />
                                     </div>
                                 </Link>
                             );
@@ -341,7 +341,7 @@ export default function EventsIndex({
                                     required
                                     value={createForm.data.event_type_id}
                                     onChange={(e) => createForm.setData('event_type_id', e.target.value)}
-                                    className="flex h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-base sm:h-9 sm:text-sm"
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                                 >
                                     {activeEventTypes.map((t) => (
                                         <option key={t.id} value={t.id}>
@@ -357,7 +357,7 @@ export default function EventsIndex({
                                     id="ev-status"
                                     value={createForm.data.status}
                                     onChange={(e) => createForm.setData('status', e.target.value)}
-                                    className="flex h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-base sm:h-9 sm:text-sm"
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                                 >
                                     <option value="published">Published</option>
                                     <option value="draft">Draft</option>
@@ -413,7 +413,7 @@ export default function EventsIndex({
                                 rows={3}
                                 value={createForm.data.description}
                                 onChange={(e) => createForm.setData('description', e.target.value)}
-                                className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-base focus:outline-none sm:text-sm"
+                                className="w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none sm:text-sm"
                             />
                         </div>
 
@@ -466,15 +466,15 @@ export default function EventsIndex({
                         </Button>
                     </form>
 
-                    <div className="divide-y divide-stone-200/70 border-t border-stone-200/70">
+                    <div className="divide-y divide-border/70 border-t border-border/70">
                         {allEventTypes.map((type) => (
                             <div
                                 key={type.id}
                                 className="flex items-center justify-between py-2.5 text-sm"
                             >
                                 <div>
-                                    <span className="font-medium text-stone-800">{type.name}</span>
-                                    <span className="ml-2 font-mono text-xs text-stone-400">
+                                    <span className="font-medium text-ink">{type.name}</span>
+                                    <span className="ml-2 font-mono text-xs tabular-nums text-muted-foreground">
                                         ({type.events_count ?? 0} acara)
                                     </span>
                                 </div>
@@ -489,7 +489,7 @@ export default function EventsIndex({
                                             { preserveScroll: true },
                                         )
                                     }
-                                    className="text-xs text-stone-500"
+                                    className="text-xs text-muted-foreground"
                                 >
                                     {type.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                                 </Button>

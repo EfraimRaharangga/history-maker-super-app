@@ -116,8 +116,8 @@ export function ManageEventTab({
     return (
         <div className="space-y-10">
             {isLocked && (
-                <div className="flex items-start gap-2.5 rounded-lg bg-stone-100/80 px-4 py-3 text-xs text-stone-600">
-                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-500" />
+                <div className="flex items-start gap-2.5 rounded-xl bg-secondary px-4 py-3 text-xs text-muted-foreground">
+                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                     <span>
                         Acara sudah berstatus <strong>Done</strong> dan terkunci permanen. Perubahan detail, foto, maupun penghapusan tidak lagi diizinkan.
                     </span>
@@ -134,7 +134,7 @@ export function ManageEventTab({
                             disabled={isLocked}
                             value={form.data.title}
                             onChange={(e) => form.setData('title', e.target.value)}
-                            className="bg-white text-base sm:text-sm"
+                            className="bg-card text-base sm:text-sm"
                         />
                     </div>
 
@@ -145,7 +145,7 @@ export function ManageEventTab({
                             disabled={isLocked}
                             value={form.data.event_type_id}
                             onChange={(e) => form.setData('event_type_id', e.target.value)}
-                            className="flex h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-base disabled:opacity-60 sm:h-9 sm:text-sm"
+                            className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground disabled:opacity-60 sm:h-10 sm:text-sm"
                         >
                             {eventTypes.map((t) => (
                                 <option key={t.id} value={t.id}>
@@ -164,7 +164,7 @@ export function ManageEventTab({
                             onChange={(e) =>
                                 form.setData('status', e.target.value as EventDetailData['status'])
                             }
-                            className="flex h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-base disabled:opacity-60 sm:h-9 sm:text-sm"
+                            className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground disabled:opacity-60 sm:h-10 sm:text-sm"
                         >
                             <option value="draft">Draft</option>
                             <option value="published">Published</option>
@@ -181,7 +181,7 @@ export function ManageEventTab({
                             disabled={isLocked}
                             value={form.data.scheduled_at}
                             onChange={(e) => form.setData('scheduled_at', e.target.value)}
-                            className="bg-white text-base sm:text-sm"
+                            className="bg-card text-base sm:text-sm"
                         />
                     </div>
 
@@ -192,7 +192,7 @@ export function ManageEventTab({
                             disabled={isLocked}
                             value={form.data.location}
                             onChange={(e) => form.setData('location', e.target.value)}
-                            className="bg-white text-base sm:text-sm"
+                            className="bg-card text-base sm:text-sm"
                         />
                     </div>
                 </div>
@@ -205,12 +205,12 @@ export function ManageEventTab({
                         disabled={isLocked}
                         value={form.data.description}
                         onChange={(e) => form.setData('description', e.target.value)}
-                        className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-base disabled:opacity-60 sm:text-sm"
+                        className="w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground disabled:opacity-60 sm:text-sm"
                     />
                 </div>
 
-                <div className="space-y-3 rounded-lg bg-stone-100/70 p-4">
-                    <h4 className="font-heading text-sm font-semibold text-stone-900">
+                <div className="space-y-3 rounded-xl bg-secondary/85 p-4">
+                    <h4 className="font-heading text-sm font-semibold text-ink">
                         Catatan Renungan / Firman (Tampil ke Member FC)
                     </h4>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -221,7 +221,7 @@ export function ManageEventTab({
                                 disabled={isLocked}
                                 value={form.data.devotion_title}
                                 onChange={(e) => form.setData('devotion_title', e.target.value)}
-                                className="bg-white text-base sm:text-sm"
+                                className="bg-card text-base sm:text-sm"
                             />
                         </div>
                         <div className="space-y-1.5">
@@ -232,7 +232,7 @@ export function ManageEventTab({
                                 value={form.data.devotion_verses_text}
                                 onChange={(e) => form.setData('devotion_verses_text', e.target.value)}
                                 placeholder="Yohanes 15:5, Kolose 2:7"
-                                className="bg-white text-base sm:text-sm"
+                                className="bg-card text-base sm:text-sm"
                             />
                         </div>
                     </div>
@@ -244,7 +244,7 @@ export function ManageEventTab({
                             disabled={isLocked}
                             value={form.data.devotion_content}
                             onChange={(e) => form.setData('devotion_content', e.target.value)}
-                            className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-base disabled:opacity-60 sm:text-sm"
+                            className="w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground disabled:opacity-60 sm:text-sm"
                         />
                     </div>
                 </div>
@@ -259,7 +259,7 @@ export function ManageEventTab({
                             value={form.data.gdrive_archive_url}
                             onChange={(e) => form.setData('gdrive_archive_url', e.target.value)}
                             placeholder="https://drive.google.com/..."
-                            className="bg-white text-base sm:text-sm"
+                            className="bg-card text-base sm:text-sm"
                         />
                     </div>
                     <div className="space-y-1.5">
@@ -270,16 +270,16 @@ export function ManageEventTab({
                             accept="image/*"
                             disabled={isLocked}
                             onChange={(e) => form.setData('poster', e.target.files?.[0] ?? null)}
-                            className="bg-white"
+                            className="bg-card"
                         />
                     </div>
                 </div>
 
                 {!isLocked && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200/80 pt-4">
+                    <div className="flex flex-col gap-3 border-t border-border/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
                         <Button
                             type="submit"
-                            className="h-10 bg-stone-900 text-white hover:bg-stone-800"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
                         >
                             <Save className="h-4 w-4" />
                             <span>Simpan Perubahan Acara</span>
@@ -289,7 +289,7 @@ export function ManageEventTab({
                             type="button"
                             variant="ghost"
                             onClick={handleDeleteEvent}
-                            className="text-rose-600 hover:bg-rose-50"
+                            className="h-11 w-full rounded-lg text-rose-600 hover:bg-rose-50 sm:h-10 sm:w-auto"
                         >
                             <Trash2 className="h-4 w-4" />
                             <span>Hapus Acara</span>
@@ -299,12 +299,12 @@ export function ManageEventTab({
             </form>
 
             {/* Highlight Photos (Published events only, max 4) */}
-            <section className="space-y-4 border-t border-stone-200/80 pt-6">
+            <section className="space-y-4 border-t border-border/80 pt-6">
                 <div>
-                    <h4 className="font-heading text-base font-semibold text-stone-900">
+                    <h4 className="font-heading text-base font-semibold text-ink">
                         Galeri Highlight ({event.photos.length}/{maxHighlightPhotos})
                     </h4>
-                    <p className="text-xs text-stone-500">
+                    <p className="text-xs text-muted-foreground">
                         Foto otomatis dikompresi server-side menjadi &lt; 300KB. Unggah foto dokumentasi selagi acara berstatus Published sebelum menandai Done.
                     </p>
                 </div>
@@ -320,7 +320,7 @@ export function ManageEventTab({
                                 onChange={(e) =>
                                     photoForm.setData('photos', Array.from(e.target.files ?? []))
                                 }
-                                className="max-w-sm bg-white"
+                                className="max-w-sm bg-card"
                             />
                             <Button type="submit" size="sm" disabled={photoForm.processing}>
                                 <ImagePlus className="h-4 w-4" />
@@ -351,10 +351,10 @@ export function ManageEventTab({
                                                 { preserveScroll: true },
                                             )
                                         }
-                                        className="absolute top-2 right-2 rounded-md bg-stone-900/80 p-1.5 text-white opacity-90 hover:bg-rose-600"
+                                        className="absolute top-2 right-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#23192D]/85 text-white hover:bg-rose-600"
                                         title="Hapus foto"
                                     >
-                                        <Trash2 className="h-3.5 w-3.5" />
+                                        <Trash2 className="h-4 w-4" />
                                     </button>
                                 )}
                             </div>
@@ -383,7 +383,7 @@ export function ManageEventTab({
                         <Button
                             type="button"
                             onClick={submitUpdate}
-                            className="bg-stone-900 text-white hover:bg-stone-800"
+                            className="bg-primary text-primary-foreground hover:bg-[#6534C4]"
                         >
                             Ya, Kunci &amp; Tandai Done
                         </Button>

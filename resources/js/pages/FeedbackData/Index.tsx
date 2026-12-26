@@ -123,33 +123,33 @@ export default function FeedbackDataIndex({
                 <PageHeader
                     eyebrow={familyCareName}
                     title="Evaluasi & Feedback Anonim"
-                    description="Kelola PIN 4-digit acara aktif dan olah masukan anonim anggota secara terpisah per dimensi."
+                    description="Kelola PIN 4-digit dan olah masukan anonim per dimensi"
                     actions={<ViewModeToggle value={viewMode} onChange={setViewMode} />}
                 />
 
                 {/* Unboxed KPI Strip */}
-                <section className="grid grid-cols-2 gap-y-5 border-y border-stone-200/80 py-5 sm:grid-cols-4 sm:divide-x sm:divide-stone-200/80 sm:gap-y-0">
+                <section className="grid grid-cols-2 gap-x-4 gap-y-5 border-y border-border/80 py-5 sm:grid-cols-4 sm:gap-x-0 sm:gap-y-0 sm:divide-x sm:divide-border/80">
                     <div className="sm:pr-5">
-                        <div className="text-xs text-stone-500">Total Masukan</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold text-stone-900">
+                        <div className="text-xs text-muted-foreground">Total Masukan</div>
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-ink">
                             {kpis?.total_feedbacks ?? 0}
                         </div>
                     </div>
                     <div className="sm:px-5">
-                        <div className="text-xs text-stone-500">Belum Dibahas</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold text-amber-700">
+                        <div className="text-xs text-muted-foreground">Belum Dibahas</div>
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-amber-700">
                             {kpis?.unreviewed_count ?? 0}
                         </div>
                     </div>
                     <div className="sm:px-5">
-                        <div className="text-xs text-stone-500">Saran &amp; Kritik</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold text-stone-900">
+                        <div className="text-xs text-muted-foreground">Saran &amp; Kritik</div>
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-ink">
                             {kpis?.critique_count ?? 0}
                         </div>
                     </div>
                     <div className="sm:pl-5">
-                        <div className="text-xs text-stone-500">Prayer &amp; Care</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold text-indigo-700">
+                        <div className="text-xs text-muted-foreground">Prayer &amp; Care</div>
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-primary">
                             {kpis?.prayer_care_count ?? 0}
                         </div>
                     </div>
@@ -158,7 +158,7 @@ export default function FeedbackDataIndex({
                 {/* Horizontal Distribution Breakdowns */}
                 <section className="grid grid-cols-1 gap-8 md:grid-cols-2">
                     <div className="space-y-3">
-                        <h2 className="font-heading text-sm font-semibold text-stone-900">
+                        <h2 className="font-heading text-sm font-semibold text-ink">
                             Distribusi Pemahaman Firman
                         </h2>
                         <div className="space-y-2.5">
@@ -167,14 +167,14 @@ export default function FeedbackDataIndex({
                                 return (
                                     <div key={item.value} className="space-y-1">
                                         <div className="flex items-center justify-between text-xs">
-                                            <span className="text-stone-700">{item.label}</span>
-                                            <span className="font-mono text-stone-500">
+                                            <span className="text-foreground">{item.label}</span>
+                                            <span className="font-mono tabular-nums text-muted-foreground">
                                                 {item.count} ({pct}%)
                                             </span>
                                         </div>
-                                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200/70">
+                                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5D9CC]/75">
                                             <div
-                                                className="h-full rounded-full bg-indigo-600 transition-all"
+                                                className="h-full rounded-full bg-primary transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                                 style={{ width: `${pct}%` }}
                                             />
                                         </div>
@@ -185,7 +185,7 @@ export default function FeedbackDataIndex({
                     </div>
 
                     <div className="space-y-3">
-                        <h2 className="font-heading text-sm font-semibold text-stone-900">
+                        <h2 className="font-heading text-sm font-semibold text-ink">
                             Distribusi Suasana &amp; Penerimaan
                         </h2>
                         <div className="space-y-2.5">
@@ -194,14 +194,14 @@ export default function FeedbackDataIndex({
                                 return (
                                     <div key={item.value} className="space-y-1">
                                         <div className="flex items-center justify-between text-xs">
-                                            <span className="text-stone-700">{item.label}</span>
-                                            <span className="font-mono text-stone-500">
+                                            <span className="text-foreground">{item.label}</span>
+                                            <span className="font-mono tabular-nums text-muted-foreground">
                                                 {item.count} ({pct}%)
                                             </span>
                                         </div>
-                                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200/70">
+                                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5D9CC]/75">
                                             <div
-                                                className="h-full rounded-full bg-emerald-600 transition-all"
+                                                className="h-full rounded-full bg-emerald-600 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                                 style={{ width: `${pct}%` }}
                                             />
                                         </div>
@@ -213,25 +213,25 @@ export default function FeedbackDataIndex({
                 </section>
 
                 {/* Ready for Feedback Section (Before Dimension Tabs & List) */}
-                <section className="space-y-3 rounded-lg bg-stone-100/80 p-4 sm:p-5">
+                <section className="space-y-3 rounded-xl bg-secondary/85 p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                            <KeyRound className="h-4 w-4 text-indigo-600" />
-                            <h2 className="font-heading text-sm font-semibold text-stone-900">
+                            <KeyRound className="h-4 w-4 text-primary" />
+                            <h2 className="font-heading text-sm font-semibold tabular-nums text-ink">
                                 Event Siap Feedback ({readyEvents.length})
                             </h2>
                         </div>
-                        <span className="text-xs text-stone-500">
-                            Klik acara untuk mengelola PIN &amp; feedback acara tersebut
+                        <span className="text-xs text-muted-foreground">
+                            Pilih acara untuk mengelola PIN &amp; feedback
                         </span>
                     </div>
 
                     {readyEvents.length === 0 ? (
-                        <p className="rounded-md bg-white px-4 py-4 text-xs text-stone-500">
+                        <p className="rounded-lg bg-card px-4 py-4 text-xs text-muted-foreground">
                             Belum ada acara berstatus <strong>Published</strong> yang membuka feedback.
                         </p>
                     ) : (
-                        <div className="divide-y divide-stone-200/70 rounded-lg bg-white">
+                        <div className="divide-y divide-border/70 rounded-lg bg-card">
                             {readyEvents.map((ev) => (
                                 <div
                                     key={ev.id}
@@ -241,7 +241,7 @@ export default function FeedbackDataIndex({
                                         href={ev.feedback_tab_url}
                                         className="group min-w-0 flex-1"
                                     >
-                                        <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                             <span
                                                 className={`h-1.5 w-1.5 rounded-full ${
                                                     ev.is_pin_active ? 'bg-emerald-500' : 'bg-amber-500'
@@ -249,21 +249,21 @@ export default function FeedbackDataIndex({
                                             />
                                             <span>{ev.event_type_name}</span>
                                             <span>·</span>
-                                            <span className="font-mono">{ev.event_date_formatted}</span>
+                                            <span className="font-mono tabular-nums">{ev.event_date_formatted}</span>
                                         </div>
-                                        <div className="mt-0.5 truncate font-heading text-sm font-semibold text-stone-900 group-hover:text-indigo-700">
+                                        <div className="mt-0.5 truncate font-heading text-sm font-semibold text-ink group-hover:text-primary">
                                             {ev.title}
                                         </div>
                                     </Link>
 
                                     <div className="flex flex-wrap items-center gap-3">
-                                        <span className="rounded bg-stone-100 px-2.5 py-1 font-mono text-xs font-semibold text-indigo-700">
+                                        <span className="rounded-md bg-accent px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-primary">
                                             PIN:{' '}
                                             {ev.is_pin_active && ev.feedback_pin
                                                 ? ev.feedback_pin
                                                 : 'Nonaktif'}
                                         </span>
-                                        <span className="font-mono text-xs text-stone-500">
+                                        <span className="font-mono text-xs tabular-nums text-muted-foreground">
                                             {ev.feedbacks_count} masuk
                                         </span>
                                         {ev.is_pin_active && ev.guest_portal_url && (
@@ -271,18 +271,18 @@ export default function FeedbackDataIndex({
                                                 href={ev.guest_portal_url}
                                                 target="_blank"
                                                 rel="noreferrer"
-                                                className="inline-flex items-center gap-1 text-xs font-medium text-stone-500 hover:text-stone-900"
+                                                className="inline-flex min-h-10 items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-ink sm:min-h-0"
                                             >
-                                                <ExternalLink className="h-3.5 w-3.5" />
+                                                <ExternalLink className="h-4 w-4" />
                                                 <span>Portal</span>
                                             </a>
                                         )}
                                         <Link
                                             href={ev.feedback_tab_url}
-                                            className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-900"
+                                            className="inline-flex min-h-10 items-center gap-1 text-xs font-medium text-primary hover:text-accent-foreground sm:min-h-0"
                                         >
                                             <span>Kelola Feedback</span>
-                                            <ArrowRight className="h-3.5 w-3.5" />
+                                            <ArrowRight className="h-4 w-4" />
                                         </Link>
                                     </div>
                                 </div>
@@ -291,18 +291,18 @@ export default function FeedbackDataIndex({
                     )}
                 </section>
 
-                {/* Dimension Underline Tabs */}
+                {/* Dimension Border-Bottom Tabs */}
                 <div className="space-y-4">
-                    <div className="flex items-center gap-5 overflow-x-auto border-b border-stone-200/80 pb-3">
+                    <div className="no-scrollbar flex items-center gap-6 overflow-x-auto border-b border-border/80">
                         {dimensionTabs.map((tab) => (
                             <button
                                 key={tab.key}
                                 type="button"
                                 onClick={() => applyFilters({ dimension: tab.key })}
-                                className={`text-sm whitespace-nowrap transition-colors ${
+                                className={`-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-0.5 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 ${
                                     activeDimension === tab.key
-                                        ? 'font-medium text-stone-900 underline decoration-stone-900 decoration-2 underline-offset-[14px]'
-                                        : 'text-stone-500 hover:text-stone-800'
+                                        ? 'border-primary font-medium text-primary'
+                                        : 'border-transparent text-muted-foreground hover:text-ink'
                                 }`}
                             >
                                 {tab.label}
@@ -311,13 +311,13 @@ export default function FeedbackDataIndex({
                     </div>
 
                     {/* Sub-Filter Bar */}
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-                        <div className="md:col-span-3">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
+                        <div className="lg:col-span-3">
                             <select
                                 aria-label="Filter acara"
                                 value={filters?.event_id ?? 'all'}
                                 onChange={(e) => applyFilters({ event_id: e.target.value })}
-                                className="h-9 w-full rounded-md bg-stone-100/80 px-3 text-xs text-stone-800"
+                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground sm:h-10 sm:text-sm"
                             >
                                 <option value="all">Semua Acara ({events.length})</option>
                                 {events.map((ev) => (
@@ -328,14 +328,14 @@ export default function FeedbackDataIndex({
                             </select>
                         </div>
 
-                        <div className="md:col-span-2">
+                        <div className="lg:col-span-2">
                             <select
                                 aria-label="Filter pemahaman firman"
                                 value={filters?.word_understanding ?? 'all'}
                                 onChange={(e) =>
                                     applyFilters({ word_understanding: e.target.value })
                                 }
-                                className="h-9 w-full rounded-md bg-stone-100/80 px-3 text-xs text-stone-800"
+                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground sm:h-10 sm:text-sm"
                             >
                                 <option value="all">Semua Firman</option>
                                 {wordOptions.map((o) => (
@@ -346,14 +346,14 @@ export default function FeedbackDataIndex({
                             </select>
                         </div>
 
-                        <div className="md:col-span-2">
+                        <div className="lg:col-span-2">
                             <select
                                 aria-label="Filter penerimaan"
                                 value={filters?.atmosphere_feeling ?? 'all'}
                                 onChange={(e) =>
                                     applyFilters({ atmosphere_feeling: e.target.value })
                                 }
-                                className="h-9 w-full rounded-md bg-stone-100/80 px-3 text-xs text-stone-800"
+                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground sm:h-10 sm:text-sm"
                             >
                                 <option value="all">Semua Perasaan</option>
                                 {atmosphereOptions.map((o) => (
@@ -364,12 +364,12 @@ export default function FeedbackDataIndex({
                             </select>
                         </div>
 
-                        <div className="md:col-span-2">
+                        <div className="lg:col-span-2">
                             <select
                                 aria-label="Filter status"
                                 value={filters?.review_status ?? 'all'}
                                 onChange={(e) => applyFilters({ review_status: e.target.value })}
-                                className="h-9 w-full rounded-md bg-stone-100/80 px-3 text-xs text-stone-800"
+                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground sm:h-10 sm:text-sm"
                             >
                                 <option value="all">Semua Status</option>
                                 <option value="unreviewed">Belum Dibahas</option>
@@ -377,28 +377,28 @@ export default function FeedbackDataIndex({
                             </select>
                         </div>
 
-                        <div className="md:col-span-3">
+                        <div className="sm:col-span-2 lg:col-span-3">
                             <form
                                 onSubmit={(e) => {
                                     e.preventDefault();
                                     applyFilters({ search: searchInput });
                                 }}
-                                className="flex gap-1.5"
+                                className="flex gap-2"
                             >
                                 <div className="relative flex-1">
-                                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                     <input
                                         value={searchInput}
                                         onChange={(e) => setSearchInput(e.target.value)}
-                                        placeholder="Cari teks..."
-                                        className="h-9 w-full rounded-md bg-stone-100/80 pr-3 pl-8 text-base text-stone-800 placeholder:text-stone-400 focus:outline-none sm:text-sm"
+                                        placeholder="Cari teks"
+                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:h-10 sm:text-sm"
                                     />
                                 </div>
                                 <Button
                                     type="submit"
                                     variant="ghost"
                                     size="sm"
-                                    className="h-9 text-stone-600"
+                                    className="h-11 rounded-lg text-muted-foreground sm:h-10"
                                 >
                                     Cari
                                 </Button>
@@ -414,16 +414,16 @@ export default function FeedbackDataIndex({
                         description="Bagikan PIN 4-digit dari section Event Siap Feedback di atas agar peserta dapat mengirim masukan anonim."
                     />
                 ) : viewMode === 'cards' ? (
-                    <div className="divide-y divide-stone-200/70">
+                    <div className="divide-y divide-border/70">
                         {feedbacks.map((item) => (
                             <article key={item.id} className="space-y-4 py-5">
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className="font-medium text-stone-900">
+                                        <span className="font-medium text-ink">
                                             {item.event_title}
                                         </span>
                                         <span>·</span>
-                                        <span>{item.event_date}</span>
+                                        <span className="tabular-nums">{item.event_date}</span>
                                     </div>
                                     <div className="flex items-center gap-3">
                                         <span className="inline-flex items-center gap-1.5">
@@ -434,19 +434,19 @@ export default function FeedbackDataIndex({
                                             />
                                             {item.is_reviewed ? 'Sudah Dievaluasi' : 'Belum Dibahas'}
                                         </span>
-                                        <span className="text-stone-400">{item.created_at_human}</span>
+                                        <span className="text-muted-foreground">{item.created_at_human}</span>
                                     </div>
                                 </div>
 
                                 {(activeDimension === 'all' || activeDimension === 'word') && (
                                     <div className="space-y-1">
-                                        <div className="text-[11px] font-medium tracking-wide text-stone-400 uppercase">
+                                        <div className="text-xs font-medium text-muted-foreground">
                                             Firman &amp; Pengajaran ·{' '}
-                                            <span className="text-stone-800 normal-case">
+                                            <span className="text-foreground">
                                                 {item.word_understanding_label}
                                             </span>
                                         </div>
-                                        <p className="text-sm leading-relaxed text-stone-800">
+                                        <p className="text-sm leading-relaxed text-foreground">
                                             {item.word_explanation ?? '-'}
                                         </p>
                                     </div>
@@ -454,13 +454,13 @@ export default function FeedbackDataIndex({
 
                                 {(activeDimension === 'all' || activeDimension === 'atmosphere') && (
                                     <div className="space-y-1">
-                                        <div className="text-[11px] font-medium tracking-wide text-stone-400 uppercase">
+                                        <div className="text-xs font-medium text-muted-foreground">
                                             Penerimaan ·{' '}
-                                            <span className="text-stone-800 normal-case">
+                                            <span className="text-foreground">
                                                 {item.atmosphere_feeling_label}
                                             </span>
                                         </div>
-                                        <p className="text-sm leading-relaxed text-stone-800">
+                                        <p className="text-sm leading-relaxed text-foreground">
                                             {item.atmosphere_explanation ?? '-'}
                                         </p>
                                     </div>
@@ -469,10 +469,10 @@ export default function FeedbackDataIndex({
                                 {(activeDimension === 'all' || activeDimension === 'critique') &&
                                     item.suggestion_critique && (
                                         <div className="space-y-1">
-                                            <div className="text-[11px] font-medium tracking-wide text-stone-400 uppercase">
+                                            <div className="text-xs font-medium text-muted-foreground">
                                                 Saran &amp; Kritik
                                             </div>
-                                            <p className="text-sm leading-relaxed text-stone-800">
+                                            <p className="text-sm leading-relaxed text-foreground">
                                                 {item.suggestion_critique}
                                             </p>
                                         </div>
@@ -480,17 +480,17 @@ export default function FeedbackDataIndex({
 
                                 {(activeDimension === 'all' || activeDimension === 'prayer') &&
                                     item.needs_prayer_care && (
-                                        <div className="space-y-1.5 rounded-lg bg-indigo-50/70 px-4 py-3 text-xs text-indigo-900">
-                                            <div className="flex items-center gap-1.5 font-medium text-indigo-700">
-                                                <HeartHandshake className="h-3.5 w-3.5" />
+                                        <div className="space-y-1.5 rounded-xl border border-lavender/60 bg-accent px-4 py-3 text-xs text-accent-foreground">
+                                            <div className="flex items-center gap-1.5 font-medium text-primary">
+                                                <HeartHandshake className="h-4 w-4" />
                                                 <span>Permohonan Doa / Prayer &amp; Care</span>
                                             </div>
                                             {item.prayer_request && (
-                                                <p className="text-sm leading-relaxed text-indigo-950">
+                                                <p className="text-sm leading-relaxed text-ink">
                                                     {item.prayer_request}
                                                 </p>
                                             )}
-                                            <div className="flex flex-wrap gap-x-4 text-indigo-800/80">
+                                            <div className="flex flex-wrap gap-x-4 text-accent-foreground/80">
                                                 <span>Nama: {item.contact_name || 'Anonim'}</span>
                                                 <span>Kontak: {item.contact_info || '-'}</span>
                                             </div>
@@ -501,9 +501,9 @@ export default function FeedbackDataIndex({
                                     type="button"
                                     disabled={togglingId === item.id}
                                     onClick={() => handleToggleReview(item.id)}
-                                    className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900"
+                                    className="-ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-primary"
                                 >
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    <CheckCircle2 className="h-4 w-4" />
                                     <span>
                                         {item.is_reviewed
                                             ? 'Tandai Belum Dibahas'
@@ -517,7 +517,7 @@ export default function FeedbackDataIndex({
                     <div className="overflow-x-auto">
                         <table className="w-full border-collapse text-left text-sm">
                             <thead>
-                                <tr className="border-b border-stone-200 text-xs font-medium text-stone-400">
+                                <tr className="border-b border-border text-xs font-medium text-muted-foreground">
                                     <th className="py-3 pr-4 font-medium">Acara</th>
                                     <th className="px-3 py-3 font-medium">Firman</th>
                                     <th className="px-3 py-3 font-medium">Penerimaan</th>
@@ -526,49 +526,49 @@ export default function FeedbackDataIndex({
                                     <th className="py-3 pl-3 text-right font-medium">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-stone-200/70">
+                            <tbody className="divide-y divide-border/70">
                                 {feedbacks.map((item) => (
-                                    <tr key={item.id} className="hover:bg-stone-100/50">
+                                    <tr key={item.id} className="hover:bg-secondary/60">
                                         <td className="py-3.5 pr-4 align-top">
-                                            <div className="font-medium text-stone-900">
+                                            <div className="font-medium text-ink">
                                                 {item.event_title}
                                             </div>
-                                            <div className="text-xs text-stone-400">
+                                            <div className="text-xs tabular-nums text-muted-foreground">
                                                 {item.event_date}
                                             </div>
                                         </td>
                                         <td className="max-w-xs px-3 py-3.5 align-top">
-                                            <div className="text-xs font-medium text-stone-800">
+                                            <div className="text-xs font-medium text-foreground">
                                                 {item.word_understanding_label}
                                             </div>
-                                            <div className="mt-0.5 line-clamp-2 text-xs text-stone-500">
+                                            <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                                                 {item.word_explanation ?? '-'}
                                             </div>
                                         </td>
                                         <td className="max-w-xs px-3 py-3.5 align-top">
-                                            <div className="text-xs font-medium text-stone-800">
+                                            <div className="text-xs font-medium text-foreground">
                                                 {item.atmosphere_feeling_label}
                                             </div>
-                                            <div className="mt-0.5 line-clamp-2 text-xs text-stone-500">
+                                            <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                                                 {item.atmosphere_explanation ?? '-'}
                                             </div>
                                         </td>
-                                        <td className="max-w-xs px-3 py-3.5 align-top text-xs text-stone-700">
+                                        <td className="max-w-xs px-3 py-3.5 align-top text-xs text-foreground">
                                             {item.suggestion_critique && (
                                                 <div className="line-clamp-2">
                                                     {item.suggestion_critique}
                                                 </div>
                                             )}
                                             {item.needs_prayer_care && (
-                                                <div className="mt-1 font-medium text-indigo-700">
+                                                <div className="mt-1 font-medium text-primary">
                                                     Doa: {item.prayer_request ?? 'Ada permintaan doa'}
                                                 </div>
                                             )}
                                             {!item.suggestion_critique && !item.needs_prayer_care && (
-                                                <span className="text-stone-400">-</span>
+                                                <span className="text-muted-foreground/50">-</span>
                                             )}
                                         </td>
-                                        <td className="px-3 py-3.5 align-top text-xs text-stone-600">
+                                        <td className="px-3 py-3.5 align-top text-xs text-muted-foreground">
                                             {item.is_reviewed ? 'Dievaluasi' : 'Belum Dibahas'}
                                         </td>
                                         <td className="py-3.5 pl-3 text-right align-top">

@@ -70,9 +70,9 @@ Never violate the following rules when modifying or adding features:
 ## 3. UI, Mobile-First & Anti-AI-Slop Guardrails
 
 Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimum:
-- **Mobile-First:** Design every view for `375px` mobile screens first (tap targets `>= 44px`, bottom navigation bar `< md`, `text-base sm:text-sm` inputs, compact calendar dot-grid + agenda panel on mobile).
-- **Calm Editorial Warm Neutral:** `#FCFCFA` alabaster canvas, `#F5F5F4` soft tonal surfaces, `#E7E5E4` hairline dividers, `#1C1917` charcoal ink, muted `#4F46E5` indigo focus accent.
-- **Anti-AI-Slop:** Avoid nested bordered card grids, neon gradients, glassmorphism, rainbow badge spam, and decorative clutter. Prefer unboxed horizontal KPI strips, 6px status dots, underline tabs, and borderless editorial tables.
+- **Mobile-First (Figma Methodology):** Design every view for `375px` mobile screens first (`>= 44px` touch targets, bottom nav `< md`, `text-base sm:text-sm` inputs, mobile card list on `/members`, sticky opaque first column on `/attendance` matrix, horizontal scroll `border-b-2` tabs, 1-column stacked modals with `max-h-[90dvh]`, and full-width mobile filters).
+- **Balanced Editorial Violet Palette (3 WCAG AA Text Roles):** `#FFFBF5` warm cream canvas, `#F7EFE5` warm sand surfaces, `#E5D9CC` hairline dividers, `#C3ACD0` soft lavender accents, `#7743DB` royal violet primary, and 3 text roles (`#23192D` headings, `#42354F` body, `#685B75` muted/meta).
+- **Anti-AI-Slop (`/unslop` Craft Contract):** Avoid nested bordered card grids, neon gradients, glassmorphism, rainbow badge spam, `UPPERCASE` wide-tracked labels, `< 12px` text, `font-bold` on PINs, `transition-all`, and twin 50/50 bar charts. Prefer unboxed horizontal KPI strips with `tabular-nums`, `6px` status dots, nested radii (`rounded-xl` / `rounded-lg` / `rounded-md`), sentence-case labels, uniform `16px`/`20px` `lucide-react` icons, and borderless editorial tables.
 - **No "Co-Leader" / "Wakil Leader" Labels:** Always use equal leadership titles (`Leader Wilayah FC`, `Leader Rayon FC`).
 - **Zero-Emoji Rule:** NEVER place Unicode emojis in `app/`, `resources/js/`, `database/`, or `tests/`. Use `lucide-react` icons exclusively.
 - **Indonesian User-Facing Copy (Strict English Status Labels):** User-facing UI labels, headings, validation messages, and empty states use warm Indonesian. Event statuses are strictly `Draft`, `Published`, `Done` (no parenthetical descriptions). Keep code identifiers, comments, tests, and technical docs in English.

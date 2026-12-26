@@ -83,15 +83,15 @@ export default function EventShow({
             <div className="space-y-6">
                 <Link
                     href={route('events.index')}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900"
+                    className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary sm:text-xs"
                 >
-                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <ArrowLeft className="h-4 w-4" />
                     <span>Kembali ke Daftar Acara</span>
                 </Link>
 
                 {isDone && (
-                    <div className="flex items-start gap-2.5 rounded-lg bg-stone-100/90 px-4 py-3 text-xs text-stone-700">
-                        <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-500" />
+                    <div className="flex items-start gap-2.5 rounded-xl bg-secondary px-4 py-3 text-xs text-foreground">
+                        <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                         <span>
                             Acara ini berstatus <strong>Done</strong> dan telah terkunci permanen. Seluruh data acara, absensi, PIN, dan dokumentasi hanya dapat dibaca sebagai arsip.
                         </span>
@@ -99,7 +99,7 @@ export default function EventShow({
                 )}
 
                 <header className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1.5">
                             <span
                                 className={`h-1.5 w-1.5 rounded-full ${
@@ -107,7 +107,7 @@ export default function EventShow({
                                         ? 'bg-emerald-500'
                                         : event.status === 'draft'
                                           ? 'bg-amber-500'
-                                          : 'bg-stone-400'
+                                          : 'bg-muted-foreground'
                                 }`}
                             />
                             {event.status_label}
@@ -115,34 +115,34 @@ export default function EventShow({
                         <span>·</span>
                         <span>{event.event_type_name}</span>
                     </div>
-                    <h1 className="font-heading text-2xl font-semibold tracking-tight text-stone-900 sm:text-3xl">
+                    <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
                         {event.title}
                     </h1>
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-stone-500">
-                        <span className="inline-flex items-center gap-1.5 font-mono">
-                            <Clock className="h-3.5 w-3.5 text-stone-400" />
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                            <Clock className="h-4 w-4 text-muted-foreground" />
                             {event.event_date_formatted} ({event.duration_minutes} menit)
                         </span>
                         {event.location && (
                             <span className="inline-flex items-center gap-1.5">
-                                <MapPin className="h-3.5 w-3.5 text-stone-400" />
+                                <MapPin className="h-4 w-4 text-muted-foreground" />
                                 {event.location}
                             </span>
                         )}
                     </div>
                 </header>
 
-                {/* Underline Tab Bar */}
-                <div className="flex items-center gap-5 overflow-x-auto border-b border-stone-200/80 pb-3">
+                {/* Border-Bottom Scroll Tab Bar */}
+                <div className="no-scrollbar flex items-center gap-6 overflow-x-auto border-b border-border/80">
                     {tabs.map((t) => (
                         <button
                             key={t.key}
                             type="button"
                             onClick={() => switchTab(t.key)}
-                            className={`text-sm whitespace-nowrap transition-colors ${
+                            className={`-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-0.5 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 ${
                                 activeTab === t.key
-                                    ? 'font-medium text-stone-900 underline decoration-stone-900 decoration-2 underline-offset-[14px]'
-                                    : 'text-stone-500 hover:text-stone-800'
+                                    ? 'border-primary font-medium text-primary'
+                                    : 'border-transparent text-muted-foreground hover:text-ink'
                             }`}
                         >
                             {t.label}
@@ -159,7 +159,7 @@ export default function EventShow({
                                     <img
                                         src={event.poster_url}
                                         alt={event.title}
-                                        className="w-full rounded-lg object-cover"
+                                        className="w-full rounded-xl object-cover"
                                     />
                                 </div>
                             )}
@@ -171,7 +171,7 @@ export default function EventShow({
                                 }
                             >
                                 {event.description && (
-                                    <p className="text-sm leading-relaxed whitespace-pre-line text-stone-700">
+                                    <p className="text-sm leading-relaxed whitespace-pre-line text-foreground">
                                         {event.description}
                                     </p>
                                 )}
@@ -182,9 +182,9 @@ export default function EventShow({
                                             type="button"
                                             variant="outline"
                                             size="sm"
-                                            className="bg-white"
+                                            className="h-11 rounded-lg bg-card sm:h-9"
                                         >
-                                            <Share2 className="h-3.5 w-3.5" />
+                                            <Share2 className="h-4 w-4" />
                                             <span>Bagikan ke WhatsApp</span>
                                         </Button>
                                     </a>
@@ -198,9 +198,9 @@ export default function EventShow({
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
-                                                className="bg-white"
+                                                className="h-11 rounded-lg bg-card sm:h-9"
                                             >
-                                                <ExternalLink className="h-3.5 w-3.5" />
+                                                <ExternalLink className="h-4 w-4" />
                                                 <span>Arsip Google Drive</span>
                                             </Button>
                                         </a>
@@ -208,23 +208,23 @@ export default function EventShow({
                                 </div>
 
                                 {(event.devotion_title || event.devotion_content) && (
-                                    <div className="space-y-2 rounded-lg bg-stone-100/80 p-5">
-                                        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700">
-                                            <BookOpen className="h-3.5 w-3.5" />
+                                    <div className="space-y-2 rounded-xl border border-lavender/50 bg-accent/70 p-4 sm:p-5">
+                                        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+                                            <BookOpen className="h-4 w-4" />
                                             <span>Catatan Firman &amp; Renungan</span>
                                         </div>
                                         {event.devotion_title && (
-                                            <h3 className="font-heading text-base font-semibold text-stone-900">
+                                            <h3 className="font-heading text-base font-semibold text-ink">
                                                 {event.devotion_title}
                                             </h3>
                                         )}
                                         {event.devotion_verses.length > 0 && (
-                                            <p className="font-mono text-xs text-stone-500">
+                                            <p className="font-mono text-xs text-muted-foreground">
                                                 {event.devotion_verses.join(' · ')}
                                             </p>
                                         )}
                                         {event.devotion_content && (
-                                            <p className="pt-1 text-sm leading-relaxed whitespace-pre-line text-stone-700">
+                                            <p className="pt-1 text-sm leading-relaxed whitespace-pre-line text-foreground">
                                                 {event.devotion_content}
                                             </p>
                                         )}
@@ -234,8 +234,8 @@ export default function EventShow({
                         </div>
 
                         {event.photos.length > 0 && (
-                            <section className="space-y-3 border-t border-stone-200/80 pt-6">
-                                <h3 className="font-heading text-base font-semibold text-stone-900">
+                            <section className="space-y-3 border-t border-border/80 pt-6">
+                                <h3 className="font-heading text-base font-semibold text-ink">
                                     Galeri Highlight
                                 </h3>
                                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -247,7 +247,7 @@ export default function EventShow({
                                                 className="aspect-square w-full rounded-lg object-cover"
                                             />
                                             {photo.caption && (
-                                                <figcaption className="text-xs text-stone-500">
+                                                <figcaption className="text-xs text-muted-foreground">
                                                     {photo.caption}
                                                 </figcaption>
                                             )}

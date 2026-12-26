@@ -106,7 +106,7 @@ export function EditorialCalendar({
             {/* Calendar Toolbar */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center justify-between gap-3 sm:justify-start">
-                    <h2 className="font-heading text-lg font-semibold capitalize text-stone-900 sm:text-xl">
+                    <h2 className="font-heading text-lg font-semibold capitalize text-ink sm:text-xl">
                         {format(monthDate, 'MMMM yyyy', { locale: idLocale })}
                     </h2>
 
@@ -115,14 +115,14 @@ export function EditorialCalendar({
                             type="button"
                             onClick={handlePrev}
                             aria-label="Bulan sebelumnya"
-                            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-ink sm:h-10 sm:w-10"
                         >
                             <ChevronLeft className="h-4 w-4" />
                         </button>
                         <button
                             type="button"
                             onClick={handleToday}
-                            className="h-10 rounded-md bg-stone-100/90 px-3 text-xs font-medium text-stone-700 hover:bg-stone-200/70"
+                            className="h-11 rounded-lg bg-secondary px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-[#EFE4D6] sm:h-10"
                         >
                             Hari Ini
                         </button>
@@ -130,23 +130,27 @@ export function EditorialCalendar({
                             type="button"
                             onClick={handleNext}
                             aria-label="Bulan berikutnya"
-                            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-ink sm:h-10 sm:w-10"
                         >
                             <ChevronRight className="h-4 w-4" />
                         </button>
                     </div>
                 </div>
 
-                {headerExtra && <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>}
+                {headerExtra && (
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                        {headerExtra}
+                    </div>
+                )}
             </div>
 
             {/* Weekday Header */}
-            <div className="overflow-hidden rounded-lg border border-stone-200/80 bg-white">
-                <div className="grid grid-cols-7 border-b border-stone-200/80 bg-stone-50/70">
+            <div className="overflow-hidden rounded-xl border border-border bg-card">
+                <div className="grid grid-cols-7 border-b border-border bg-secondary/65">
                     {WEEKDAYS.map((day) => (
                         <div
                             key={day}
-                            className="py-2 text-center font-mono text-[11px] font-medium text-stone-400"
+                            className="py-2 text-center font-mono text-xs font-medium text-muted-foreground"
                         >
                             {day}
                         </div>
@@ -154,7 +158,7 @@ export function EditorialCalendar({
                 </div>
 
                 {/* Month Grid — Compact Dot Cells on Mobile, Rich Google-Style Cells on Desktop */}
-                <div className="grid grid-cols-7 divide-x divide-y divide-stone-200/60">
+                <div className="grid grid-cols-7 divide-x divide-y divide-border/70">
                     {gridDays.map((day) => {
                         const dateKey = format(day, 'yyyy-MM-dd');
                         const dayItems = itemsByDate.get(dateKey) ?? [];
@@ -174,29 +178,29 @@ export function EditorialCalendar({
                                         setSelectedDate(dateKey);
                                     }
                                 }}
-                                className={`min-h-14 cursor-pointer p-1.5 transition-colors md:min-h-28 md:p-2 ${
-                                    !inCurrentMonth ? 'bg-stone-50/50 text-stone-300' : 'bg-white'
+                                className={`min-h-14 cursor-pointer p-1.5 transition-colors duration-150 md:min-h-28 md:p-2 ${
+                                    !inCurrentMonth ? 'bg-background/80 text-muted-foreground/50' : 'bg-card'
                                 } ${
                                     isSelected
-                                        ? 'ring-2 ring-inset ring-indigo-600/80'
-                                        : 'hover:bg-stone-50/80'
+                                        ? 'bg-accent/35 ring-2 ring-inset ring-primary'
+                                        : 'hover:bg-secondary/50'
                                 }`}
                             >
                                 <div className="flex items-center justify-between">
                                     <span
-                                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs ${
+                                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs tabular-nums ${
                                             today
-                                                ? 'bg-stone-900 font-semibold text-white'
+                                                ? 'bg-primary font-semibold text-primary-foreground'
                                                 : inCurrentMonth
-                                                  ? 'text-stone-700'
-                                                  : 'text-stone-300'
+                                                  ? 'text-foreground'
+                                                  : 'text-muted-foreground/50'
                                         }`}
                                     >
                                         {format(day, 'd')}
                                     </span>
 
                                     {dayItems.length > 0 && (
-                                        <span className="font-mono text-[10px] text-stone-400 md:hidden">
+                                        <span className="font-mono text-xs tabular-nums text-muted-foreground md:hidden">
                                             {dayItems.length}
                                         </span>
                                     )}
@@ -233,9 +237,9 @@ export function EditorialCalendar({
                                                         e.stopPropagation();
                                                         setActiveItem(item);
                                                     }}
-                                                    className="flex w-full items-center gap-1 truncate rounded bg-amber-50 px-1.5 py-0.5 text-left text-[11px] font-medium text-amber-900 border-l-2 border-amber-500 hover:bg-amber-100/80"
+                                                    className="flex w-full items-center gap-1.5 truncate rounded-md border-l-2 border-amber-500 bg-amber-50 px-1.5 py-0.5 text-left text-xs font-medium text-amber-900 hover:bg-amber-100/80"
                                                 >
-                                                    <Cake className="h-3 w-3 shrink-0 text-amber-600" />
+                                                    <Cake className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                                                     <span className="truncate">
                                                         {item.title.replace(/^Ulang Tahun:\s*/, '')}
                                                     </span>
@@ -252,7 +256,7 @@ export function EditorialCalendar({
                                                     e.stopPropagation();
                                                     setActiveItem(item);
                                                 }}
-                                                className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium transition-opacity hover:opacity-85 ${style.chip}`}
+                                                className={`block w-full truncate rounded-md px-1.5 py-0.5 text-left text-xs font-medium transition-opacity duration-150 hover:opacity-85 ${style.chip}`}
                                             >
                                                 {showFcPrefix ? `[${item.family_care_code}] ` : ''}
                                                 {item.time_label ? `${item.time_label.slice(0, 5)} ` : ''}
@@ -261,7 +265,7 @@ export function EditorialCalendar({
                                         );
                                     })}
                                     {dayItems.length > 3 && (
-                                        <div className="px-1 font-mono text-[10px] font-medium text-stone-400">
+                                        <div className="px-1 font-mono text-xs font-medium tabular-nums text-muted-foreground">
                                             +{dayItems.length - 3} lainnya
                                         </div>
                                     )}
@@ -273,23 +277,23 @@ export function EditorialCalendar({
             </div>
 
             {/* Mobile-First Selected Date Agenda Panel (Also helpful on desktop for overflow days) */}
-            <div className="rounded-lg bg-stone-100/70 p-4">
-                <div className="mb-2.5 flex items-center justify-between">
-                    <h3 className="font-heading text-sm font-semibold text-stone-900">
+            <div className="rounded-xl bg-secondary/85 p-4">
+                <div className="mb-3 flex items-center justify-between">
+                    <h3 className="font-heading text-sm font-semibold text-ink">
                         Agenda{' '}
                         {format(parseISO(selectedDate), 'EEEE, d MMMM yyyy', { locale: idLocale })}
                     </h3>
-                    <span className="font-mono text-xs text-stone-400">
+                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
                         {selectedDayItems.length} item
                     </span>
                 </div>
 
                 {selectedDayItems.length === 0 ? (
-                    <p className="text-xs text-stone-500">
+                    <p className="text-xs text-muted-foreground">
                         Tidak ada jadwal pertemuan atau ulang tahun pada tanggal ini.
                     </p>
                 ) : (
-                    <div className="divide-y divide-stone-200/70 rounded-md bg-white">
+                    <div className="divide-y divide-border/70 rounded-lg bg-card">
                         {selectedDayItems.map((item) => {
                             const isBirthday = item.kind === 'birthday';
                             const color = getFcColor(item.color_token);
@@ -299,7 +303,7 @@ export function EditorialCalendar({
                                     key={item.id}
                                     type="button"
                                     onClick={() => setActiveItem(item)}
-                                    className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-stone-50"
+                                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-background"
                                 >
                                     <div className="flex min-w-0 items-start gap-2.5">
                                         {isBirthday ? (
@@ -310,17 +314,17 @@ export function EditorialCalendar({
                                             />
                                         )}
                                         <div className="min-w-0">
-                                            <div className="truncate text-sm font-medium text-stone-900">
+                                            <div className="truncate text-sm font-medium text-ink">
                                                 {item.title}
                                             </div>
-                                            <div className="text-xs text-stone-500">
+                                            <div className="text-xs text-muted-foreground">
                                                 {isBirthday
                                                     ? `${item.role_label ?? 'Anggota'}${item.age ? ` · Ulang tahun ke-${item.age}` : ''}`
                                                     : `${showFcPrefix ? `${item.family_care_code} · ` : ''}${item.time_label ?? ''}${item.location ? ` · ${item.location}` : ''}`}
                                             </div>
                                         </div>
                                     </div>
-                                    <ArrowUpRight className="h-4 w-4 shrink-0 text-stone-400" />
+                                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                                 </button>
                             );
                         })}
@@ -344,7 +348,7 @@ export function EditorialCalendar({
                                 </DialogDescription>
                             </DialogHeader>
                             <div className="space-y-4 pt-2">
-                                <p className="text-sm text-stone-600">
+                                <p className="text-sm text-muted-foreground">
                                     Sapa dan doakan di hari spesialnya agar semakin merasakan hangatnya keluarga History Maker.
                                 </p>
                                 {activeItem.whatsapp_url ? (
@@ -356,15 +360,15 @@ export function EditorialCalendar({
                                     >
                                         <Button
                                             type="button"
-                                            className="h-10 w-full bg-stone-900 text-white hover:bg-stone-800"
+                                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
                                         >
                                             <MessageCircle className="h-4 w-4" />
                                             <span>Ucapkan via WhatsApp</span>
                                         </Button>
                                     </a>
                                 ) : (
-                                    <p className="text-xs text-stone-400">
-                                        Nomor WhatsApp belum dicantumkan di direktori.
+                                    <p className="text-xs text-muted-foreground">
+                                        Nomor WhatsApp belum dicantumkan di direktori
                                     </p>
                                 )}
                             </div>
@@ -379,10 +383,10 @@ export function EditorialCalendar({
                                 </DialogDescription>
                             </DialogHeader>
 
-                            <div className="space-y-3 pt-2 text-sm text-stone-700">
-                                <div className="flex items-center gap-2 text-xs text-stone-600">
-                                    <Clock className="h-4 w-4 text-stone-400" />
-                                    <span className="font-mono">
+                            <div className="space-y-3 pt-2 text-sm text-foreground">
+                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                    <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                    <span className="font-mono tabular-nums">
                                         {format(parseISO(activeItem.date), 'EEEE, d MMM yyyy', {
                                             locale: idLocale,
                                         })}{' '}
@@ -393,15 +397,15 @@ export function EditorialCalendar({
                                     </span>
                                 </div>
                                 {activeItem.location && (
-                                    <div className="flex items-center gap-2 text-xs text-stone-600">
-                                        <MapPin className="h-4 w-4 text-stone-400" />
+                                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                        <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
                                         <span>{activeItem.location}</span>
                                     </div>
                                 )}
 
-                                <div className="flex items-center gap-5 border-t border-stone-200/80 pt-3 font-mono text-xs text-stone-600">
+                                <div className="flex items-center gap-5 border-t border-border/80 pt-3 font-mono text-xs tabular-nums text-muted-foreground">
                                     <span className="inline-flex items-center gap-1.5">
-                                        <Users className="h-3.5 w-3.5 text-stone-400" />
+                                        <Users className="h-4 w-4 text-muted-foreground" />
                                         {activeItem.present_count ?? 0} hadir
                                     </span>
                                 </div>
@@ -411,7 +415,7 @@ export function EditorialCalendar({
                                         <Link href={activeItem.event_url}>
                                             <Button
                                                 type="button"
-                                                className="h-10 w-full bg-stone-900 text-white hover:bg-stone-800"
+                                                className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
                                             >
                                                 <span>Buka Detail &amp; Kelola Acara</span>
                                                 <ArrowUpRight className="h-4 w-4" />

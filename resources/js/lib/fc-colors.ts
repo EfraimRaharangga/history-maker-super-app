@@ -46,9 +46,9 @@ export const FC_COLOR_MAP: Record<FcColorToken, FcColorStyle> = {
     },
     violet: {
         label: 'Violet',
-        dot: 'bg-violet-600',
-        chip: 'bg-violet-50 text-violet-800 border-l-2 border-violet-600',
-        hex: '#7C3AED',
+        dot: 'bg-[#7743DB]',
+        chip: 'bg-[#F4ECF8] text-[#4C2496] border-l-2 border-[#7743DB]',
+        hex: '#7743DB',
     },
     terracotta: {
         label: 'Terracotta',
@@ -70,5 +70,5 @@ export function getFcColor(token?: string | null): FcColorStyle {
     if (token && token in FC_COLOR_MAP) {
         return FC_COLOR_MAP[token as FcColorToken];
     }
-    return FC_COLOR_MAP.indigo;
+    return FC_COLOR_MAP.violet;
 }

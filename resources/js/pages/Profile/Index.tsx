@@ -106,7 +106,7 @@ function VisionWordTooltip({
                 <button
                     type="button"
                     onClick={() => setOpen((prev) => !prev)}
-                    className="inline-flex cursor-help items-center rounded border-b-2 border-dashed border-indigo-600 px-1 text-indigo-700 transition-colors hover:bg-indigo-100/70 focus:outline-none"
+                    className="inline-flex cursor-help items-center rounded border-b-2 border-dashed border-primary px-1 text-primary transition-colors hover:bg-lavender/30 focus:outline-none"
                 >
                     {word}
                 </button>
@@ -114,19 +114,20 @@ function VisionWordTooltip({
             <TooltipContent
                 side="bottom"
                 align="center"
-                className="max-w-xs border border-indigo-200 bg-white p-3.5 text-left text-stone-800 shadow-md sm:max-w-sm"
+                collisionPadding={16}
+                className="max-w-xs rounded-xl border border-lavender bg-card p-3.5 text-left text-foreground shadow-md sm:max-w-sm"
             >
                 <div className="space-y-2.5 text-xs">
-                    <p className="font-mono text-[10px] font-semibold tracking-wider text-indigo-700 uppercase">
+                    <p className="text-xs font-semibold text-primary">
                         {heading}
                     </p>
                     {items.map((item, idx) => (
                         <div
                             key={item.title}
-                            className={idx > 0 ? 'border-t border-dashed border-stone-200 pt-2' : undefined}
+                            className={idx > 0 ? 'border-t border-dashed border-border pt-2' : undefined}
                         >
-                            <p className="font-semibold text-stone-900">{item.title}</p>
-                            <p className="mt-0.5 leading-relaxed text-stone-600">{item.description}</p>
+                            <p className="font-semibold text-ink">{item.title}</p>
+                            <p className="mt-0.5 leading-relaxed text-muted-foreground">{item.description}</p>
                         </div>
                     ))}
                 </div>
@@ -173,12 +174,12 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
 
                 {/* 1. Vision & Mission */}
                 <section className="space-y-4">
-                    <div className="rounded-lg bg-indigo-50/70 p-5 sm:p-6">
-                        <p className="font-mono text-[11px] font-medium tracking-wider text-indigo-700 uppercase">
+                    <div className="rounded-xl border border-lavender/60 bg-accent p-5 sm:p-6">
+                        <p className="text-xs font-medium text-primary">
                             Visi Komunitas · History Maker
                         </p>
                         <TooltipProvider delayDuration={150}>
-                            <h2 className="mt-2 font-heading text-xl font-semibold tracking-tight text-stone-900 sm:text-2xl">
+                            <h2 className="mt-2 font-heading text-xl font-semibold tracking-tight text-ink sm:text-2xl">
                                 &ldquo;Menjadi{' '}
                                 <VisionWordTooltip
                                     word="rumah"
@@ -198,14 +199,14 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                         {HISTORY_MAKER_MISSIONS.map((mission, idx) => (
-                            <div key={mission.title} className="rounded-lg bg-stone-100/70 p-4">
-                                <span className="font-mono text-xs font-medium text-indigo-600">
+                            <div key={mission.title} className="rounded-xl bg-secondary/85 p-4">
+                                <span className="font-mono text-xs font-medium tabular-nums text-primary">
                                     0{idx + 1}
                                 </span>
-                                <h3 className="mt-1 font-heading text-sm font-semibold text-stone-900">
+                                <h3 className="mt-1 font-heading text-sm font-semibold text-ink">
                                     {mission.title}
                                 </h3>
-                                <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                                     {mission.description}
                                 </p>
                             </div>
@@ -214,19 +215,19 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                 </section>
 
                 {/* 2. Account Metadata & Roles */}
-                <section className="grid grid-cols-1 gap-8 border-t border-stone-200/80 pt-8 lg:grid-cols-12">
+                <section className="grid grid-cols-1 gap-8 border-t border-border/80 pt-8 lg:grid-cols-12">
                     <div className="space-y-4 lg:col-span-7">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h2 className="font-heading text-lg font-semibold text-stone-900">
+                            <h2 className="font-heading text-lg font-semibold text-ink">
                                 Informasi Akun
                             </h2>
-                            <span className="inline-flex items-center gap-1.5 text-xs text-stone-500">
+                            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                                 <span
                                     className={`h-1.5 w-1.5 rounded-full ${
                                         profile.is_active ? 'bg-emerald-500' : 'bg-rose-500'
                                     }`}
                                 />
-                                <span>
+                                <span className="tabular-nums">
                                     {profile.is_active ? 'Aktif' : 'Nonaktif'} · Bergabung{' '}
                                     {profile.joined_at_formatted}
                                 </span>
@@ -234,31 +235,31 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="flex items-center gap-3 rounded-lg bg-stone-100/70 px-4 py-3">
-                                <ShieldCheck className="h-4 w-4 shrink-0 text-indigo-600" />
+                            <div className="flex items-center gap-3 rounded-xl bg-secondary/85 px-4 py-3">
+                                <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
                                 <div className="min-w-0">
-                                    <p className="text-[11px] text-stone-500">ID Anggota (Login)</p>
-                                    <p className="truncate font-mono text-xs font-semibold text-stone-900">
+                                    <p className="text-xs text-muted-foreground">ID Anggota (Login)</p>
+                                    <p className="truncate font-mono text-xs font-semibold tabular-nums text-ink">
                                         {profile.member_code}
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-3 rounded-lg bg-stone-100/70 px-4 py-3">
-                                <Phone className="h-4 w-4 shrink-0 text-stone-400" />
+                            <div className="flex items-center gap-3 rounded-xl bg-secondary/85 px-4 py-3">
+                                <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
                                 <div className="min-w-0">
-                                    <p className="text-[11px] text-stone-500">No. HP / WhatsApp</p>
-                                    <p className="truncate font-mono text-xs font-medium text-stone-900">
+                                    <p className="text-xs text-muted-foreground">No. HP / WhatsApp</p>
+                                    <p className="truncate font-mono text-xs font-medium tabular-nums text-ink">
                                         {profile.phone || 'Belum diisi'}
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-3 rounded-lg bg-stone-100/70 px-4 py-3">
-                                <MapPin className="h-4 w-4 shrink-0 text-stone-400" />
+                            <div className="flex items-center gap-3 rounded-xl bg-secondary/85 px-4 py-3">
+                                <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
                                 <div className="min-w-0">
-                                    <p className="text-[11px] text-stone-500">Wilayah / Rayon FC</p>
-                                    <p className="truncate text-xs font-medium text-stone-900">
+                                    <p className="text-xs text-muted-foreground">Wilayah / Rayon FC</p>
+                                    <p className="truncate text-xs font-medium text-ink">
                                         {[profile.wilayah_name, profile.family_care_name]
                                             .filter(Boolean)
                                             .join(' · ') || 'Lintas Wilayah / Departemen'}
@@ -266,21 +267,21 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-3 rounded-lg bg-stone-100/70 px-4 py-3">
-                                <Cake className="h-4 w-4 shrink-0 text-stone-400" />
+                            <div className="flex items-center gap-3 rounded-xl bg-secondary/85 px-4 py-3">
+                                <Cake className="h-4 w-4 shrink-0 text-muted-foreground" />
                                 <div className="min-w-0">
-                                    <p className="text-[11px] text-stone-500">Tanggal Lahir</p>
-                                    <p className="truncate text-xs font-medium text-stone-900">
+                                    <p className="text-xs text-muted-foreground">Tanggal Lahir</p>
+                                    <p className="truncate text-xs font-medium tabular-nums text-ink">
                                         {profile.birth_date_formatted || 'Belum dicantumkan'}
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-3 rounded-lg bg-stone-100/70 px-4 py-3 sm:col-span-2">
-                                <Mail className="h-4 w-4 shrink-0 text-stone-400" />
+                            <div className="flex items-center gap-3 rounded-xl bg-secondary/85 px-4 py-3 sm:col-span-2">
+                                <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
                                 <div className="min-w-0">
-                                    <p className="text-[11px] text-stone-500">Email (Opsional)</p>
-                                    <p className="truncate font-mono text-xs font-medium text-stone-900">
+                                    <p className="text-xs text-muted-foreground">Email (Opsional)</p>
+                                    <p className="truncate font-mono text-xs font-medium text-ink">
                                         {profile.email || 'Belum dicantumkan'}
                                     </p>
                                 </div>
@@ -290,17 +291,17 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
 
                     {/* Roles & Calling */}
                     <div className="space-y-4 lg:col-span-5">
-                        <h2 className="font-heading text-lg font-semibold text-stone-900">
+                        <h2 className="font-heading text-lg font-semibold text-ink">
                             Peran &amp; Mandat Pelayanan
                         </h2>
-                        <div className="divide-y divide-stone-200/70 border-t border-stone-200/70">
+                        <div className="divide-y divide-border/70 border-t border-border/70">
                             {profile.roles.map((role) => (
                                 <div key={role.value} className="py-3.5">
-                                    <div className="text-sm font-semibold text-stone-900">
+                                    <div className="text-sm font-semibold text-ink">
                                         {role.label}
                                     </div>
                                     {role.description && (
-                                        <p className="mt-1 text-xs leading-relaxed text-stone-500">
+                                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                                             {role.description}
                                         </p>
                                     )}
@@ -311,14 +312,14 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                 </section>
 
                 {/* 3. Edit Personal Info & Change Password */}
-                <section className="grid grid-cols-1 gap-10 border-t border-stone-200/80 pt-8 lg:grid-cols-2">
+                <section className="grid grid-cols-1 gap-10 border-t border-border/80 pt-8 lg:grid-cols-2">
                     <form onSubmit={handleUpdateInfo} className="space-y-4">
                         <div>
-                            <h3 className="font-heading text-lg font-semibold text-stone-900">
+                            <h3 className="font-heading text-lg font-semibold text-ink">
                                 Lengkapi Data Pribadi
                             </h3>
-                            <p className="text-xs text-stone-500">
-                                Perbarui email opsional dan tanggal lahir agar tim FC dapat mengingat hari spesial Anda.
+                            <p className="text-xs text-muted-foreground">
+                                Perbarui email opsional dan tanggal lahir
                             </p>
                         </div>
 
@@ -330,7 +331,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                                 value={infoForm.data.email}
                                 onChange={(e) => infoForm.setData('email', e.target.value)}
                                 placeholder="nama@email.com"
-                                className="h-10 bg-white"
+                                className="h-11 bg-card text-base sm:h-10 sm:text-sm"
                             />
                             <InputError message={infoForm.errors.email} />
                         </div>
@@ -342,23 +343,23 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                                 type="date"
                                 value={infoForm.data.birth_date}
                                 onChange={(e) => infoForm.setData('birth_date', e.target.value)}
-                                className="h-10 bg-white"
+                                className="h-11 bg-card text-base sm:h-10 sm:text-sm"
                             />
                             <InputError message={infoForm.errors.birth_date} />
                         </div>
 
-                        <div className="flex items-center gap-3 pt-1">
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
                             <Button
                                 type="submit"
                                 disabled={infoForm.processing}
-                                className="h-10 bg-stone-900 text-white hover:bg-stone-800"
+                                className="h-11 w-full bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
                             >
                                 <Save className="h-4 w-4" />
                                 <span>{infoForm.processing ? 'Menyimpan...' : 'Simpan Profil'}</span>
                             </Button>
                             {infoForm.recentlySuccessful && (
-                                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                                    <CheckCircle2 className="h-4 w-4" />
                                     Tersimpan
                                 </span>
                             )}
@@ -367,11 +368,11 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
 
                     <form onSubmit={handleUpdatePassword} className="space-y-4">
                         <div>
-                            <h3 className="font-heading text-lg font-semibold text-stone-900">
+                            <h3 className="font-heading text-lg font-semibold text-ink">
                                 Ubah Kata Sandi
                             </h3>
-                            <p className="text-xs text-stone-500">
-                                Gunakan minimal 8 karakter untuk menjaga keamanan akun History Maker Anda.
+                            <p className="text-xs text-muted-foreground">
+                                Minimal 8 karakter
                             </p>
                         </div>
 
@@ -384,7 +385,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                                 required
                                 value={passwordForm.data.current_password}
                                 onChange={(e) => passwordForm.setData('current_password', e.target.value)}
-                                className="h-10 bg-white"
+                                className="h-11 bg-card text-base sm:h-10 sm:text-sm"
                             />
                             <InputError message={passwordForm.errors.current_password} />
                         </div>
@@ -399,7 +400,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                                 value={passwordForm.data.password}
                                 onChange={(e) => passwordForm.setData('password', e.target.value)}
                                 placeholder="Minimal 8 karakter"
-                                className="h-10 bg-white"
+                                className="h-11 bg-card text-base sm:h-10 sm:text-sm"
                             />
                             <InputError message={passwordForm.errors.password} />
                         </div>
@@ -415,7 +416,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                                 onChange={(e) =>
                                     passwordForm.setData('password_confirmation', e.target.value)
                                 }
-                                className="h-10 bg-white"
+                                className="h-11 bg-card text-base sm:h-10 sm:text-sm"
                             />
                             <InputError message={passwordForm.errors.password_confirmation} />
                         </div>
@@ -423,7 +424,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                         <Button
                             type="submit"
                             disabled={passwordForm.processing}
-                            className="h-10 bg-stone-900 text-white hover:bg-stone-800"
+                            className="h-11 w-full bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
                         >
                             <KeyRound className="h-4 w-4" />
                             <span>

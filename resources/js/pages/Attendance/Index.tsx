@@ -152,7 +152,7 @@ export default function AttendanceIndex({
                 </span>
             );
         }
-        return <span className="font-mono text-xs text-stone-300">-</span>;
+        return <span className="font-mono text-xs text-muted-foreground/50">-</span>;
     };
 
     const columns = React.useMemo<LegacyColumnDef<MatrixRow>[]>(() => {
@@ -162,8 +162,8 @@ export default function AttendanceIndex({
                 header: 'Anggota',
                 cell: ({ row }) => (
                     <div className="min-w-36">
-                        <div className="font-medium text-stone-900">{row.original.name}</div>
-                        <div className="text-xs text-stone-400">{row.original.role_label}</div>
+                        <div className="font-medium text-ink">{row.original.name}</div>
+                        <div className="text-xs text-muted-foreground">{row.original.role_label}</div>
                     </div>
                 ),
             },
@@ -173,8 +173,8 @@ export default function AttendanceIndex({
             id: `event-${ev.id}`,
             header: () => (
                 <div className="min-w-20 text-center">
-                    <div className="font-mono text-[10px] text-stone-400">{ev.date_short}</div>
-                    <div className="truncate font-sans text-xs font-medium text-stone-700" title={ev.title}>
+                    <div className="font-mono text-xs tabular-nums text-muted-foreground">{ev.date_short}</div>
+                    <div className="truncate font-sans text-xs font-medium text-foreground" title={ev.title}>
                         {ev.short_title}
                     </div>
                 </div>
@@ -188,7 +188,7 @@ export default function AttendanceIndex({
             id: 'rate',
             header: () => <div className="text-right">Kehadiran</div>,
             cell: ({ row }) => (
-                <div className="text-right font-mono text-xs font-medium text-stone-700">
+                <div className="text-right font-mono text-xs font-medium tabular-nums text-foreground">
                     {row.original.eligible_count > 0
                         ? `${row.original.attendance_rate.toFixed(0)}% (${row.original.present_count}/${row.original.eligible_count})`
                         : '-'}
@@ -215,27 +215,27 @@ export default function AttendanceIndex({
     ): React.ReactElement => (
         <div>
             <div className="mb-3 flex items-baseline justify-between gap-2">
-                <h3 className="font-heading text-base font-semibold text-stone-900">{title}</h3>
-                <span className={`text-xs ${showWa ? 'text-amber-700' : 'text-stone-400'}`}>
+                <h3 className="font-heading text-base font-semibold text-ink">{title}</h3>
+                <span className={`shrink-0 text-xs ${showWa ? 'text-amber-700' : 'text-muted-foreground'}`}>
                     {subtitle}
                 </span>
             </div>
 
             {items.length === 0 ? (
-                <p className="border-t border-stone-200/70 py-6 text-sm text-stone-500">{emptyText}</p>
+                <p className="border-t border-border/70 py-6 text-sm text-muted-foreground">{emptyText}</p>
             ) : (
-                <div className="divide-y divide-stone-200/70 border-t border-stone-200/70">
+                <div className="divide-y divide-border/70 border-t border-border/70">
                     {items.map((item, idx) => (
                         <div key={item.user_id} className="flex items-center justify-between gap-3 py-3.5">
                             <div className="flex min-w-0 items-baseline gap-3">
-                                <span className="w-4 shrink-0 font-mono text-xs text-stone-400">
+                                <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
                                     {idx + 1}.
                                 </span>
                                 <div className="min-w-0">
-                                    <div className="truncate text-sm font-medium text-stone-900">
+                                    <div className="truncate text-sm font-medium text-ink">
                                         {item.name}
                                     </div>
-                                    <div className="text-xs text-stone-500">
+                                    <div className="text-xs tabular-nums text-muted-foreground">
                                         {item.present_count}/{item.eligible_count} hadir (
                                         {item.attendance_rate.toFixed(0)}%)
                                     </div>
@@ -248,16 +248,16 @@ export default function AttendanceIndex({
                                         href={item.whatsapp_url}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
+                                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-[#EFE4D6] sm:min-h-9"
                                     >
-                                        <MessageCircle className="h-3.5 w-3.5" />
+                                        <MessageCircle className="h-4 w-4" />
                                         <span>Sapa WA</span>
                                     </a>
                                 ) : (
-                                    <span className="text-xs text-stone-400">Tanpa WA</span>
+                                    <span className="shrink-0 text-xs text-muted-foreground">Tanpa WA</span>
                                 )
                             ) : (
-                                <span className="font-mono text-sm font-medium text-stone-700">
+                                <span className="shrink-0 font-mono text-sm font-medium tabular-nums text-foreground">
                                     {item.attendance_rate.toFixed(0)}%
                                 </span>
                             )}
@@ -266,7 +266,7 @@ export default function AttendanceIndex({
                 </div>
             )}
 
-            {footerNote && <p className="mt-2 text-xs text-stone-400">{footerNote}</p>}
+            {footerNote && <p className="mt-2 text-xs text-muted-foreground">{footerNote}</p>}
         </div>
     );
 
@@ -278,59 +278,59 @@ export default function AttendanceIndex({
                 <PageHeader
                     eyebrow={familyCareName}
                     title="Absensi & Radar Gembala"
-                    description="Pilih acara aktif untuk mencatat kehadiran secara langsung, pantau tren kehadiran per peran, dan temukan anggota yang perlu disapa."
+                    description="Catat kehadiran langsung, pantau tren, dan temukan anggota yang perlu disapa"
                 />
 
                 {/* NEW SECTION (Before First Chart): Events Ready for Attendance */}
-                <section className="space-y-3 rounded-lg bg-stone-100/80 p-4 sm:p-5">
+                <section className="space-y-3 rounded-xl bg-secondary/85 p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                            <ClipboardCheck className="h-4 w-4 text-indigo-600" />
-                            <h2 className="font-heading text-sm font-semibold text-stone-900">
+                            <ClipboardCheck className="h-4 w-4 text-primary" />
+                            <h2 className="font-heading text-sm font-semibold tabular-nums text-ink">
                                 Event Siap Absen ({readyEvents.length})
                             </h2>
                         </div>
-                        <span className="text-xs text-stone-500">
-                            Klik acara untuk langsung masuk ke halaman absensi
+                        <span className="text-xs text-muted-foreground">
+                            Pilih acara untuk mulai check-in
                         </span>
                     </div>
 
                     {readyEvents.length === 0 ? (
-                        <p className="rounded-md bg-white px-4 py-4 text-xs text-stone-500">
+                        <p className="rounded-lg bg-card px-4 py-4 text-xs text-muted-foreground">
                             Belum ada acara berstatus <strong>Published</strong>. Ubah status acara menjadi Published di menu{' '}
-                            <Link href={route('events.index')} className="font-medium text-indigo-700 underline">
+                            <Link href={route('events.index')} className="font-medium text-primary underline">
                                 Acara FC
                             </Link>{' '}
                             untuk membuka absensi.
                         </p>
                     ) : (
-                        <div className="divide-y divide-stone-200/70 rounded-lg bg-white">
+                        <div className="divide-y divide-border/70 rounded-lg bg-card">
                             {readyEvents.map((ev) => (
                                 <Link
                                     key={ev.id}
                                     href={ev.attendance_url}
-                                    className="group flex flex-col gap-2 px-4 py-3.5 transition-colors hover:bg-stone-50 sm:flex-row sm:items-center sm:justify-between"
+                                    className="group flex flex-col gap-2 px-4 py-3.5 transition-colors duration-150 hover:bg-background sm:flex-row sm:items-center sm:justify-between"
                                 >
                                     <div className="min-w-0">
-                                        <div className="flex items-center gap-2 text-xs text-stone-500">
+                                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                                             <span>{ev.event_type_name}</span>
                                             <span>·</span>
-                                            <span className="font-mono">{ev.event_date_formatted}</span>
+                                            <span className="font-mono tabular-nums">{ev.event_date_formatted}</span>
                                         </div>
-                                        <div className="mt-0.5 truncate font-heading text-sm font-semibold text-stone-900 group-hover:text-indigo-700">
+                                        <div className="mt-0.5 truncate font-heading text-sm font-semibold text-ink group-hover:text-primary">
                                             {ev.title}
                                         </div>
                                     </div>
 
                                     <div className="flex items-center justify-between gap-4 sm:justify-end">
-                                        <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-emerald-700">
-                                            <Users className="h-3.5 w-3.5" />
+                                        <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-emerald-700">
+                                            <Users className="h-4 w-4" />
                                             {ev.present_count} hadir
                                         </span>
-                                        <span className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700">
+                                        <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
                                             <span>Buka Absen</span>
-                                            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                                            <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                                         </span>
                                     </div>
                                 </Link>
@@ -340,12 +340,12 @@ export default function AttendanceIndex({
                 </section>
 
                 {/* Inline Filter Row */}
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
                     <select
                         aria-label="Rentang waktu"
                         value={filters?.period ?? '90d'}
                         onChange={(e) => applyFilters({ period: e.target.value })}
-                        className="h-9 rounded-md bg-stone-100/80 px-3 text-sm text-stone-800 focus:outline-none"
+                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
                     >
                         <option value="30d">30 Hari Terakhir</option>
                         <option value="90d">3 Bulan Terakhir (90 Hari)</option>
@@ -357,7 +357,7 @@ export default function AttendanceIndex({
                         aria-label="Jenis acara"
                         value={filters?.event_type_id ?? 'all'}
                         onChange={(e) => applyFilters({ event_type_id: e.target.value })}
-                        className="h-9 rounded-md bg-stone-100/80 px-3 text-sm text-stone-800 focus:outline-none"
+                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
                     >
                         <option value="all">Semua Jenis Acara</option>
                         {eventTypes.map((t) => (
@@ -369,42 +369,42 @@ export default function AttendanceIndex({
                 </div>
 
                 {/* Unboxed KPI Strip */}
-                <section className="grid grid-cols-1 gap-y-5 border-y border-stone-200/80 py-6 sm:grid-cols-3 sm:divide-x sm:divide-stone-200/80 sm:gap-y-0">
+                <section className="grid grid-cols-1 gap-x-4 gap-y-5 border-y border-border/80 py-6 sm:grid-cols-3 sm:gap-x-0 sm:gap-y-0 sm:divide-x sm:divide-border/80">
                     <div className="sm:pr-6">
-                        <div className="text-xs text-stone-500">Total Pertemuan Terlaksana</div>
-                        <div className="mt-1 font-heading text-3xl font-semibold text-stone-900">
+                        <div className="text-xs text-muted-foreground">Total Pertemuan Terlaksana</div>
+                        <div className="mt-1 font-heading text-3xl font-semibold tabular-nums text-ink">
                             {kpis?.total_events_held ?? 0}
                         </div>
-                        <div className="mt-1 text-xs text-stone-400">Selesai / tercatat absensi</div>
+                        <div className="mt-1 text-xs text-muted-foreground">Selesai / tercatat absensi</div>
                     </div>
                     <div className="sm:px-6">
-                        <div className="text-xs text-stone-500">Rata-rata Kehadiran</div>
-                        <div className="mt-1 font-heading text-3xl font-semibold text-indigo-700">
+                        <div className="text-xs text-muted-foreground">Rata-rata Kehadiran</div>
+                        <div className="mt-1 font-heading text-3xl font-semibold tabular-nums text-primary">
                             {(kpis?.average_attendance_rate ?? 0).toFixed(1)}%
                         </div>
-                        <div className="mt-1 text-xs text-stone-400">Dihitung sejak tanggal bergabung</div>
+                        <div className="mt-1 text-xs text-muted-foreground">Dihitung sejak tanggal bergabung</div>
                     </div>
                     <div className="sm:pl-6">
-                        <div className="text-xs text-stone-500">Rata-rata Participant / Sesi</div>
-                        <div className="mt-1 font-heading text-3xl font-semibold text-stone-900">
+                        <div className="text-xs text-muted-foreground">Rata-rata Participant / Sesi</div>
+                        <div className="mt-1 font-heading text-3xl font-semibold tabular-nums text-ink">
                             {(kpis?.average_newcomers_per_session ?? 0).toFixed(1)}
                         </div>
-                        <div className="mt-1 text-xs text-stone-400">Tamu baru hadir per pertemuan</div>
+                        <div className="mt-1 text-xs text-muted-foreground">Tamu baru hadir per pertemuan</div>
                     </div>
                 </section>
 
                 {/* First Chart: Attendance Stacked Bar by Role */}
                 <section className="space-y-4">
-                    <div className="flex items-baseline justify-between">
+                    <div className="flex items-baseline justify-between gap-2">
                         <div>
-                            <h2 className="font-heading text-base font-semibold text-stone-900">
+                            <h2 className="font-heading text-base font-semibold text-ink">
                                 Tren Kehadiran per Peran
                             </h2>
-                            <p className="text-xs text-stone-500">
+                            <p className="text-xs text-muted-foreground">
                                 Distribusi Leader Rayon FC, Member FC, dan Participant per pertemuan
                             </p>
                         </div>
-                        <span className="font-mono text-xs text-stone-400">
+                        <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
                             {chartSeries.length} sesi
                         </span>
                     </div>
@@ -418,35 +418,36 @@ export default function AttendanceIndex({
                         <div className="h-72 w-full">
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={chartSeries} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#E7E5E4" vertical={false} />
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#E5D9CC" vertical={false} />
                                     <XAxis
                                         dataKey="event_date"
-                                        tick={{ fill: '#78716C', fontSize: 11 }}
-                                        axisLine={{ stroke: '#E7E5E4' }}
+                                        tick={{ fill: '#685B75', fontSize: 12 }}
+                                        axisLine={{ stroke: '#E5D9CC' }}
                                         tickLine={false}
                                     />
                                     <YAxis
                                         allowDecimals={false}
-                                        tick={{ fill: '#78716C', fontSize: 11 }}
+                                        tick={{ fill: '#685B75', fontSize: 12 }}
                                         axisLine={false}
                                         tickLine={false}
                                     />
                                     <Tooltip
                                         contentStyle={{
                                             backgroundColor: '#FFFFFF',
-                                            borderColor: '#E7E5E4',
+                                            borderColor: '#E5D9CC',
                                             borderRadius: '8px',
                                             fontSize: '12px',
+                                            color: '#23192D',
                                         }}
                                     />
                                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                                    <Bar dataKey="leader_rayon_fc" name="Leader Rayon FC" stackId="a" fill="#1C1917" />
-                                    <Bar dataKey="member_fc" name="Member FC" stackId="a" fill="#4F46E5" />
+                                    <Bar dataKey="leader_rayon_fc" name="Leader Rayon FC" stackId="a" fill="#3D236B" />
+                                    <Bar dataKey="member_fc" name="Member FC" stackId="a" fill="#7743DB" />
                                     <Bar
                                         dataKey="participant"
                                         name="Participant"
                                         stackId="a"
-                                        fill="#A8A29E"
+                                        fill="#C3ACD0"
                                         radius={[4, 4, 0, 0]}
                                     />
                                 </BarChart>
@@ -456,12 +457,12 @@ export default function AttendanceIndex({
                 </section>
 
                 {/* Shepherd Radar */}
-                <section className="space-y-6 border-t border-stone-200/80 pt-8">
+                <section className="space-y-6 border-t border-border/80 pt-8">
                     <div>
-                        <h2 className="font-heading text-lg font-semibold text-stone-900">
+                        <h2 className="font-heading text-lg font-semibold text-ink">
                             Shepherd Radar (Member FC &amp; Participant)
                         </h2>
-                        <p className="text-sm text-stone-500">
+                        <p className="text-sm text-muted-foreground">
                             Leader Rayon FC dikecualikan agar penggembalaan fokus pada konsistensi Member FC dan penjangkauan Participant.
                         </p>
                     </div>
@@ -501,27 +502,27 @@ export default function AttendanceIndex({
                 </section>
 
                 {/* Attendance Matrix Table */}
-                <section className="space-y-4 border-t border-stone-200/80 pt-8">
+                <section className="space-y-4 border-t border-border/80 pt-8">
                     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                        <h2 className="font-heading text-lg font-semibold text-stone-900">
+                        <h2 className="font-heading text-lg font-semibold text-ink">
                             Matriks Kehadiran Lengkap{' '}
-                            <span className="font-normal text-stone-400">
+                            <span className="font-normal tabular-nums text-muted-foreground">
                                 ({filteredMatrixRows.length})
                             </span>
                         </h2>
                         <div className="relative w-full sm:w-64">
-                            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                             <input
                                 value={matrixSearch}
                                 onChange={(e) => setMatrixSearch(e.target.value)}
-                                placeholder="Filter nama di matriks..."
-                                className="h-9 w-full rounded-md bg-stone-100/80 pr-3 pl-8 text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none"
+                                placeholder="Filter nama"
+                                className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:h-10 sm:text-sm"
                             />
                         </div>
                     </div>
 
                     {matrixEvents.length === 0 ? (
-                        <p className="py-8 text-center text-sm text-stone-500">
+                        <p className="py-8 text-center text-sm text-muted-foreground">
                             Belum ada acara dengan data kehadiran pada rentang waktu yang dipilih.
                         </p>
                     ) : (
@@ -529,11 +530,15 @@ export default function AttendanceIndex({
                             <table className="w-full border-collapse text-left text-sm">
                                 <thead>
                                     {table.getHeaderGroups().map((hg) => (
-                                        <tr key={hg.id} className="border-b border-stone-200">
-                                            {hg.headers.map((header) => (
+                                        <tr key={hg.id} className="border-b border-border">
+                                            {hg.headers.map((header, idx) => (
                                                 <th
                                                     key={header.id}
-                                                    className="px-3 py-3 text-xs font-medium whitespace-nowrap text-stone-400"
+                                                    className={`px-3 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground ${
+                                                        idx === 0
+                                                            ? 'sticky left-0 z-10 border-r border-border/60 bg-[#FFFBF5]'
+                                                            : ''
+                                                    }`}
                                                 >
                                                     {header.isPlaceholder
                                                         ? null
@@ -546,11 +551,18 @@ export default function AttendanceIndex({
                                         </tr>
                                     ))}
                                 </thead>
-                                <tbody className="divide-y divide-stone-200/70">
+                                <tbody className="divide-y divide-border/70">
                                     {table.getRowModel().rows.map((row) => (
-                                        <tr key={row.id} className="hover:bg-stone-100/50">
-                                            {row.getVisibleCells().map((cell) => (
-                                                <td key={cell.id} className="px-3 py-3 whitespace-nowrap">
+                                        <tr key={row.id} className="group hover:bg-secondary/60">
+                                            {row.getVisibleCells().map((cell, idx) => (
+                                                <td
+                                                    key={cell.id}
+                                                    className={`px-3 py-3 whitespace-nowrap ${
+                                                        idx === 0
+                                                            ? 'sticky left-0 z-10 border-r border-border/60 bg-[#FFFBF5] group-hover:bg-[#F7EFE5]'
+                                                            : ''
+                                                    }`}
+                                                >
                                                     {flexRender(
                                                         cell.column.columnDef.cell,
                                                         cell.getContext(),

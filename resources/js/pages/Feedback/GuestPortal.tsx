@@ -68,11 +68,11 @@ export default function GuestPortal({
     };
 
     return (
-        <div className="min-h-dvh bg-[#FCFCFA] px-5 py-8 text-stone-800">
+        <div className="min-h-dvh bg-background px-5 py-8 text-foreground">
             <Head title="Feedback Anonim" />
 
             <div className="mx-auto max-w-lg space-y-8">
-                <header className="flex items-center justify-between border-b border-stone-200/80 pb-4">
+                <header className="flex items-center justify-between border-b border-border/80 pb-4">
                     <div className="flex items-center gap-2.5">
                         <img
                             src="/img/logoHM.png"
@@ -80,34 +80,34 @@ export default function GuestPortal({
                             className="h-8 w-8 object-contain"
                         />
                         <div>
-                            <div className="font-heading text-sm font-semibold text-stone-900">
+                            <div className="font-heading text-sm font-semibold text-ink">
                                 Portal Feedback Anonim
                             </div>
-                            <div className="text-[11px] text-stone-400">
+                            <div className="text-xs text-muted-foreground">
                                 History Maker · Family Care
                             </div>
                         </div>
                     </div>
                     <Link
                         href={route('login')}
-                        className="text-xs text-stone-500 hover:text-stone-900"
+                        className="inline-flex min-h-11 items-center px-2 text-sm text-muted-foreground hover:text-primary"
                     >
                         Masuk
                     </Link>
                 </header>
 
                 {submitted ? (
-                    <div className="space-y-4 rounded-lg bg-emerald-50/80 p-6 text-center">
+                    <div className="space-y-4 rounded-xl bg-emerald-50/80 p-6 text-center">
                         <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-700" />
-                        <h1 className="font-heading text-lg font-semibold text-stone-900">
+                        <h1 className="font-heading text-lg font-semibold text-ink">
                             Terima Kasih atas Masukanmu
                         </h1>
-                        <p className="text-sm leading-relaxed text-stone-600">
+                        <p className="text-sm leading-relaxed text-muted-foreground">
                             Feedback kamu telah diterima secara <strong>100% anonim</strong> tanpa
                             menyimpan identitas akun, alamat IP, maupun info perangkat.
                         </p>
                         <Link href={route('feedback.index')}>
-                            <Button type="button" variant="outline" className="mt-2 bg-white">
+                            <Button type="button" variant="outline" className="mt-2 bg-card">
                                 Isi untuk Sesi Lain
                             </Button>
                         </Link>
@@ -115,12 +115,11 @@ export default function GuestPortal({
                 ) : !verifiedEvent ? (
                     <form onSubmit={handleVerify} className="space-y-5">
                         <div className="space-y-1.5">
-                            <h1 className="font-heading text-2xl font-semibold text-stone-900">
+                            <h1 className="font-heading text-2xl font-semibold text-ink">
                                 Masukkan PIN 4-Digit
                             </h1>
-                            <p className="text-sm text-stone-500">
-                                Minta kode PIN 4 angka dari Leader Rayon FC untuk membuka lembar
-                                masukan pertemuan.
+                            <p className="text-sm text-muted-foreground">
+                                Minta kode PIN dari Leader Rayon FC untuk membuka lembar masukan
                             </p>
                         </div>
 
@@ -140,7 +139,7 @@ export default function GuestPortal({
                                     )
                                 }
                                 placeholder="0000"
-                                className="h-14 bg-white text-center font-mono text-2xl font-bold tracking-[0.4em]"
+                                className="h-14 rounded-lg bg-card text-center font-mono text-2xl font-semibold tabular-nums tracking-[0.4em] text-ink"
                             />
                             <InputError message={pinForm.errors.pin || pinError || undefined} />
                         </div>
@@ -148,14 +147,14 @@ export default function GuestPortal({
                         <Button
                             type="submit"
                             disabled={pinForm.processing}
-                            className="h-11 w-full bg-stone-900 text-white hover:bg-stone-800"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4]"
                         >
                             <KeyRound className="h-4 w-4" />
                             <span>Verifikasi PIN</span>
                         </Button>
 
-                        <p className="flex items-start gap-2 rounded-lg bg-stone-100/80 p-3.5 text-xs text-stone-500">
-                            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                        <p className="flex items-start gap-2.5 rounded-xl bg-secondary p-4 text-xs text-muted-foreground">
+                            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                             <span>
                                 Sistem ini dirancang 100% anonim: kami tidak menyimpan nama akun,
                                 alamat IP, maupun info browser Anda.
@@ -164,14 +163,14 @@ export default function GuestPortal({
                     </form>
                 ) : (
                     <form onSubmit={handleSubmitFeedback} className="space-y-7">
-                        <div className="rounded-lg bg-stone-100/80 p-4">
-                            <p className="font-mono text-[11px] text-indigo-700 uppercase">
+                        <div className="rounded-xl bg-secondary p-4">
+                            <p className="text-xs font-medium text-primary">
                                 {verifiedEvent.family_care_name} · {verifiedEvent.event_type_name}
                             </p>
-                            <h1 className="mt-1 font-heading text-lg font-semibold text-stone-900">
+                            <h1 className="mt-1 font-heading text-lg font-semibold text-ink">
                                 {verifiedEvent.title}
                             </h1>
-                            <p className="mt-0.5 font-mono text-xs text-stone-500">
+                            <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
                                 {verifiedEvent.event_date_formatted}
                             </p>
                         </div>
@@ -179,14 +178,14 @@ export default function GuestPortal({
                         {/* Section 1: Firman & Pengajaran */}
                         <section className="space-y-3">
                             <div className="space-y-0.5">
-                                <Label className="text-sm font-semibold text-stone-900">
+                                <Label className="text-sm font-semibold text-ink">
                                     1. Firman &amp; Pengajaran
                                 </Label>
-                                <p className="text-xs text-stone-500">
+                                <p className="text-xs text-muted-foreground">
                                     Seberapa paham kamu dengan firman yang dibagikan hari ini?
                                 </p>
                             </div>
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 {wordOptions.map((opt) => {
                                     const active = fbForm.data.word_understanding === opt.value;
                                     return (
@@ -196,10 +195,10 @@ export default function GuestPortal({
                                             onClick={() =>
                                                 fbForm.setData('word_understanding', opt.value)
                                             }
-                                            className={`min-h-12 rounded-lg border px-3 py-2.5 text-left text-xs font-medium transition-colors sm:text-sm ${
+                                            className={`min-h-12 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors duration-150 ${
                                                 active
-                                                    ? 'border-indigo-600 bg-indigo-600 text-white'
-                                                    : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+                                                    ? 'border-primary bg-primary text-primary-foreground'
+                                                    : 'border-border bg-card text-foreground hover:border-lavender hover:bg-secondary'
                                             }`}
                                         >
                                             {opt.label}
@@ -213,7 +212,7 @@ export default function GuestPortal({
                                 <div className="space-y-1.5 pt-1">
                                     <Label
                                         htmlFor="fb-word-exp"
-                                        className="text-xs font-medium text-stone-700"
+                                        className="text-xs font-medium text-foreground"
                                     >
                                         {selectedWord.prompt}
                                     </Label>
@@ -225,8 +224,8 @@ export default function GuestPortal({
                                         onChange={(e) =>
                                             fbForm.setData('word_explanation', e.target.value)
                                         }
-                                        placeholder="Tulis jawabanmu secara singkat dan jujur..."
-                                        className="w-full rounded-md border border-stone-200 bg-white px-3 py-2.5 text-base focus:outline-none sm:text-sm"
+                                        placeholder="Tulis jawabanmu secara singkat"
+                                        className="w-full rounded-lg border border-input bg-card px-3 py-2.5 text-base text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none sm:text-sm"
                                     />
                                     <InputError message={fbForm.errors.word_explanation} />
                                 </div>
@@ -234,16 +233,16 @@ export default function GuestPortal({
                         </section>
 
                         {/* Section 2: Apa yang kamu rasakan? */}
-                        <section className="space-y-3 border-t border-stone-200/80 pt-6">
+                        <section className="space-y-3 border-t border-border/80 pt-6">
                             <div className="space-y-0.5">
-                                <Label className="text-sm font-semibold text-stone-900">
+                                <Label className="text-sm font-semibold text-ink">
                                     2. Apa yang kamu rasakan?
                                 </Label>
-                                <p className="text-xs text-stone-500">
+                                <p className="text-xs text-muted-foreground">
                                     Bagaimana suasana dan penerimaan yang kamu rasakan selama FC?
                                 </p>
                             </div>
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 {atmosphereOptions.map((opt) => {
                                     const active = fbForm.data.atmosphere_feeling === opt.value;
                                     return (
@@ -253,10 +252,10 @@ export default function GuestPortal({
                                             onClick={() =>
                                                 fbForm.setData('atmosphere_feeling', opt.value)
                                             }
-                                            className={`min-h-12 rounded-lg border px-3 py-2.5 text-left text-xs font-medium transition-colors sm:text-sm ${
+                                            className={`min-h-12 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors duration-150 ${
                                                 active
-                                                    ? 'border-indigo-600 bg-indigo-600 text-white'
-                                                    : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+                                                    ? 'border-primary bg-primary text-primary-foreground'
+                                                    : 'border-border bg-card text-foreground hover:border-lavender hover:bg-secondary'
                                             }`}
                                         >
                                             {opt.label}
@@ -270,7 +269,7 @@ export default function GuestPortal({
                                 <div className="space-y-1.5 pt-1">
                                     <Label
                                         htmlFor="fb-atmo-exp"
-                                        className="text-xs font-medium text-stone-700"
+                                        className="text-xs font-medium text-foreground"
                                     >
                                         {selectedAtmosphere.prompt}
                                     </Label>
@@ -282,8 +281,8 @@ export default function GuestPortal({
                                         onChange={(e) =>
                                             fbForm.setData('atmosphere_explanation', e.target.value)
                                         }
-                                        placeholder="Ceritakan pengalamanmu selama pertemuan..."
-                                        className="w-full rounded-md border border-stone-200 bg-white px-3 py-2.5 text-base focus:outline-none sm:text-sm"
+                                        placeholder="Ceritakan pengalamanmu"
+                                        className="w-full rounded-lg border border-input bg-card px-3 py-2.5 text-base text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none sm:text-sm"
                                     />
                                     <InputError message={fbForm.errors.atmosphere_explanation} />
                                 </div>
@@ -291,10 +290,10 @@ export default function GuestPortal({
                         </section>
 
                         {/* Section 3: Saran & Kritik (Optional) */}
-                        <section className="space-y-2 border-t border-stone-200/80 pt-6">
+                        <section className="space-y-2 border-t border-border/80 pt-6">
                             <Label
                                 htmlFor="fb-critique"
-                                className="text-sm font-semibold text-stone-900"
+                                className="text-sm font-semibold text-ink"
                             >
                                 3. Saran &amp; Kritik (Opsional)
                             </Label>
@@ -305,23 +304,23 @@ export default function GuestPortal({
                                 onChange={(e) =>
                                     fbForm.setData('suggestion_critique', e.target.value)
                                 }
-                                placeholder="Tuliskan dengan jujur ya, jangan takut memberi kritik. Identitasmu 100% dirahasiakan dan masukanmu sangat membantu FC ini bertumbuh."
-                                className="w-full rounded-md border border-stone-200 bg-white px-3 py-2.5 text-base focus:outline-none sm:text-sm"
+                                placeholder="Tuliskan saran atau kritik secara jujur"
+                                className="w-full rounded-lg border border-input bg-card px-3 py-2.5 text-base text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none sm:text-sm"
                             />
                             <InputError message={fbForm.errors.suggestion_critique} />
                         </section>
 
                         {/* Section 4: Butuh Dukungan Doa */}
-                        <section className="space-y-3 rounded-lg bg-indigo-50/70 p-4">
-                            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-indigo-900">
+                        <section className="space-y-3 rounded-xl border border-lavender/60 bg-accent p-4">
+                            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs font-medium text-accent-foreground">
                                 <Checkbox
                                     checked={fbForm.data.needs_prayer_care}
                                     onCheckedChange={(checked) =>
                                         fbForm.setData('needs_prayer_care', Boolean(checked))
                                     }
                                 />
-                                <span className="inline-flex items-center gap-1.5">
-                                    <HeartHandshake className="h-4 w-4 text-indigo-600" />
+                                <span className="inline-flex items-center gap-2">
+                                    <HeartHandshake className="h-4 w-4 shrink-0 text-primary" />
                                     <span>Saya butuh dukungan doa / sapaan personal</span>
                                 </span>
                             </label>
@@ -331,7 +330,7 @@ export default function GuestPortal({
                                     <div className="space-y-1.5">
                                         <Label
                                             htmlFor="fb-prayer"
-                                            className="text-xs font-medium text-indigo-950"
+                                            className="text-xs font-medium text-ink"
                                         >
                                             Apa yang perlu kami doakan?
                                         </Label>
@@ -343,8 +342,8 @@ export default function GuestPortal({
                                             onChange={(e) =>
                                                 fbForm.setData('prayer_request', e.target.value)
                                             }
-                                            placeholder="Bagikan pokok doamu agar tim Leader dapat mendoakanmu..."
-                                            className="w-full rounded-md border border-indigo-200 bg-white px-3 py-2 text-base focus:outline-none sm:text-sm"
+                                            placeholder="Bagikan pokok doamu"
+                                            className="w-full rounded-lg border border-lavender bg-card px-3 py-2 text-base text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none sm:text-sm"
                                         />
                                         <InputError message={fbForm.errors.prayer_request} />
                                     </div>
@@ -356,7 +355,7 @@ export default function GuestPortal({
                                                 fbForm.setData('contact_name', e.target.value)
                                             }
                                             placeholder="Nama panggilan (opsional)"
-                                            className="bg-white text-base sm:text-sm"
+                                            className="bg-card text-base sm:text-sm"
                                         />
                                         <Input
                                             value={fbForm.data.contact_info}
@@ -364,7 +363,7 @@ export default function GuestPortal({
                                                 fbForm.setData('contact_info', e.target.value)
                                             }
                                             placeholder="No. WA / IG (opsional)"
-                                            className="bg-white text-base sm:text-sm"
+                                            className="bg-card text-base sm:text-sm"
                                         />
                                     </div>
                                 </div>
@@ -374,7 +373,7 @@ export default function GuestPortal({
                         <Button
                             type="submit"
                             disabled={fbForm.processing}
-                            className="h-11 w-full bg-stone-900 text-white hover:bg-stone-800"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4]"
                         >
                             {fbForm.processing ? 'Mengirim...' : 'Kirim Feedback Anonim'}
                         </Button>

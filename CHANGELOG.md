@@ -8,6 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **Mobile-First Ergonomics (Figma Methodology) & `/unslop` Craft Pass:**
+  - Refined text tokens in `resources/css/app.css` and `resources/views/app.blade.php` to **3 WCAG AA-compliant text roles** (`#23192D`, `#42354F`, `#685B75`), removed `--ink-subtle`, added `--ease-editorial`, and added the `.no-scrollbar` utility.
+  - Upgraded UI primitives (`button.tsx`, `input.tsx`, `dialog.tsx`) with `>= 44px` mobile touch targets, `text-base sm:text-sm` inputs, `rounded-xl`/`rounded-lg` nested radii, `max-h-[90dvh]` scrollable modals, `h-9 w-9` close buttons, and `gap-2` stacked modal footers.
+  - Replaced all `UPPERCASE` wide-tracked labels, `< 12px` text (`text-[10px]`/`text-[11px]`), `font-bold` PIN displays, `underline-offset-[14px]` wrapped tabs, and `transition-all` bars across all 16 views/partials/shared components with sentence-case labels, `text-xs` minimum text, `tabular-nums`, standardized `h-4 w-4`/`h-5 w-5` icons, concise descriptions/placeholders, and horizontal scroll `border-b-2` tabs.
+  - Added mobile card/list layout (`md:hidden`) alongside desktop table (`hidden md:block`) on `Members/Index.tsx`; added opaque sticky first column (`sticky left-0`) on the `Attendance/Index.tsx` matrix; upgraded Leader reset/revoke buttons (`h-10 w-10 sm:h-8 sm:w-8`) and 1-column modal grids in `WilayahManagerSection.tsx` & `RayonManagerSection.tsx`.
+  - Varied monthly analytics layout on `Head/Dashboard.tsx` and `Wilayah/Dashboard.tsx` into `lg:col-span-7` primary BarChart (`Jumlah Meet`) + `lg:col-span-5` ranked horizontal bar list (`Penambahan Anggota`), and updated Recharts ticks to `#685B75` (`12px`).
+  - Documented the 5-Line Unslop Direction, Figma Mobile-First Design Contract, and 3 WCAG AA text roles in `docs/DESIGN.md` and synced Section 3 of `AGENTS.md` (zero logic or backend changes).
+- **Warm Cream & Editorial Violet Color Palette (`#FFFBF5`, `#F7EFE5`, `#C3ACD0`, `#7743DB`):**
+  - Updated core CSS theme tokens (`--background`, `--foreground`, `--ink`, `--ink-subtle`, `--sand`, `--lavender`, `--primary`, `--accent`, `--border`, `--input`, `--ring`, `--chart-*`) in `resources/css/app.css` and `theme-color` / `body` selection colors in `resources/views/app.blade.php`.
+  - Updated UI primitives (`button.tsx`, `input.tsx`, `checkbox.tsx`, `dialog.tsx`) and aligned the `violet` calendar token & fallback in `resources/js/lib/fc-colors.ts` to `#7743DB` while preserving all 8 Regional FC color keys and semantic status indicators (`emerald`, `amber`, `rose`).
+  - Migrated all pages, layouts, shared components, modals, and Recharts visualizations (`#3D236B`, `#7743DB`, `#C3ACD0`, grid `#E5D9CC`, ticks `#6E627A`) to the new semantic palette across `AuthenticatedLayout.tsx`, `EditorialCalendar.tsx`, `PageHeader.tsx`, `EmptyState.tsx`, `ViewModeToggle.tsx`, `auth/login.tsx`, `Feedback/GuestPortal.tsx`, `Profile/Index.tsx`, `Head/*`, `Wilayah/*`, `Lead/*`, `Events/*`, `Attendance/Index.tsx`, `FeedbackData/Index.tsx`, and `Members/Index.tsx` (zero logic or layout structure changes).
+  - Synced color system documentation in `docs/DESIGN.md` and the single color-theme guideline in `AGENTS.md`.
+
 ---
 
 ## [0.2.0] - 2026-12-23 — 3-Level Hierarchy, Done Event Locking, 4-Dimension Feedback & Tiered Directory

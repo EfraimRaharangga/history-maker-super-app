@@ -92,18 +92,18 @@ export function AttendanceTab({
     return (
         <div className="space-y-6">
             {isReadOnly ? (
-                <div className="rounded-lg bg-stone-100/80 px-4 py-3 text-xs text-stone-600">
+                <div className="rounded-xl bg-secondary px-4 py-3 text-xs text-muted-foreground">
                     Acara sudah berstatus <strong>Done</strong> dan terkunci permanen. Catatan kehadiran bersifat arsip.
                 </div>
             ) : (
-                <div className="space-y-4 rounded-lg bg-stone-100/70 p-4 sm:p-5">
+                <div className="space-y-4 rounded-xl bg-secondary/85 p-4 sm:p-5">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <h3 className="font-heading text-base font-semibold text-stone-900">
+                            <h3 className="font-heading text-base font-semibold text-ink">
                                 Catat Kehadiran Anggota
                             </h3>
-                            <p className="text-xs text-stone-500">
-                                Ketik nama/HP untuk check-in 1-klik. Klik otomatis tersimpan.
+                            <p className="text-xs text-muted-foreground">
+                                Ketik nama atau HP untuk check-in 1-klik
                             </p>
                         </div>
 
@@ -118,7 +118,7 @@ export function AttendanceTab({
                                 guestForm.clearErrors();
                                 setGuestModalOpen(true);
                             }}
-                            className="h-10 bg-white"
+                            className="h-11 w-full rounded-lg bg-card sm:h-10 sm:w-auto"
                         >
                             <UserPlus className="h-4 w-4" />
                             <span>Tambah Tamu Baru</span>
@@ -126,25 +126,25 @@ export function AttendanceTab({
                     </div>
 
                     <div className="relative">
-                        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Ketik nama anggota, ID, atau nomor HP..."
-                            className="h-11 bg-white pl-9 text-base sm:text-sm"
+                            placeholder="Cari nama, ID, atau HP"
+                            className="h-11 rounded-lg bg-card pl-9 text-base sm:text-sm"
                             autoComplete="off"
                         />
                     </div>
 
                     {trimmed !== '' && (
-                        <div className="divide-y divide-stone-200/80 rounded-lg bg-white">
+                        <div className="divide-y divide-border/80 rounded-lg bg-card">
                             {searchResults.length === 0 ? (
                                 <div className="flex flex-col items-center justify-between gap-3 px-4 py-4 text-center sm:flex-row sm:text-left">
                                     <div>
-                                        <p className="text-sm font-medium text-stone-900">
+                                        <p className="text-sm font-medium text-ink">
                                             &ldquo;{searchQuery.trim()}&rdquo; belum terdaftar di FC ini.
                                         </p>
-                                        <p className="text-xs text-stone-500">
+                                        <p className="text-xs text-muted-foreground">
                                             Daftarkan sebagai tamu baru (Participant) agar langsung tercatat hadir.
                                         </p>
                                     </div>
@@ -156,6 +156,7 @@ export function AttendanceTab({
                                             guestForm.clearErrors();
                                             setGuestModalOpen(true);
                                         }}
+                                        className="w-full sm:w-auto"
                                     >
                                         <UserPlus className="h-4 w-4" />
                                         <span>Daftarkan Tamu</span>
@@ -172,10 +173,10 @@ export function AttendanceTab({
                                             className="flex items-center justify-between gap-3 px-4 py-3"
                                         >
                                             <div className="min-w-0">
-                                                <div className="truncate text-sm font-medium text-stone-900">
+                                                <div className="truncate text-sm font-medium text-ink">
                                                     {member.name}
                                                 </div>
-                                                <div className="text-xs text-stone-500">
+                                                <div className="text-xs tabular-nums text-muted-foreground">
                                                     {member.role_label}
                                                     {member.phone ? ` · ${member.phone}` : ''}
                                                 </div>
@@ -183,8 +184,8 @@ export function AttendanceTab({
 
                                             {isPresent ? (
                                                 <div className="flex items-center gap-2">
-                                                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-                                                        <Check className="h-3.5 w-3.5" />
+                                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                                                        <Check className="h-4 w-4" />
                                                         Hadir
                                                     </span>
                                                     <Button
@@ -193,9 +194,10 @@ export function AttendanceTab({
                                                         size="sm"
                                                         disabled={isBusy}
                                                         onClick={() => handleCancel(member.user_id)}
-                                                        className="h-8 text-xs text-stone-500 hover:text-rose-600"
+                                                        aria-label={`Batalkan kehadiran ${member.name}`}
+                                                        className="h-10 w-10 p-0 text-muted-foreground hover:text-rose-600 sm:h-9 sm:w-9"
                                                     >
-                                                        <X className="h-3.5 w-3.5" />
+                                                        <X className="h-4 w-4" />
                                                     </Button>
                                                 </div>
                                             ) : (
@@ -204,7 +206,7 @@ export function AttendanceTab({
                                                     size="sm"
                                                     disabled={isBusy}
                                                     onClick={() => handleMarkPresent(member.user_id)}
-                                                    className="h-9 bg-stone-900 text-white hover:bg-stone-800"
+                                                    className="h-11 rounded-lg bg-primary px-4 text-primary-foreground hover:bg-[#6534C4] sm:h-9"
                                                 >
                                                     <Check className="h-4 w-4" />
                                                     <span>{isBusy ? '...' : 'Hadir'}</span>
@@ -221,34 +223,34 @@ export function AttendanceTab({
 
             {/* Checked-in list */}
             <section className="space-y-3">
-                <div className="flex items-center justify-between border-b border-stone-200/80 pb-3">
+                <div className="flex items-center justify-between border-b border-border/80 pb-3">
                     <div className="flex items-center gap-2">
-                        <Users className="h-4 w-4 text-indigo-600" />
-                        <h4 className="font-heading text-sm font-semibold text-stone-900">
+                        <Users className="h-4 w-4 text-primary" />
+                        <h4 className="font-heading text-sm font-semibold text-ink">
                             Daftar Hadir Pertemuan
                         </h4>
                     </div>
-                    <span className="font-mono text-xs font-semibold text-emerald-700">
+                    <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700">
                         {summary.present} Hadir
                     </span>
                 </div>
 
                 {presentMembers.length === 0 ? (
-                    <p className="py-8 text-center text-sm text-stone-500">
+                    <p className="py-8 text-center text-sm text-muted-foreground">
                         Belum ada yang tercatat hadir. Gunakan kolom pencarian di atas untuk check-in cepat.
                     </p>
                 ) : (
-                    <div className="divide-y divide-stone-200/70">
+                    <div className="divide-y divide-border/70">
                         {presentMembers.map((member) => (
                             <div
                                 key={member.user_id}
                                 className="flex items-center justify-between gap-3 py-3"
                             >
                                 <div className="min-w-0">
-                                    <div className="truncate text-sm font-medium text-stone-900">
+                                    <div className="truncate text-sm font-medium text-ink">
                                         {member.name}
                                     </div>
-                                    <div className="text-xs text-stone-500">
+                                    <div className="text-xs tabular-nums text-muted-foreground">
                                         <span>{member.role_label}</span>
                                         {member.checked_in_at_formatted && (
                                             <span className="font-mono">
@@ -269,9 +271,9 @@ export function AttendanceTab({
                                         size="sm"
                                         disabled={pendingUserId === member.user_id}
                                         onClick={() => handleCancel(member.user_id)}
-                                        className="h-8 text-xs text-stone-500 hover:bg-rose-50 hover:text-rose-600"
+                                        className="h-10 shrink-0 rounded-lg text-xs text-muted-foreground hover:bg-rose-50 hover:text-rose-600 sm:h-9"
                                     >
-                                        <X className="h-3.5 w-3.5" />
+                                        <X className="h-4 w-4" />
                                         <span>Batalkan</span>
                                     </Button>
                                 )}

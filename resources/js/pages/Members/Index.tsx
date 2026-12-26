@@ -254,10 +254,10 @@ export default function MembersIndex({
 
     const descriptionText =
         scopeLevel === 'head'
-            ? 'Kelola seluruh anggota lintas Wilayah dan Rayon, pindahkan penempatan, atur FU Team, angkat Leader Wilayah FC, serta reset kata sandi.'
+            ? 'Kelola anggota lintas Wilayah dan Rayon, FU Team, dan reset kata sandi'
             : scopeLevel === 'wilayah'
-              ? 'Kelola seluruh anggota di Wilayah Anda, pindahkan antar Rayon, angkat atau cabut Leader Rayon FC, serta reset kata sandi.'
-              : 'Kelola Member FC dan Participant di Rayon Anda, promosikan tamu baru, lengkapi tanggal lahir, serta reset kata sandi Member FC.';
+              ? 'Kelola anggota Wilayah, pindahkan Rayon, dan atur Leader Rayon FC'
+              : 'Kelola Member FC dan Participant di Rayon Anda';
 
     return (
         <AuthenticatedLayout contextLabel={contextLabel}>
@@ -272,7 +272,7 @@ export default function MembersIndex({
                         <Button
                             type="button"
                             onClick={openCreate}
-                            className="h-10 bg-stone-900 text-white hover:bg-stone-800"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
                         >
                             <UserPlus className="h-4 w-4" />
                             <span>Tambah Anggota</span>
@@ -281,48 +281,48 @@ export default function MembersIndex({
                 />
 
                 {/* Unboxed KPI Strip */}
-                <section className="grid grid-cols-2 gap-y-5 border-y border-stone-200/80 py-5 sm:grid-cols-3 sm:gap-y-4 lg:grid-cols-6 lg:divide-x lg:divide-stone-200/80 lg:gap-y-0">
+                <section className="grid grid-cols-2 gap-x-4 gap-y-5 border-y border-border/80 py-5 sm:grid-cols-3 sm:gap-y-4 lg:grid-cols-6 lg:gap-x-0 lg:gap-y-0 lg:divide-x lg:divide-border/80">
                     <div className="lg:pr-4">
-                        <div className="text-xs text-stone-500">Total Tercatat</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold text-stone-900">
+                        <div className="text-xs text-muted-foreground">Total Tercatat</div>
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-ink">
                             {summary?.total ?? 0}
                         </div>
                     </div>
                     <div className="lg:px-4">
-                        <div className="text-xs text-stone-500">Leader Wilayah</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold text-indigo-700">
+                        <div className="text-xs text-muted-foreground">Leader Wilayah</div>
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-primary">
                             {summary?.leader_wilayah ?? 0}
                         </div>
                     </div>
                     <div className="lg:px-4">
-                        <div className="text-xs text-stone-500">Leader Rayon</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold text-indigo-700">
+                        <div className="text-xs text-muted-foreground">Leader Rayon</div>
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-primary">
                             {summary?.leader_rayon ?? 0}
                         </div>
                     </div>
                     <div className="lg:px-4">
-                        <div className="text-xs text-stone-500">Member FC</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold text-stone-900">
+                        <div className="text-xs text-muted-foreground">Member FC</div>
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-ink">
                             {summary?.members ?? 0}
                         </div>
                     </div>
                     <div className="lg:px-4">
-                        <div className="text-xs text-stone-500">Participant</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold text-stone-900">
+                        <div className="text-xs text-muted-foreground">Participant</div>
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-ink">
                             {summary?.participants ?? 0}
                         </div>
                     </div>
                     <div className="lg:pl-4">
-                        <div className="text-xs text-stone-500">Aktif</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold text-emerald-700">
+                        <div className="text-xs text-muted-foreground">Aktif</div>
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-emerald-700">
                             {summary?.active ?? 0}
                         </div>
                     </div>
                 </section>
 
-                {/* Role Tabs & Filters */}
+                {/* Role Border-Bottom Tabs & Filters */}
                 <div className="space-y-4">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-stone-200/80 pb-3">
+                    <div className="no-scrollbar flex items-center gap-6 overflow-x-auto border-b border-border/80">
                         {roleTabs.map((tab) => {
                             const active = (filters?.role ?? 'all') === tab.value;
                             return (
@@ -330,10 +330,10 @@ export default function MembersIndex({
                                     key={tab.value}
                                     type="button"
                                     onClick={() => applyFilters({ role: tab.value })}
-                                    className={`text-sm whitespace-nowrap transition-colors ${
+                                    className={`-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-0.5 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 ${
                                         active
-                                            ? 'font-medium text-stone-900 underline decoration-stone-900 decoration-2 underline-offset-[14px]'
-                                            : 'text-stone-500 hover:text-stone-800'
+                                            ? 'border-primary font-medium text-primary'
+                                            : 'border-transparent text-muted-foreground hover:text-ink'
                                     }`}
                                 >
                                     {tab.label} ({tab.count})
@@ -342,7 +342,7 @@ export default function MembersIndex({
                         })}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
                         {scopeLevel === 'head' && (
                             <select
                                 aria-label="Filter wilayah"
@@ -353,7 +353,7 @@ export default function MembersIndex({
                                         family_care_id: 'all',
                                     })
                                 }
-                                className="h-9 rounded-md bg-stone-100/80 px-3 text-xs text-stone-800 focus:outline-none"
+                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
                             >
                                 <option value="all">Semua Wilayah</option>
                                 {wilayahOptions.map((w) => (
@@ -369,7 +369,7 @@ export default function MembersIndex({
                                 aria-label="Filter rayon"
                                 value={filters?.family_care_id ?? 'all'}
                                 onChange={(e) => applyFilters({ family_care_id: e.target.value })}
-                                className="h-9 rounded-md bg-stone-100/80 px-3 text-xs text-stone-800 focus:outline-none"
+                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
                             >
                                 <option value="all">Semua Rayon</option>
                                 {availableRayonsForFilter.map((r) => (
@@ -384,7 +384,7 @@ export default function MembersIndex({
                             aria-label="Filter status"
                             value={filters?.status ?? 'all'}
                             onChange={(e) => applyFilters({ status: e.target.value })}
-                            className="h-9 rounded-md bg-stone-100/80 px-3 text-xs text-stone-800 focus:outline-none"
+                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus:outline-none sm:h-10 sm:w-auto sm:text-sm"
                         >
                             <option value="all">Semua Status</option>
                             <option value="active">Aktif</option>
@@ -397,25 +397,30 @@ export default function MembersIndex({
                                 e.preventDefault();
                                 applyFilters({ search: searchInput });
                             }}
-                            className="flex min-w-52 flex-1 items-center gap-1.5 sm:max-w-xs"
+                            className="flex w-full items-center gap-2 sm:max-w-xs sm:flex-1"
                         >
                             <div className="relative flex-1">
-                                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                 <input
                                     value={searchInput}
                                     onChange={(e) => setSearchInput(e.target.value)}
-                                    placeholder="Nama, HP, atau ID..."
-                                    className="h-9 w-full rounded-md bg-stone-100/80 pr-3 pl-8 text-base text-stone-800 placeholder:text-stone-400 focus:bg-stone-100 focus:outline-none sm:text-sm"
+                                    placeholder="Cari nama, HP, atau ID"
+                                    className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:bg-[#EFE4D6]/60 focus:outline-none sm:h-10 sm:text-sm"
                                 />
                             </div>
-                            <Button type="submit" variant="ghost" size="sm" className="h-9 text-stone-600">
+                            <Button
+                                type="submit"
+                                variant="ghost"
+                                size="sm"
+                                className="h-11 rounded-lg text-muted-foreground sm:h-10"
+                            >
                                 Cari
                             </Button>
                         </form>
                     </div>
                 </div>
 
-                {/* Members Editorial Table */}
+                {/* Members Responsive List (Mobile) + Editorial Table (Desktop) */}
                 {members.length === 0 ? (
                     <EmptyState
                         title="Belum ada anggota sesuai filter"
@@ -428,131 +433,242 @@ export default function MembersIndex({
                         }
                     />
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-left text-sm">
-                            <thead>
-                                <tr className="border-b border-stone-200 text-xs font-medium text-stone-400">
-                                    <th className="py-3 pr-4 font-medium">Nama &amp; ID</th>
-                                    {(scopeLevel === 'head' || scopeLevel === 'wilayah') && (
-                                        <th className="px-3 py-3 font-medium">Wilayah / Rayon</th>
-                                    )}
-                                    <th className="px-3 py-3 font-medium">Peran</th>
-                                    <th className="px-3 py-3 font-medium">No. HP / WA</th>
-                                    <th className="px-3 py-3 font-medium">Tgl Lahir</th>
-                                    <th className="px-3 py-3 font-medium">Status</th>
-                                    <th className="py-3 pl-3 text-right font-medium">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-stone-200/70">
-                                {members.map((m) => (
-                                    <tr key={m.id} className="transition-colors hover:bg-stone-100/50">
-                                        <td className="py-3.5 pr-4">
-                                            <div className="font-medium text-stone-900">{m.name}</div>
-                                            <div className="font-mono text-[11px] text-stone-400">
+                    <>
+                        {/* Mobile Card List (< md) */}
+                        <div className="divide-y divide-border/70 border-t border-border/70 md:hidden">
+                            {members.map((m) => (
+                                <article key={m.id} className="space-y-3 py-4">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <h3 className="truncate text-sm font-semibold text-ink">
+                                                {m.name}
+                                            </h3>
+                                            <p className="font-mono text-xs tabular-nums text-muted-foreground">
                                                 {m.member_code}
-                                            </div>
-                                        </td>
-                                        {(scopeLevel === 'head' || scopeLevel === 'wilayah') && (
-                                            <td className="px-3 py-3.5 text-xs text-stone-600">
-                                                <div className="font-medium text-stone-800">
-                                                    {m.family_care_name ?? '-'}
-                                                </div>
-                                                {scopeLevel === 'head' && (
-                                                    <div className="text-[11px] text-stone-400">
-                                                        {m.wilayah_name ?? 'Pusat / Belum ditempatkan'}
-                                                    </div>
-                                                )}
-                                            </td>
-                                        )}
-                                        <td className="px-3 py-3.5 text-xs text-stone-600">
+                                            </p>
+                                        </div>
+                                        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                                             <span
-                                                className={
-                                                    m.is_leadership
-                                                        ? 'font-semibold text-indigo-700'
-                                                        : 'text-stone-700'
-                                                }
-                                            >
-                                                {m.roles.map((r) => r.label).join(' · ')}
+                                                className={`h-1.5 w-1.5 rounded-full ${
+                                                    m.is_active ? 'bg-emerald-500' : 'bg-rose-500'
+                                                }`}
+                                            />
+                                            <span>{m.is_active ? 'Aktif' : 'Nonaktif'}</span>
+                                        </span>
+                                    </div>
+
+                                    <div className="space-y-1 text-xs">
+                                        <p
+                                            className={
+                                                m.is_leadership
+                                                    ? 'font-semibold text-primary'
+                                                    : 'text-foreground'
+                                            }
+                                        >
+                                            {m.roles.map((r) => r.label).join(' · ')}
+                                            {m.is_whitelisted ? ' · Login' : ''}
+                                        </p>
+                                        {m.has_served_as_rayon_leader &&
+                                            m.primary_role !== 'leader_rayon_fc' &&
+                                            m.primary_role !== 'leader_wilayah_fc' &&
+                                            m.primary_role !== 'head_depart_fc' && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Pernah menjabat Leader Rayon
+                                                </p>
+                                            )}
+                                        {(scopeLevel === 'head' || scopeLevel === 'wilayah') && (
+                                            <p className="text-muted-foreground">
+                                                {m.family_care_name ?? '-'}
+                                                {scopeLevel === 'head'
+                                                    ? ` · ${m.wilayah_name ?? 'Pusat / Belum ditempatkan'}`
+                                                    : ''}
+                                            </p>
+                                        )}
+                                        <div className="flex flex-wrap gap-x-4 gap-y-0.5 pt-0.5 text-muted-foreground">
+                                            <span className="font-mono tabular-nums">
+                                                {m.phone ?? 'Tanpa HP'}
                                             </span>
-                                            {m.has_served_as_rayon_leader &&
-                                                m.primary_role !== 'leader_rayon_fc' &&
-                                                m.primary_role !== 'leader_wilayah_fc' &&
-                                                m.primary_role !== 'head_depart_fc' && (
-                                                    <div className="mt-0.5 text-[10px] text-stone-400">
-                                                        Pernah menjabat Leader Rayon
-                                                    </div>
-                                                )}
-                                        </td>
-                                        <td className="px-3 py-3.5 font-mono text-xs text-stone-500">
-                                            {m.phone ?? '-'}
-                                        </td>
-                                        <td className="px-3 py-3.5 text-xs text-stone-500">
-                                            {m.birth_date_formatted ?? '-'}
-                                        </td>
-                                        <td className="px-3 py-3.5">
-                                            <span className="inline-flex items-center gap-1.5 text-xs text-stone-600">
-                                                <span
-                                                    className={`h-1.5 w-1.5 rounded-full ${
-                                                        m.is_active ? 'bg-emerald-500' : 'bg-rose-500'
-                                                    }`}
-                                                />
-                                                <span>
-                                                    {m.is_active ? 'Aktif' : 'Nonaktif'}
-                                                    {m.is_whitelisted ? ' · Login' : ''}
+                                            {m.birth_date_formatted && (
+                                                <span className="tabular-nums">
+                                                    Lahir: {m.birth_date_formatted}
                                                 </span>
-                                            </span>
-                                        </td>
-                                        <td className="py-3.5 pl-3 text-right">
-                                            {m.can_edit ? (
-                                                <div className="inline-flex items-center gap-1">
-                                                    {m.can_reset_password && (
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {m.can_edit ? (
+                                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                                            {m.can_reset_password && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => {
+                                                        resetForm.reset();
+                                                        resetForm.clearErrors();
+                                                        setResetTarget(m);
+                                                    }}
+                                                    className="min-h-11 rounded-lg bg-card text-xs"
+                                                >
+                                                    <KeyRound className="h-4 w-4" />
+                                                    <span>Reset Sandi</span>
+                                                </Button>
+                                            )}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => openEdit(m)}
+                                                className="min-h-11 rounded-lg bg-card text-xs"
+                                            >
+                                                <Pencil className="h-4 w-4" />
+                                                <span>Edit</span>
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => setDeleteTarget(m)}
+                                                className="min-h-11 rounded-lg text-xs text-rose-600 hover:bg-rose-50"
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                                <span>Hapus</span>
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <p className="text-xs text-muted-foreground">Hanya lihat</p>
+                                    )}
+                                </article>
+                            ))}
+                        </div>
+
+                        {/* Desktop Editorial Table (>= md) */}
+                        <div className="hidden overflow-x-auto md:block">
+                            <table className="w-full border-collapse text-left text-sm">
+                                <thead>
+                                    <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                                        <th className="py-3 pr-4 font-medium">Nama &amp; ID</th>
+                                        {(scopeLevel === 'head' || scopeLevel === 'wilayah') && (
+                                            <th className="px-3 py-3 font-medium">Wilayah / Rayon</th>
+                                        )}
+                                        <th className="px-3 py-3 font-medium">Peran</th>
+                                        <th className="px-3 py-3 font-medium">No. HP / WA</th>
+                                        <th className="px-3 py-3 font-medium">Tgl Lahir</th>
+                                        <th className="px-3 py-3 font-medium">Status</th>
+                                        <th className="py-3 pl-3 text-right font-medium">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border/70">
+                                    {members.map((m) => (
+                                        <tr key={m.id} className="transition-colors duration-150 hover:bg-secondary/60">
+                                            <td className="py-3.5 pr-4">
+                                                <div className="font-medium text-ink">{m.name}</div>
+                                                <div className="font-mono text-xs tabular-nums text-muted-foreground">
+                                                    {m.member_code}
+                                                </div>
+                                            </td>
+                                            {(scopeLevel === 'head' || scopeLevel === 'wilayah') && (
+                                                <td className="px-3 py-3.5 text-xs text-muted-foreground">
+                                                    <div className="font-medium text-foreground">
+                                                        {m.family_care_name ?? '-'}
+                                                    </div>
+                                                    {scopeLevel === 'head' && (
+                                                        <div className="text-xs text-muted-foreground">
+                                                            {m.wilayah_name ?? 'Pusat / Belum ditempatkan'}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                            )}
+                                            <td className="px-3 py-3.5 text-xs text-muted-foreground">
+                                                <span
+                                                    className={
+                                                        m.is_leadership
+                                                            ? 'font-semibold text-primary'
+                                                            : 'text-foreground'
+                                                    }
+                                                >
+                                                    {m.roles.map((r) => r.label).join(' · ')}
+                                                </span>
+                                                {m.has_served_as_rayon_leader &&
+                                                    m.primary_role !== 'leader_rayon_fc' &&
+                                                    m.primary_role !== 'leader_wilayah_fc' &&
+                                                    m.primary_role !== 'head_depart_fc' && (
+                                                        <div className="mt-0.5 text-xs text-muted-foreground">
+                                                            Pernah menjabat Leader Rayon
+                                                        </div>
+                                                    )}
+                                            </td>
+                                            <td className="px-3 py-3.5 font-mono text-xs tabular-nums text-muted-foreground">
+                                                {m.phone ?? '-'}
+                                            </td>
+                                            <td className="px-3 py-3.5 text-xs tabular-nums text-muted-foreground">
+                                                {m.birth_date_formatted ?? '-'}
+                                            </td>
+                                            <td className="px-3 py-3.5">
+                                                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                    <span
+                                                        className={`h-1.5 w-1.5 rounded-full ${
+                                                            m.is_active ? 'bg-emerald-500' : 'bg-rose-500'
+                                                        }`}
+                                                    />
+                                                    <span>
+                                                        {m.is_active ? 'Aktif' : 'Nonaktif'}
+                                                        {m.is_whitelisted ? ' · Login' : ''}
+                                                    </span>
+                                                </span>
+                                            </td>
+                                            <td className="py-3.5 pl-3 text-right">
+                                                {m.can_edit ? (
+                                                    <div className="inline-flex items-center gap-1">
+                                                        {m.can_reset_password && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={() => {
+                                                                    resetForm.reset();
+                                                                    resetForm.clearErrors();
+                                                                    setResetTarget(m);
+                                                                }}
+                                                                title={`Reset kata sandi ${m.name}`}
+                                                                className="h-9 w-9 rounded-lg p-0 text-muted-foreground hover:bg-secondary hover:text-ink"
+                                                            >
+                                                                <KeyRound className="h-4 w-4" />
+                                                            </Button>
+                                                        )}
                                                         <Button
                                                             type="button"
                                                             variant="ghost"
                                                             size="sm"
-                                                            onClick={() => {
-                                                                resetForm.reset();
-                                                                resetForm.clearErrors();
-                                                                setResetTarget(m);
-                                                            }}
-                                                            title={`Reset kata sandi ${m.name}`}
-                                                            className="h-8 w-8 p-0 text-stone-400 hover:bg-stone-200/60 hover:text-stone-900"
+                                                            onClick={() => openEdit(m)}
+                                                            title={`Edit ${m.name}`}
+                                                            className="h-9 w-9 rounded-lg p-0 text-muted-foreground hover:bg-secondary hover:text-ink"
                                                         >
-                                                            <KeyRound className="h-3.5 w-3.5" />
+                                                            <Pencil className="h-4 w-4" />
                                                         </Button>
-                                                    )}
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => openEdit(m)}
-                                                        title={`Edit ${m.name}`}
-                                                        className="h-8 w-8 p-0 text-stone-500 hover:bg-stone-200/60 hover:text-stone-900"
-                                                    >
-                                                        <Pencil className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => setDeleteTarget(m)}
-                                                        title={`Hapus / nonaktifkan ${m.name}`}
-                                                        className="h-8 w-8 p-0 text-stone-400 hover:bg-rose-50 hover:text-rose-600"
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                </div>
-                                            ) : (
-                                                <span className="text-[11px] text-stone-400">
-                                                    Hanya lihat
-                                                </span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => setDeleteTarget(m)}
+                                                            title={`Hapus / nonaktifkan ${m.name}`}
+                                                            className="h-9 w-9 rounded-lg p-0 text-muted-foreground hover:bg-rose-50 hover:text-rose-600"
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        Hanya lihat
+                                                    </span>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 )}
             </div>
 
@@ -588,7 +704,7 @@ export default function MembersIndex({
                                     id="m-role"
                                     value={form.data.role}
                                     onChange={(e) => form.setData('role', e.target.value)}
-                                    className="flex h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-base sm:h-9 sm:text-sm"
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                                 >
                                     {manageableRoles.map((r) => (
                                         <option key={r.value} value={r.value}>
@@ -625,7 +741,7 @@ export default function MembersIndex({
                                                 family_care_id: '',
                                             }))
                                         }
-                                        className="flex h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-base sm:h-9 sm:text-sm"
+                                        className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                                     >
                                         <option value="">-- Tanpa Wilayah --</option>
                                         {wilayahOptions.map((w) => (
@@ -642,7 +758,7 @@ export default function MembersIndex({
                                         id="m-rayon"
                                         value={form.data.family_care_id}
                                         onChange={(e) => form.setData('family_care_id', e.target.value)}
-                                        className="flex h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-base sm:h-9 sm:text-sm"
+                                        className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                                     >
                                         <option value="">-- Tanpa Rayon --</option>
                                         {availableRayonsForForm.map((r) => (
@@ -663,7 +779,7 @@ export default function MembersIndex({
                                     id="m-rayon-w"
                                     value={form.data.family_care_id}
                                     onChange={(e) => form.setData('family_care_id', e.target.value)}
-                                    className="flex h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-base sm:h-9 sm:text-sm"
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
                                 >
                                     <option value="">-- Tanpa Rayon --</option>
                                     {rayonOptions.map((r) => (
@@ -729,7 +845,7 @@ export default function MembersIndex({
                         </div>
 
                         {!isParticipantRole && (
-                            <div className="space-y-1.5 rounded-lg bg-stone-100/80 p-3.5">
+                            <div className="space-y-1.5 rounded-xl bg-secondary/85 p-4">
                                 <Label htmlFor="m-pass">
                                     {editing && editing.has_password
                                         ? 'Kata Sandi Baru (Kosongkan jika tidak diubah)'
@@ -741,14 +857,14 @@ export default function MembersIndex({
                                     required={!editing || !editing.has_password}
                                     value={form.data.password}
                                     onChange={(e) => form.setData('password', e.target.value)}
-                                    className="bg-white text-base sm:text-sm"
+                                    className="bg-card text-base sm:text-sm"
                                 />
                                 <InputError message={form.errors.password} />
                             </div>
                         )}
 
                         {isLeaderWilayahRole && (
-                            <p className="rounded-md bg-indigo-50/70 px-3 py-2 text-xs text-indigo-900">
+                            <p className="rounded-lg border border-lavender/60 bg-accent px-3 py-2.5 text-xs text-accent-foreground">
                                 Syarat promosi: hanya anggota yang pernah atau sedang menjabat sebagai Leader Rayon FC yang dapat diangkat menjadi Leader Wilayah FC.
                             </p>
                         )}
@@ -756,7 +872,7 @@ export default function MembersIndex({
                         <div className="space-y-2.5 pt-1">
                             {scopeLevel === 'head' && (
                                 <>
-                                    <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700">
+                                    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-foreground">
                                         <Checkbox
                                             checked={form.data.has_served_as_rayon_leader}
                                             onCheckedChange={(checked) =>
@@ -767,7 +883,7 @@ export default function MembersIndex({
                                             Pernah menjabat sebagai Leader Rayon FC (syarat bootstrap Leader Wilayah)
                                         </span>
                                     </label>
-                                    <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700">
+                                    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-foreground">
                                         <Checkbox
                                             checked={form.data.is_fu_team}
                                             onCheckedChange={(checked) =>
@@ -779,7 +895,7 @@ export default function MembersIndex({
                                 </>
                             )}
 
-                            <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700">
+                            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-foreground">
                                 <Checkbox
                                     checked={form.data.is_active}
                                     onCheckedChange={(checked) => form.setData('is_active', Boolean(checked))}
