@@ -167,15 +167,6 @@ export default function WilayahDashboard({
                     eyebrow={selectedWilayah.region ?? selectedWilayah.code}
                     title={selectedWilayah.name}
                     description="Kelola Rayon FC dan pantau konsistensi pertemuan wilayah Anda"
-                    actions={
-                        <Link
-                            href={route('members.index')}
-                            className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-secondary sm:h-10 sm:w-auto"
-                        >
-                            <span>Anggota Wilayah</span>
-                            <ArrowUpRight className="h-4 w-4" />
-                        </Link>
-                    }
                 />
 
                 {/* 1. Rayon & Leader Rayon Manager */}

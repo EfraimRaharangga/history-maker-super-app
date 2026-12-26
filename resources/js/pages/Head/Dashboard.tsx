@@ -121,24 +121,6 @@ export default function HeadDashboard({
                     eyebrow="History Maker · Semarang"
                     title="Pusat Komando Family Care"
                     description="Kelola struktur wilayah, pantau feedback lintas rayon, dan evaluasi pertumbuhan komunitas"
-                    actions={
-                        <>
-                            <Link
-                                href={route('head.feedback.index')}
-                                className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors duration-150 hover:bg-[#6534C4] sm:h-10 sm:w-auto"
-                            >
-                                <span>Analitik Feedback</span>
-                                <ArrowUpRight className="h-4 w-4" />
-                            </Link>
-                            <Link
-                                href={route('members.index')}
-                                className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-secondary sm:h-10 sm:w-auto"
-                            >
-                                <span>Direktori Semua Anggota</span>
-                                <ArrowUpRight className="h-4 w-4" />
-                            </Link>
-                        </>
-                    }
                 />
 
                 {/* 1. Wilayah FC & Leader Wilayah FC Manager */}

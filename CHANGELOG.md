@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Password Visibility Toggle on `/login`:** Added an accessible `44px` eye icon toggle button (`Eye` / `EyeOff`) inside the password input on `resources/js/pages/auth/login.tsx` so users can show or hide their password while typing (UI-only local state; no authentication logic changed).
+
+### Removed
+- **Redundant Breakdown on `/visi-misi`:** Removed the duplicate bottom `Makna "Rumah"` and `Makna "Menjangkau"` breakdown section in `resources/js/pages/VisionMission/Index.tsx` (along with unused `HeartHandshake` and `Users` imports); explanations remain available via the interactive hover/tap tooltips on the vision words.
+- **Dashboard `PageHeader` Shortcut Buttons:** Removed the `actions` shortcut links on `/head` (`Analitik Feedback`, `Direktori Semua Anggota` in `resources/js/pages/Head/Dashboard.tsx`), `/wilayah` (`Anggota Wilayah` in `resources/js/pages/Wilayah/Dashboard.tsx`), and `/lead` (`Kalender & Acara` in `resources/js/pages/Lead/Dashboard.tsx`, plus unused `Link` and `ArrowUpRight` imports).
+
 ---
 
 ## [0.3.1] - 2026-12-26 — Production Audit Hardening, Bug Fixes, SQL Pagination & WCAG 2.2

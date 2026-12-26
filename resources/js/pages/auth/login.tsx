@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowRight, KeyRound, MessageSquareHeart } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, KeyRound, MessageSquareHeart } from 'lucide-react';
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
@@ -13,6 +13,8 @@ interface LoginProps {
 }
 
 export default function Login({ status }: LoginProps): React.ReactElement {
+    const [showPassword, setShowPassword] = React.useState(false);
+
     const form = useForm({
         identifier: '',
         password: '',
@@ -83,16 +85,31 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                         <Label htmlFor="password" className="text-xs font-medium text-foreground">
                             Kata Sandi
                         </Label>
-                        <Input
-                            id="password"
-                            type="password"
-                            autoComplete="current-password"
-                            required
-                            value={form.data.password}
-                            onChange={(e) => form.setData('password', e.target.value)}
-                            placeholder="Kata sandi"
-                            className="h-11 rounded-lg bg-card text-base sm:text-sm"
-                        />
+                        <div className="relative">
+                            <Input
+                                id="password"
+                                type={showPassword ? 'text' : 'password'}
+                                autoComplete="current-password"
+                                required
+                                value={form.data.password}
+                                onChange={(e) => form.setData('password', e.target.value)}
+                                placeholder="Kata sandi"
+                                className="h-11 rounded-lg bg-card pr-11 text-base sm:text-sm"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword((prev) => !prev)}
+                                aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                                aria-pressed={showPassword}
+                                className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-r-lg text-muted-foreground transition-colors duration-150 hover:text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >
+                                {showPassword ? (
+                                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                                ) : (
+                                    <Eye className="h-4 w-4" aria-hidden="true" />
+                                )}
+                            </button>
+                        </div>
                         <InputError message={form.errors.password} />
                     </div>
 

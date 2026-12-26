@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Compass, HeartHandshake, Users } from 'lucide-react';
+import { Compass } from 'lucide-react';
 import * as React from 'react';
 
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -174,47 +174,6 @@ export default function VisionMissionIndex(): React.ReactElement {
                                 </p>
                             </article>
                         ))}
-                    </div>
-                </section>
-
-                {/* 3. Readable Breakdown (Mobile-Friendly Companion to Tooltips) */}
-                <section className="grid grid-cols-1 gap-6 border-t border-border/80 pt-8 md:grid-cols-2">
-                    <div className="space-y-4">
-                        <div className="flex items-center gap-2">
-                            <HeartHandshake className="h-5 w-5 text-primary" />
-                            <h3 className="font-heading text-base font-semibold text-ink">
-                                Makna &ldquo;Rumah&rdquo;
-                            </h3>
-                        </div>
-                        <div className="divide-y divide-border/70 border-t border-border/70">
-                            {HOME_TOOLTIP_ITEMS.map((item) => (
-                                <div key={item.title} className="py-3.5">
-                                    <p className="text-sm font-semibold text-ink">{item.title}</p>
-                                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                                        {item.description}
-                                    </p>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="space-y-4">
-                        <div className="flex items-center gap-2">
-                            <Users className="h-5 w-5 text-primary" />
-                            <h3 className="font-heading text-base font-semibold text-ink">
-                                Makna &ldquo;Menjangkau&rdquo;
-                            </h3>
-                        </div>
-                        <div className="divide-y divide-border/70 border-t border-border/70">
-                            {REACH_TOOLTIP_ITEMS.map((item) => (
-                                <div key={item.title} className="py-3.5">
-                                    <p className="text-sm font-semibold text-ink">{item.title}</p>
-                                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                                        {item.description}
-                                    </p>
-                                </div>
-                            ))}
-                        </div>
                     </div>
                 </section>
             </div>

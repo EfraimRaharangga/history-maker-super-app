@@ -1,5 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { ArrowUpRight } from 'lucide-react';
+import { Head, router } from '@inertiajs/react';
 import * as React from 'react';
 
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -122,15 +121,6 @@ export default function LeadDashboard({
                         selectedFamilyCare.regular_schedule
                             ? `Jadwal rutin: ${selectedFamilyCare.regular_schedule}`
                             : 'Ringkasan anggota dan kehadiran bulanan Rayon FC'
-                    }
-                    actions={
-                        <Link
-                            href={route('events.index')}
-                            className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-secondary sm:h-10 sm:w-auto"
-                        >
-                            <span>Kalender &amp; Acara</span>
-                            <ArrowUpRight className="h-4 w-4" />
-                        </Link>
                     }
                 />
 
