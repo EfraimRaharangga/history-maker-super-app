@@ -8,13 +8,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [0.3.0] - 2026-12-26 — Cross-Rayon Feedback Analytics, Unified Home Calendar, WhatsApp-Style Profile & Grouped Navigation
+
 ### Added
+- **Standalone Visi & Misi Page (`/visi-misi`):**
+  - Added `GET /visi-misi` (`vision-mission.show`) in `routes/web.php`, `UserProfileController::visionMission()`, and `resources/js/pages/VisionMission/Index.tsx` (moved Vision statement with interactive `"rumah"` / `"menjangkau"` tooltips, 3 Mission pillars, and mobile-friendly breakdown cards out of Profile).
+- **Compressed Profile Avatar Upload (`< 80KB`, `320x320`):**
+  - Added `avatar_path` migration (`database/migrations/2026_12_26_000001_add_avatar_path_to_users_table.php`), `App\Actions\Media\CompressProfileAvatarAction` (pure PHP GD center-crop square compressor targeting strictly `< 80KB`), `User::avatarUrl()`, `POST /profile/avatar` (`profile.update-avatar`), `DELETE /profile/avatar` (`profile.destroy-avatar`), and shared `auth.user.avatar_url` via `HandleInertiaRequests.php`.
 - **Head Depart FC Cross-Rayon Feedback Analytics (`/head/feedback`):**
   - Added `App\Services\FamilyCare\HeadFeedbackAnalyticsService`, `App\Http\Controllers\Head\HeadFeedbackAnalyticsController`, and `resources/js/pages/Head/FeedbackAnalytics.tsx` (read-only cross-Wilayah & cross-Rayon analytics with KPI strip, Firman/Penerimaan distributions, Wilayah sentiment comparison BarChart, clickable Rayon watchlist, 4-dimension underline tabs, full Prayer & Care details, and cards/table toggle).
   - Registered `GET /head/feedback` (`head.feedback.index`) in `routes/web.php` strictly behind `EnsureHeadDepartFc`, added `can_view_head_feedback` shared ability in `HandleInertiaRequests.php`, added TypeScript types in `resources/js/types/index.ts`, added navigation link in `AuthenticatedLayout.tsx` (with `exactMatch` on `/head`), and added quick link in `Head/Dashboard.tsx`.
   - Added `tests/Feature/HeadFeedbackAnalyticsTest.php` covering RBAC, aggregations, watchlist sorting, filters, and full Prayer & Care visibility.
 
 ### Changed
+- **Release Version Bump (`0.3.0`):**
+  - Updated default app version from `0.2.0` to `0.3.0` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, and `resources/js/layouts/AuthenticatedLayout.tsx`.
+- **WhatsApp-Style Profile Page (`/profile`) & Independent Field Updates:**
+  - Redesigned `resources/js/pages/Profile/Index.tsx` as a focused vertical row list with centered circular avatar/initials + camera button, opening bottom-sheet editors (`Sheet side="bottom"`) for Avatar, Name (with live character counter), Email, Birth Date, and Password; Phone, Member ID, Wilayah/Rayon, and Roles display cleanly as read-only rows.
+  - Updated `UserProfileController::updateInfo()` to accept independent `sometimes` updates for `name`, `email`, and `birth_date` without overwriting untouched fields; polished `resources/js/components/ui/sheet.tsx` bottom sheet radius, overlay, and close button.
+- **Mobile Header Three-Dot Menu, Grouped Sub-Menu Navigation & `/events` as Home:**
+  - Updated `resources/js/layouts/AuthenticatedLayout.tsx`: mobile header left displays Logo + `"History Maker"` only; replaced mobile hamburger menu/drawer with a Radix three-dot (`MoreVertical`) dropdown containing `Profil`, `Visi & Misi`, and `Keluar`; removed `"Lainnya"` from mobile bottom nav and surfaced `Profil` directly; grouped `/head`, `/wilayah`, `/lead` under **`Dashboard`** and `/attendance`, `/feedback-data` (plus `/head/feedback` for dual-role Head+Rayon) under **`Layanan`** using bottom-sheet submenus on mobile and matching Radix dropdowns on desktop; renamed `/events` menu item to **`Home`** with `Home` icon; added `Visi & Misi` to desktop account dropdown and footer.
+  - Updated `User::defaultHomeRouteName()` in `app/Models/User.php` to redirect login & logo clicks to `/events` (`events.index`) for all roles with `canAccessEvents()` (FU Team remains `/profile`).
+  - Updated `tests/Feature/AuthAndRbacTest.php` and `tests/Feature/ProfileAndFamilyCareManagementTest.php` covering `/visi-misi`, partial profile edits, compressed avatar upload/replace/delete, and `/events` home redirects.
 - **Unified Dynamic Calendar & Blog-Style Events Page (`/events`):**
   - Opened `/events` and `/events/{event}` read routes to `Head Depart FC`, `Leader Wilayah FC`, `Leader Rayon FC`, and `Member FC` via `User::canAccessEvents()` and updated `EnsureCanAccessEvents.php` & `HandleInertiaRequests.php` (keeping `/attendance`, `/feedback-data`, and event mutations strictly Rayon-Leader-only).
   - Extended `CalendarFeedService::getEventsForMonth()` with `includeDraftsForFamilyCareId` and `can_manage` flag, and updated `EditorialCalendar.tsx` modal button text to distinguish manageable vs read-only events.

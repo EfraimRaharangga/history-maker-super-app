@@ -7,20 +7,33 @@ use App\Models\FamilyCare;
 use App\Models\User;
 use App\Models\Wilayah;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
     $this->seed(RoleSeeder::class);
 });
 
-it('allows any authenticated login-capable role to view and update profile info and password', function (): void {
+it('allows any authenticated login-capable role to view /visi-misi and update profile fields and compressed avatar', function (): void {
+    Storage::fake('public');
+
     $fuUser = User::factory()->create([
+        'name' => 'Nama Awal',
         'password' => Hash::make('oldpassword123'),
         'email' => null,
         'birth_date' => null,
     ]);
     $fuUser->assignRole(AppRole::FuTeam->value);
 
+    // 1. Standalone Vision & Mission page
+    $this->actingAs($fuUser)
+        ->get(route('vision-mission.show'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('VisionMission/Index'));
+
+    // 2. Profile page & independent partial updates (bottom-sheet editors)
     $this->actingAs($fuUser)->get(route('profile.show'))->assertOk();
 
     $this->actingAs($fuUser)
@@ -31,9 +44,57 @@ it('allows any authenticated login-capable role to view and update profile info 
         ->assertRedirect(route('profile.show'));
 
     $fuUser->refresh();
-    expect($fuUser->email)->toBe('fu.updated@historymaker.id')
+    expect($fuUser->name)->toBe('Nama Awal')
+        ->and($fuUser->email)->toBe('fu.updated@historymaker.id')
         ->and($fuUser->birth_date?->toDateString())->toBe('2000-02-29');
 
+    // Updating only name must preserve email & birth_date
+    $this->actingAs($fuUser)
+        ->patch(route('profile.update-info'), [
+            'name' => 'Nama Diperbarui',
+        ])
+        ->assertRedirect(route('profile.show'));
+
+    $fuUser->refresh();
+    expect($fuUser->name)->toBe('Nama Diperbarui')
+        ->and($fuUser->email)->toBe('fu.updated@historymaker.id')
+        ->and($fuUser->birth_date?->toDateString())->toBe('2000-02-29');
+
+    // 3. Compressed avatar upload, replacement, and deletion
+    $this->actingAs($fuUser)
+        ->post(route('profile.update-avatar'), [
+            'avatar' => UploadedFile::fake()->image('avatar1.jpg', 1000, 800),
+        ])
+        ->assertRedirect(route('profile.show'));
+
+    $fuUser->refresh();
+    $firstPath = $fuUser->avatar_path;
+    expect($firstPath)->not->toBeNull();
+    Storage::disk('public')->assertExists((string) $firstPath);
+    expect(Storage::disk('public')->size((string) $firstPath))->toBeLessThanOrEqual(80_000);
+
+    $this->actingAs($fuUser)
+        ->post(route('profile.update-avatar'), [
+            'avatar' => UploadedFile::fake()->image('avatar2.png', 600, 900),
+        ])
+        ->assertRedirect(route('profile.show'));
+
+    $fuUser->refresh();
+    $secondPath = $fuUser->avatar_path;
+    expect($secondPath)->not->toBeNull()
+        ->and($secondPath)->not->toBe($firstPath);
+    Storage::disk('public')->assertMissing((string) $firstPath);
+    Storage::disk('public')->assertExists((string) $secondPath);
+
+    $this->actingAs($fuUser)
+        ->delete(route('profile.destroy-avatar'))
+        ->assertRedirect(route('profile.show'));
+
+    $fuUser->refresh();
+    expect($fuUser->avatar_path)->toBeNull();
+    Storage::disk('public')->assertMissing((string) $secondPath);
+
+    // 4. Password update
     $this->actingAs($fuUser)
         ->put(route('profile.update-password'), [
             'current_password' => 'oldpassword123',

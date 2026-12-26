@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Profile;
 
+use App\Actions\Media\CompressProfileAvatarAction;
 use App\Enums\AppRole;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -16,6 +17,13 @@ use Inertia\Response;
 
 class UserProfileController extends Controller
 {
+    public function visionMission(Request $request): Response
+    {
+        abort_if($request->user() === null, 401);
+
+        return Inertia::render('VisionMission/Index');
+    }
+
     public function show(Request $request): Response
     {
         $user = $request->user();
@@ -42,6 +50,7 @@ class UserProfileController extends Controller
                 'name' => $user->name,
                 'phone' => $user->phone,
                 'email' => $user->email,
+                'avatar_url' => $user->avatarUrl(),
                 'birth_date' => $user->birth_date?->toDateString(),
                 'birth_date_formatted' => $user->birth_date?->translatedFormat('d M Y'),
                 'joined_at_formatted' => $user->effectiveJoinedAt()->translatedFormat('d M Y'),
@@ -60,23 +69,76 @@ class UserProfileController extends Controller
         abort_if($user === null, 401);
 
         $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:120'],
             'email' => [
+                'sometimes',
                 'nullable',
                 'email',
                 'max:160',
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
-            'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'birth_date' => ['sometimes', 'nullable', 'date', 'before_or_equal:today'],
+        ], [
+            'name.required' => 'Nama lengkap tidak boleh kosong.',
+            'email.email' => 'Format email tidak valid.',
+            'email.unique' => 'Email ini sudah digunakan oleh akun lain.',
+            'birth_date.before_or_equal' => 'Tanggal lahir tidak boleh di masa depan.',
         ]);
 
-        $user->update([
-            'email' => ! empty($validated['email']) ? strtolower(trim((string) $validated['email'])) : null,
-            'birth_date' => ! empty($validated['birth_date']) ? $validated['birth_date'] : null,
-        ]);
+        $updates = [];
+        if (array_key_exists('name', $validated)) {
+            $updates['name'] = trim((string) $validated['name']);
+        }
+        if (array_key_exists('email', $validated)) {
+            $updates['email'] = ! empty($validated['email']) ? strtolower(trim((string) $validated['email'])) : null;
+        }
+        if (array_key_exists('birth_date', $validated)) {
+            $updates['birth_date'] = ! empty($validated['birth_date']) ? $validated['birth_date'] : null;
+        }
+
+        if ($updates !== []) {
+            $user->update($updates);
+        }
 
         return redirect()
             ->route('profile.show')
-            ->with('status', 'Informasi profil pribadi berhasil diperbarui.');
+            ->with('status', 'Informasi profil berhasil diperbarui.');
+    }
+
+    public function updateAvatar(Request $request, CompressProfileAvatarAction $compressor): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 401);
+
+        $request->validate([
+            'avatar' => ['required', 'image', 'max:5120'],
+        ], [
+            'avatar.required' => 'Pilih foto terlebih dahulu.',
+            'avatar.image' => 'Berkas harus berupa gambar (JPG, PNG, atau WebP).',
+            'avatar.max' => 'Ukuran berkas maksimal 5MB sebelum kompresi.',
+        ]);
+
+        $newPath = $compressor->execute($request->file('avatar'), $user->id);
+        $compressor->deleteIfExists($user->avatar_path);
+
+        $user->update(['avatar_path' => $newPath]);
+
+        return redirect()
+            ->route('profile.show')
+            ->with('status', 'Foto profil berhasil diperbarui.');
+    }
+
+    public function destroyAvatar(Request $request, CompressProfileAvatarAction $compressor): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 401);
+
+        $compressor->deleteIfExists($user->avatar_path);
+        $user->update(['avatar_path' => null]);
+
+        return redirect()
+            ->route('profile.show')
+            ->with('status', 'Foto profil berhasil dihapus.');
     }
 
     public function updatePassword(Request $request): RedirectResponse

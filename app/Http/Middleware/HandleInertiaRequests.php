@@ -40,7 +40,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name', 'History Maker'),
-            'appVersion' => (string) config('app.version', '0.2.0'),
+            'appVersion' => (string) config('app.version', '0.3.0'),
             'auth' => [
                 'user' => $user !== null ? [
                     'id' => $user->id,
@@ -48,6 +48,7 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->name,
                     'phone' => $user->phone,
                     'email' => $user->email,
+                    'avatar_url' => $user->avatarUrl(),
                     'birth_date' => $user->birth_date?->toDateString(),
                     'wilayah_id' => $user->wilayah_id ?? $user->familyCare?->wilayah_id,
                     'wilayah_name' => $user->wilayah?->name ?? $user->familyCare?->wilayah?->name,

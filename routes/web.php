@@ -116,10 +116,13 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
         Route::patch('/feedback-data/{feedback}/toggle-review', [FeedbackDataController::class, 'toggleReview'])->name('feedback.toggle-review');
     });
 
-    // Profile (all authenticated roles)
+    // Vision & Mission + Profile (all authenticated roles)
+    Route::get('/visi-misi', [UserProfileController::class, 'visionMission'])->name('vision-mission.show');
     Route::get('/profile', [UserProfileController::class, 'show'])->name('profile.show');
     Route::patch('/profile/info', [UserProfileController::class, 'updateInfo'])->name('profile.update-info');
     Route::put('/profile/password', [UserProfileController::class, 'updatePassword'])->name('profile.update-password');
+    Route::post('/profile/avatar', [UserProfileController::class, 'updateAvatar'])->name('profile.update-avatar');
+    Route::delete('/profile/avatar', [UserProfileController::class, 'destroyAvatar'])->name('profile.destroy-avatar');
 });
 
 require __DIR__.'/auth.php';

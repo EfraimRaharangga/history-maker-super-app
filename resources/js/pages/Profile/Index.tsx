@@ -1,27 +1,30 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import {
+    Briefcase,
     Cake,
-    CheckCircle2,
+    Camera,
     KeyRound,
     Mail,
     MapPin,
+    Pencil,
     Phone,
-    Save,
     ShieldCheck,
+    Trash2,
+    User as UserIcon,
 } from 'lucide-react';
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-    Tooltip,
-    TooltipContent,
-    TooltipProvider,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import type { FormattedRole } from '@/types';
 
@@ -31,6 +34,7 @@ interface ProfilePayload {
     name: string;
     phone: string | null;
     email: string | null;
+    avatar_url: string | null;
     birth_date: string | null;
     birth_date_formatted: string | null;
     joined_at_formatted: string;
@@ -45,370 +49,574 @@ interface ProfileIndexProps {
     profile: ProfilePayload;
 }
 
-const HISTORY_MAKER_MISSIONS = [
-    {
-        title: 'Rumah Penerimaan yang Hangat',
-        description:
-            'Menyambut setiap jiwa baru dan anggota komsel tanpa penghakiman agar setiap orang merasakan kasih keluarga Allah.',
-    },
-    {
-        title: 'Pemuridan yang Bertumbuh',
-        description:
-            'Membangun kedewasaan rohani melalui firman Tuhan, sharing yang jujur, serta saling menguatkan dalam doa.',
-    },
-    {
-        title: 'Pelayanan yang Mengutus Generasi',
-        description:
-            'Memperlengkapi setiap anggota bertumbuh menjadi pemimpin dan pelayan yang berdampak di kampus, kerja, dan kota Semarang.',
-    },
-];
+type ActiveSheet = 'avatar' | 'name' | 'email' | 'birth_date' | 'password' | null;
 
-const HOME_TOOLTIP_ITEMS = [
-    {
-        title: '1. Pemuridan (Discipleship)',
-        description:
-            'Menolong setiap jiwa bertumbuh dalam pengenalan akan Kristus, firman Tuhan, dan karakter murid yang dewasa.',
-    },
-    {
-        title: '2. Penerimaan (Acceptance)',
-        description:
-            'Menyambut setiap orang apa adanya dengan kasih Kristus sehingga komsel menjadi rumah yang aman dan hangat.',
-    },
-];
-
-const REACH_TOOLTIP_ITEMS = [
-    {
-        title: '1. Menjangkau Keluar',
-        description:
-            'Menjangkau teman-teman yang belum pernah hadir di History Maker dan belum mengenal kasih Kristus.',
-    },
-    {
-        title: '2. Menjangkau Ke Dalam',
-        description:
-            'Menjangkau kembali teman-teman History Maker yang lama vakum agar kembali terhubung dan bertumbuh bersama.',
-    },
-];
-
-function VisionWordTooltip({
-    word,
-    heading,
-    items,
-}: {
-    word: string;
-    heading: string;
-    items: Array<{ title: string; description: string }>;
-}): React.ReactElement {
-    const [open, setOpen] = React.useState(false);
-
-    return (
-        <Tooltip open={open} onOpenChange={setOpen}>
-            <TooltipTrigger asChild>
-                <button
-                    type="button"
-                    onClick={() => setOpen((prev) => !prev)}
-                    className="inline-flex cursor-help items-center rounded border-b-2 border-dashed border-primary px-1 text-primary transition-colors hover:bg-lavender/30 focus:outline-none"
-                >
-                    {word}
-                </button>
-            </TooltipTrigger>
-            <TooltipContent
-                side="bottom"
-                align="center"
-                collisionPadding={16}
-                className="max-w-xs rounded-xl border border-lavender bg-card p-3.5 text-left text-foreground shadow-md sm:max-w-sm"
-            >
-                <div className="space-y-2.5 text-xs">
-                    <p className="text-xs font-semibold text-primary">
-                        {heading}
-                    </p>
-                    {items.map((item, idx) => (
-                        <div
-                            key={item.title}
-                            className={idx > 0 ? 'border-t border-dashed border-border pt-2' : undefined}
-                        >
-                            <p className="font-semibold text-ink">{item.title}</p>
-                            <p className="mt-0.5 leading-relaxed text-muted-foreground">{item.description}</p>
-                        </div>
-                    ))}
-                </div>
-            </TooltipContent>
-        </Tooltip>
-    );
+function getInitials(name: string): string {
+    const parts = name
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (parts.length === 0) return 'HM';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
 export default function ProfileIndex({ profile }: ProfileIndexProps): React.ReactElement {
-    const infoForm = useForm({
-        email: profile.email ?? '',
-        birth_date: profile.birth_date ?? '',
-    });
+    const [activeSheet, setActiveSheet] = React.useState<ActiveSheet>(null);
+    const [avatarPreviewUrl, setAvatarPreviewUrl] = React.useState<string | null>(null);
+    const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
+    const nameForm = useForm({ name: profile.name });
+    const emailForm = useForm({ email: profile.email ?? '' });
+    const birthDateForm = useForm({ birth_date: profile.birth_date ?? '' });
+    const avatarForm = useForm({ avatar: null as File | null });
     const passwordForm = useForm({
         current_password: '',
         password: '',
         password_confirmation: '',
     });
 
-    const handleUpdateInfo = (e: React.FormEvent<HTMLFormElement>): void => {
-        e.preventDefault();
-        infoForm.patch(route('profile.update-info'), { preserveScroll: true });
+    React.useEffect(() => {
+        return () => {
+            if (avatarPreviewUrl) {
+                URL.revokeObjectURL(avatarPreviewUrl);
+            }
+        };
+    }, [avatarPreviewUrl]);
+
+    const openSheet = (sheet: ActiveSheet): void => {
+        if (sheet === 'name') {
+            nameForm.setData('name', profile.name);
+            nameForm.clearErrors();
+        } else if (sheet === 'email') {
+            emailForm.setData('email', profile.email ?? '');
+            emailForm.clearErrors();
+        } else if (sheet === 'birth_date') {
+            birthDateForm.setData('birth_date', profile.birth_date ?? '');
+            birthDateForm.clearErrors();
+        } else if (sheet === 'password') {
+            passwordForm.reset();
+            passwordForm.clearErrors();
+        } else if (sheet === 'avatar') {
+            avatarForm.reset();
+            avatarForm.clearErrors();
+            if (avatarPreviewUrl) {
+                URL.revokeObjectURL(avatarPreviewUrl);
+                setAvatarPreviewUrl(null);
+            }
+        }
+        setActiveSheet(sheet);
     };
 
-    const handleUpdatePassword = (e: React.FormEvent<HTMLFormElement>): void => {
+    const closeSheet = (): void => {
+        setActiveSheet(null);
+        if (avatarPreviewUrl) {
+            URL.revokeObjectURL(avatarPreviewUrl);
+            setAvatarPreviewUrl(null);
+        }
+    };
+
+    const handleNameSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
         e.preventDefault();
-        passwordForm.put(route('profile.update-password'), {
+        nameForm.patch(route('profile.update-info'), {
             preserveScroll: true,
-            onSuccess: () => passwordForm.reset(),
+            onSuccess: () => closeSheet(),
         });
     };
 
+    const handleEmailSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        emailForm.patch(route('profile.update-info'), {
+            preserveScroll: true,
+            onSuccess: () => closeSheet(),
+        });
+    };
+
+    const handleBirthDateSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        birthDateForm.patch(route('profile.update-info'), {
+            preserveScroll: true,
+            onSuccess: () => closeSheet(),
+        });
+    };
+
+    const handlePasswordSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        passwordForm.put(route('profile.update-password'), {
+            preserveScroll: true,
+            onSuccess: () => {
+                passwordForm.reset();
+                closeSheet();
+            },
+        });
+    };
+
+    const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+        const file = e.target.files?.[0] ?? null;
+        avatarForm.setData('avatar', file);
+        if (avatarPreviewUrl) {
+            URL.revokeObjectURL(avatarPreviewUrl);
+        }
+        setAvatarPreviewUrl(file ? URL.createObjectURL(file) : null);
+    };
+
+    const handleAvatarSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        if (!avatarForm.data.avatar) return;
+        avatarForm.post(route('profile.update-avatar'), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => closeSheet(),
+        });
+    };
+
+    const handleAvatarDelete = (): void => {
+        router.delete(route('profile.destroy-avatar'), {
+            preserveScroll: true,
+            onSuccess: () => closeSheet(),
+        });
+    };
+
+    const wilayahRayonLabel =
+        [profile.wilayah_name, profile.family_care_name].filter(Boolean).join(' · ') ||
+        'Lintas Wilayah / Departemen';
+
     return (
-        <AuthenticatedLayout contextLabel={profile.family_care_name ?? 'History Maker'}>
+        <AuthenticatedLayout contextLabel={profile.family_care_name ?? 'Profil'}>
             <Head title="Profil" />
 
-            <div className="space-y-10">
-                <PageHeader
-                    eyebrow="Profil & Panggilan Pelayanan"
-                    title={profile.name}
-                    description="Kenali visi History Maker, identitas akun, peran pelayanan Anda, serta pengaturan keamanan kata sandi."
-                />
-
-                {/* 1. Vision & Mission */}
-                <section className="space-y-4">
-                    <div className="rounded-xl border border-lavender/60 bg-accent p-5 sm:p-6">
-                        <p className="text-xs font-medium text-primary">
-                            Visi Komunitas · History Maker
-                        </p>
-                        <TooltipProvider delayDuration={150}>
-                            <h2 className="mt-2 font-heading text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-                                &ldquo;Menjadi{' '}
-                                <VisionWordTooltip
-                                    word="rumah"
-                                    heading='Makna "Rumah"'
-                                    items={HOME_TOOLTIP_ITEMS}
-                                />{' '}
-                                yang{' '}
-                                <VisionWordTooltip
-                                    word="menjangkau"
-                                    heading='Makna "Menjangkau"'
-                                    items={REACH_TOOLTIP_ITEMS}
-                                />{' '}
-                                generasi.&rdquo;
-                            </h2>
-                        </TooltipProvider>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                        {HISTORY_MAKER_MISSIONS.map((mission, idx) => (
-                            <div key={mission.title} className="rounded-xl bg-secondary/85 p-4">
-                                <span className="font-mono text-xs font-medium tabular-nums text-primary">
-                                    0{idx + 1}
-                                </span>
-                                <h3 className="mt-1 font-heading text-sm font-semibold text-ink">
-                                    {mission.title}
-                                </h3>
-                                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                                    {mission.description}
-                                </p>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-
-                {/* 2. Account Metadata & Roles */}
-                <section className="grid grid-cols-1 gap-8 border-t border-border/80 pt-8 lg:grid-cols-12">
-                    <div className="space-y-4 lg:col-span-7">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h2 className="font-heading text-lg font-semibold text-ink">
-                                Informasi Akun
-                            </h2>
-                            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                                <span
-                                    className={`h-1.5 w-1.5 rounded-full ${
-                                        profile.is_active ? 'bg-emerald-500' : 'bg-rose-500'
-                                    }`}
+            <div className="mx-auto max-w-xl space-y-6 pb-4">
+                {/* Centered WhatsApp-Style Avatar Block */}
+                <section className="flex flex-col items-center gap-3 pt-2 text-center">
+                    <div className="relative">
+                        <button
+                            type="button"
+                            onClick={() => openSheet('avatar')}
+                            aria-label="Ubah foto profil"
+                            className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-lavender/60 bg-accent transition-opacity duration-150 hover:opacity-90 focus:outline-none sm:h-32 sm:w-32"
+                        >
+                            {profile.avatar_url ? (
+                                <img
+                                    src={profile.avatar_url}
+                                    alt={profile.name}
+                                    className="h-full w-full object-cover"
                                 />
-                                <span className="tabular-nums">
-                                    {profile.is_active ? 'Aktif' : 'Nonaktif'} · Bergabung{' '}
-                                    {profile.joined_at_formatted}
+                            ) : (
+                                <span className="font-heading text-3xl font-semibold text-primary sm:text-4xl">
+                                    {getInitials(profile.name)}
                                 </span>
+                            )}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => openSheet('avatar')}
+                            aria-label="Unggah foto profil"
+                            className="absolute right-0 bottom-0 inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-colors duration-150 hover:bg-[#6534C4] focus:outline-none"
+                        >
+                            <Camera className="h-4 w-4" />
+                        </button>
+                    </div>
+
+                    <div className="space-y-1">
+                        <h1 className="font-heading text-xl font-semibold tracking-tight text-ink">
+                            {profile.name}
+                        </h1>
+                        <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                    profile.is_active ? 'bg-emerald-500' : 'bg-rose-500'
+                                }`}
+                            />
+                            <span className="tabular-nums">
+                                {profile.is_active ? 'Aktif' : 'Nonaktif'} · Bergabung{' '}
+                                {profile.joined_at_formatted}
                             </span>
                         </div>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="flex items-center gap-3 rounded-xl bg-secondary/85 px-4 py-3">
-                                <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
-                                <div className="min-w-0">
-                                    <p className="text-xs text-muted-foreground">ID Anggota (Login)</p>
-                                    <p className="truncate font-mono text-xs font-semibold tabular-nums text-ink">
-                                        {profile.member_code}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center gap-3 rounded-xl bg-secondary/85 px-4 py-3">
-                                <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                <div className="min-w-0">
-                                    <p className="text-xs text-muted-foreground">No. HP / WhatsApp</p>
-                                    <p className="truncate font-mono text-xs font-medium tabular-nums text-ink">
-                                        {profile.phone || 'Belum diisi'}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center gap-3 rounded-xl bg-secondary/85 px-4 py-3">
-                                <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                <div className="min-w-0">
-                                    <p className="text-xs text-muted-foreground">Wilayah / Rayon FC</p>
-                                    <p className="truncate text-xs font-medium text-ink">
-                                        {[profile.wilayah_name, profile.family_care_name]
-                                            .filter(Boolean)
-                                            .join(' · ') || 'Lintas Wilayah / Departemen'}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center gap-3 rounded-xl bg-secondary/85 px-4 py-3">
-                                <Cake className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                <div className="min-w-0">
-                                    <p className="text-xs text-muted-foreground">Tanggal Lahir</p>
-                                    <p className="truncate text-xs font-medium tabular-nums text-ink">
-                                        {profile.birth_date_formatted || 'Belum dicantumkan'}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center gap-3 rounded-xl bg-secondary/85 px-4 py-3 sm:col-span-2">
-                                <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                <div className="min-w-0">
-                                    <p className="text-xs text-muted-foreground">Email (Opsional)</p>
-                                    <p className="truncate font-mono text-xs font-medium text-ink">
-                                        {profile.email || 'Belum dicantumkan'}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Roles & Calling */}
-                    <div className="space-y-4 lg:col-span-5">
-                        <h2 className="font-heading text-lg font-semibold text-ink">
-                            Peran &amp; Mandat Pelayanan
-                        </h2>
-                        <div className="divide-y divide-border/70 border-t border-border/70">
-                            {profile.roles.map((role) => (
-                                <div key={role.value} className="py-3.5">
-                                    <div className="text-sm font-semibold text-ink">
-                                        {role.label}
-                                    </div>
-                                    {role.description && (
-                                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                                            {role.description}
-                                        </p>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
                     </div>
                 </section>
 
-                {/* 3. Edit Personal Info & Change Password */}
-                <section className="grid grid-cols-1 gap-10 border-t border-border/80 pt-8 lg:grid-cols-2">
-                    <form onSubmit={handleUpdateInfo} className="space-y-4">
-                        <div>
-                            <h3 className="font-heading text-lg font-semibold text-ink">
-                                Lengkapi Data Pribadi
-                            </h3>
-                            <p className="text-xs text-muted-foreground">
-                                Perbarui email opsional dan tanggal lahir
+                {/* WhatsApp-Style Vertical Row List */}
+                <section className="divide-y divide-border/70 border-y border-border/70">
+                    {/* Name (Editable) */}
+                    <button
+                        type="button"
+                        onClick={() => openSheet('name')}
+                        className="flex min-h-16 w-full items-center gap-4 px-2 py-3.5 text-left transition-colors duration-150 hover:bg-secondary/60"
+                    >
+                        <UserIcon className="h-5 w-5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs text-muted-foreground">Nama</p>
+                            <p className="truncate text-sm font-medium text-ink">{profile.name}</p>
+                        </div>
+                        <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+
+                    {/* Email (Editable) */}
+                    <button
+                        type="button"
+                        onClick={() => openSheet('email')}
+                        className="flex min-h-16 w-full items-center gap-4 px-2 py-3.5 text-left transition-colors duration-150 hover:bg-secondary/60"
+                    >
+                        <Mail className="h-5 w-5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs text-muted-foreground">Email</p>
+                            <p
+                                className={`truncate text-sm font-medium ${
+                                    profile.email ? 'text-ink' : 'text-primary'
+                                }`}
+                            >
+                                {profile.email || 'Tambahkan email'}
                             </p>
                         </div>
+                        <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="profile-email">Email (Opsional)</Label>
-                            <Input
-                                id="profile-email"
-                                type="email"
-                                value={infoForm.data.email}
-                                onChange={(e) => infoForm.setData('email', e.target.value)}
-                                placeholder="nama@email.com"
-                                className="h-11 bg-card text-base sm:h-10 sm:text-sm"
+                    {/* Birth Date (Editable) */}
+                    <button
+                        type="button"
+                        onClick={() => openSheet('birth_date')}
+                        className="flex min-h-16 w-full items-center gap-4 px-2 py-3.5 text-left transition-colors duration-150 hover:bg-secondary/60"
+                    >
+                        <Cake className="h-5 w-5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs text-muted-foreground">Tanggal Lahir</p>
+                            <p
+                                className={`truncate text-sm font-medium tabular-nums ${
+                                    profile.birth_date_formatted ? 'text-ink' : 'text-primary'
+                                }`}
+                            >
+                                {profile.birth_date_formatted || 'Atur tanggal lahir'}
+                            </p>
+                        </div>
+                        <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+
+                    {/* Password (Editable) */}
+                    <button
+                        type="button"
+                        onClick={() => openSheet('password')}
+                        className="flex min-h-16 w-full items-center gap-4 px-2 py-3.5 text-left transition-colors duration-150 hover:bg-secondary/60"
+                    >
+                        <KeyRound className="h-5 w-5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs text-muted-foreground">Kata Sandi</p>
+                            <p className="truncate text-sm font-medium text-primary">
+                                Ubah kata sandi akun
+                            </p>
+                        </div>
+                        <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+
+                    {/* Phone (Read-Only) */}
+                    <div className="flex min-h-16 w-full items-center gap-4 px-2 py-3.5">
+                        <Phone className="h-5 w-5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs text-muted-foreground">Nomor HP / WhatsApp</p>
+                            <p className="truncate font-mono text-sm font-medium tabular-nums text-ink">
+                                {profile.phone || 'Belum diisi'}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                Dikelola oleh Leader melalui direktori anggota
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Member ID (Read-Only) */}
+                    <div className="flex min-h-16 w-full items-center gap-4 px-2 py-3.5">
+                        <ShieldCheck className="h-5 w-5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs text-muted-foreground">ID Anggota (Login)</p>
+                            <p className="truncate font-mono text-sm font-semibold tabular-nums text-ink">
+                                {profile.member_code}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Wilayah / Rayon (Read-Only) */}
+                    <div className="flex min-h-16 w-full items-center gap-4 px-2 py-3.5">
+                        <MapPin className="h-5 w-5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs text-muted-foreground">Wilayah / Rayon FC</p>
+                            <p className="text-sm font-medium text-ink">{wilayahRayonLabel}</p>
+                        </div>
+                    </div>
+
+                    {/* Roles & Calling (Read-Only) */}
+                    <div className="flex min-h-16 w-full items-start gap-4 px-2 py-4">
+                        <Briefcase className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1 space-y-2.5">
+                            <p className="text-xs text-muted-foreground">
+                                Peran &amp; Mandat Pelayanan
+                            </p>
+                            <div className="space-y-2">
+                                {profile.roles.map((role) => (
+                                    <div key={role.value}>
+                                        <p className="text-sm font-medium text-ink">{role.label}</p>
+                                        {role.description && (
+                                            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                                                {role.description}
+                                            </p>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            {/* Bottom Sheet: Avatar Upload */}
+            <Sheet open={activeSheet === 'avatar'} onOpenChange={(open) => !open && closeSheet()}>
+                <SheetContent
+                    side="bottom"
+                    className="max-h-[90dvh] overflow-y-auto px-5 pt-5 pb-6 sm:mx-auto sm:max-w-lg sm:rounded-t-2xl"
+                >
+                    <SheetHeader className="text-left">
+                        <SheetTitle>Foto Profil</SheetTitle>
+                        <SheetDescription>
+                            Foto otomatis dikompres kecil (&lt; 80KB, rasio 1:1) agar hemat ruang penyimpanan.
+                        </SheetDescription>
+                    </SheetHeader>
+
+                    <form onSubmit={handleAvatarSubmit} className="mt-5 space-y-5">
+                        <div className="flex flex-col items-center gap-4">
+                            <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-lavender/60 bg-accent">
+                                {avatarPreviewUrl || profile.avatar_url ? (
+                                    <img
+                                        src={avatarPreviewUrl ?? profile.avatar_url ?? ''}
+                                        alt={profile.name}
+                                        className="h-full w-full object-cover"
+                                    />
+                                ) : (
+                                    <span className="font-heading text-3xl font-semibold text-primary">
+                                        {getInitials(profile.name)}
+                                    </span>
+                                )}
+                            </div>
+
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept="image/*"
+                                onChange={handleAvatarChange}
+                                className="hidden"
                             />
-                            <InputError message={infoForm.errors.email} />
+
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="h-11 w-full rounded-lg bg-card sm:h-10"
+                            >
+                                <Camera className="h-4 w-4" />
+                                <span>
+                                    {avatarForm.data.avatar ? 'Ganti Foto Terpilih' : 'Pilih Foto'}
+                                </span>
+                            </Button>
+                            <InputError message={avatarForm.errors.avatar} />
                         </div>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="profile-birth-date">Tanggal Lahir</Label>
-                            <Input
-                                id="profile-birth-date"
-                                type="date"
-                                value={infoForm.data.birth_date}
-                                onChange={(e) => infoForm.setData('birth_date', e.target.value)}
-                                className="h-11 bg-card text-base sm:h-10 sm:text-sm"
-                            />
-                            <InputError message={infoForm.errors.birth_date} />
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <div className="space-y-2.5">
                             <Button
                                 type="submit"
-                                disabled={infoForm.processing}
-                                className="h-11 w-full bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
+                                disabled={!avatarForm.data.avatar || avatarForm.processing}
+                                className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
                             >
-                                <Save className="h-4 w-4" />
-                                <span>{infoForm.processing ? 'Menyimpan...' : 'Simpan Profil'}</span>
+                                {avatarForm.processing ? 'Mengompres & Menyimpan...' : 'Simpan Foto'}
                             </Button>
-                            {infoForm.recentlySuccessful && (
-                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-                                    <CheckCircle2 className="h-4 w-4" />
-                                    Tersimpan
-                                </span>
+
+                            {profile.avatar_url && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    onClick={handleAvatarDelete}
+                                    className="h-11 w-full rounded-full text-rose-700 hover:bg-rose-50 hover:text-rose-700"
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                    <span>Hapus Foto Profil</span>
+                                </Button>
                             )}
                         </div>
                     </form>
+                </SheetContent>
+            </Sheet>
 
-                    <form onSubmit={handleUpdatePassword} className="space-y-4">
-                        <div>
-                            <h3 className="font-heading text-lg font-semibold text-ink">
-                                Ubah Kata Sandi
-                            </h3>
-                            <p className="text-xs text-muted-foreground">
-                                Minimal 8 karakter
-                            </p>
+            {/* Bottom Sheet: Edit Name */}
+            <Sheet open={activeSheet === 'name'} onOpenChange={(open) => !open && closeSheet()}>
+                <SheetContent
+                    side="bottom"
+                    className="max-h-[90dvh] overflow-y-auto px-5 pt-5 pb-6 sm:mx-auto sm:max-w-lg sm:rounded-t-2xl"
+                >
+                    <SheetHeader className="text-left">
+                        <SheetTitle>Nama</SheetTitle>
+                        <SheetDescription>
+                            Nama ini akan tampil di profil, absensi, dan direktori anggota FC.
+                        </SheetDescription>
+                    </SheetHeader>
+
+                    <form onSubmit={handleNameSubmit} className="mt-5 space-y-5">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="sheet-name">Nama lengkap</Label>
+                            <Input
+                                id="sheet-name"
+                                required
+                                maxLength={120}
+                                autoFocus
+                                value={nameForm.data.name}
+                                onChange={(e) => nameForm.setData('name', e.target.value)}
+                                className="h-12 rounded-xl border-primary/50 bg-card text-base focus-visible:border-primary focus-visible:ring-primary sm:h-11 sm:text-sm"
+                            />
+                            <div className="flex items-center justify-between gap-2">
+                                <InputError message={nameForm.errors.name} />
+                                <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
+                                    {nameForm.data.name.length}/120
+                                </span>
+                            </div>
                         </div>
 
+                        <Button
+                            type="submit"
+                            disabled={nameForm.processing}
+                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                        >
+                            {nameForm.processing ? 'Menyimpan...' : 'Simpan'}
+                        </Button>
+                    </form>
+                </SheetContent>
+            </Sheet>
+
+            {/* Bottom Sheet: Edit Email */}
+            <Sheet open={activeSheet === 'email'} onOpenChange={(open) => !open && closeSheet()}>
+                <SheetContent
+                    side="bottom"
+                    className="max-h-[90dvh] overflow-y-auto px-5 pt-5 pb-6 sm:mx-auto sm:max-w-lg sm:rounded-t-2xl"
+                >
+                    <SheetHeader className="text-left">
+                        <SheetTitle>Email</SheetTitle>
+                        <SheetDescription>
+                            Email bersifat opsional dan dapat dikosongkan bila belum ingin diisi.
+                        </SheetDescription>
+                    </SheetHeader>
+
+                    <form onSubmit={handleEmailSubmit} className="mt-5 space-y-5">
                         <div className="space-y-1.5">
-                            <Label htmlFor="current_password">Kata Sandi Saat Ini</Label>
+                            <Label htmlFor="sheet-email">Alamat email</Label>
                             <Input
-                                id="current_password"
+                                id="sheet-email"
+                                type="email"
+                                autoFocus
+                                placeholder="nama@email.com"
+                                value={emailForm.data.email}
+                                onChange={(e) => emailForm.setData('email', e.target.value)}
+                                className="h-12 rounded-xl border-primary/50 bg-card text-base focus-visible:border-primary focus-visible:ring-primary sm:h-11 sm:text-sm"
+                            />
+                            <InputError message={emailForm.errors.email} />
+                        </div>
+
+                        <Button
+                            type="submit"
+                            disabled={emailForm.processing}
+                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                        >
+                            {emailForm.processing ? 'Menyimpan...' : 'Simpan'}
+                        </Button>
+                    </form>
+                </SheetContent>
+            </Sheet>
+
+            {/* Bottom Sheet: Edit Birth Date */}
+            <Sheet
+                open={activeSheet === 'birth_date'}
+                onOpenChange={(open) => !open && closeSheet()}
+            >
+                <SheetContent
+                    side="bottom"
+                    className="max-h-[90dvh] overflow-y-auto px-5 pt-5 pb-6 sm:mx-auto sm:max-w-lg sm:rounded-t-2xl"
+                >
+                    <SheetHeader className="text-left">
+                        <SheetTitle>Tanggal Lahir</SheetTitle>
+                        <SheetDescription>
+                            Digunakan untuk pengingat ulang tahun di kalender Rayon FC.
+                        </SheetDescription>
+                    </SheetHeader>
+
+                    <form onSubmit={handleBirthDateSubmit} className="mt-5 space-y-5">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="sheet-birth-date">Tanggal lahir</Label>
+                            <Input
+                                id="sheet-birth-date"
+                                type="date"
+                                autoFocus
+                                value={birthDateForm.data.birth_date}
+                                onChange={(e) => birthDateForm.setData('birth_date', e.target.value)}
+                                className="h-12 rounded-xl border-primary/50 bg-card text-base focus-visible:border-primary focus-visible:ring-primary sm:h-11 sm:text-sm"
+                            />
+                            <InputError message={birthDateForm.errors.birth_date} />
+                        </div>
+
+                        <Button
+                            type="submit"
+                            disabled={birthDateForm.processing}
+                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                        >
+                            {birthDateForm.processing ? 'Menyimpan...' : 'Simpan'}
+                        </Button>
+                    </form>
+                </SheetContent>
+            </Sheet>
+
+            {/* Bottom Sheet: Update Password */}
+            <Sheet open={activeSheet === 'password'} onOpenChange={(open) => !open && closeSheet()}>
+                <SheetContent
+                    side="bottom"
+                    className="max-h-[90dvh] overflow-y-auto px-5 pt-5 pb-6 sm:mx-auto sm:max-w-lg sm:rounded-t-2xl"
+                >
+                    <SheetHeader className="text-left">
+                        <SheetTitle>Ubah Kata Sandi</SheetTitle>
+                        <SheetDescription>
+                            Gunakan minimal 8 karakter untuk menjaga keamanan akun Anda.
+                        </SheetDescription>
+                    </SheetHeader>
+
+                    <form onSubmit={handlePasswordSubmit} className="mt-5 space-y-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="sheet-current-password">Kata sandi saat ini</Label>
+                            <Input
+                                id="sheet-current-password"
                                 type="password"
                                 autoComplete="current-password"
                                 required
                                 value={passwordForm.data.current_password}
-                                onChange={(e) => passwordForm.setData('current_password', e.target.value)}
+                                onChange={(e) =>
+                                    passwordForm.setData('current_password', e.target.value)
+                                }
                                 className="h-11 bg-card text-base sm:h-10 sm:text-sm"
                             />
                             <InputError message={passwordForm.errors.current_password} />
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="new_password">Kata Sandi Baru</Label>
+                            <Label htmlFor="sheet-new-password">Kata sandi baru</Label>
                             <Input
-                                id="new_password"
+                                id="sheet-new-password"
                                 type="password"
                                 autoComplete="new-password"
                                 required
+                                placeholder="Minimal 8 karakter"
                                 value={passwordForm.data.password}
                                 onChange={(e) => passwordForm.setData('password', e.target.value)}
-                                placeholder="Minimal 8 karakter"
                                 className="h-11 bg-card text-base sm:h-10 sm:text-sm"
                             />
                             <InputError message={passwordForm.errors.password} />
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="password_confirmation">Konfirmasi Kata Sandi Baru</Label>
+                            <Label htmlFor="sheet-password-confirmation">
+                                Konfirmasi kata sandi baru
+                            </Label>
                             <Input
-                                id="password_confirmation"
+                                id="sheet-password-confirmation"
                                 type="password"
                                 autoComplete="new-password"
                                 required
@@ -424,16 +632,13 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                         <Button
                             type="submit"
                             disabled={passwordForm.processing}
-                            className="h-11 w-full bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
+                            className="mt-2 h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
                         >
-                            <KeyRound className="h-4 w-4" />
-                            <span>
-                                {passwordForm.processing ? 'Memperbarui...' : 'Simpan Kata Sandi Baru'}
-                            </span>
+                            {passwordForm.processing ? 'Memperbarui...' : 'Simpan Kata Sandi'}
                         </Button>
                     </form>
-                </section>
-            </div>
+                </SheetContent>
+            </Sheet>
         </AuthenticatedLayout>
     );
 }

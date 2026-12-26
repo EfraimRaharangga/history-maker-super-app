@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
@@ -41,6 +42,7 @@ class User extends Authenticatable
         'name',
         'phone',
         'email',
+        'avatar_path',
         'password',
         'birth_date',
         'joined_at',
@@ -313,24 +315,20 @@ class User extends Authenticatable
     }
 
     /**
-     * Determine the landing route after login according to role priority.
+     * Determine the landing route after login according to access.
      */
     public function defaultHomeRouteName(): string
     {
-        if ($this->isHeadDepartFc()) {
-            return 'head.dashboard';
-        }
-        if ($this->canManageOwnWilayah()) {
-            return 'wilayah.dashboard';
-        }
-        if ($this->canManageOwnRayon()) {
-            return 'lead.dashboard';
-        }
-        if ($this->isMemberFc() && $this->family_care_id !== null) {
+        if ($this->canAccessEvents()) {
             return 'events.index';
         }
 
         return 'profile.show';
+    }
+
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path ? Storage::disk('public')->url($this->avatar_path) : null;
     }
 
     public function effectiveJoinedAt(): CarbonInterface

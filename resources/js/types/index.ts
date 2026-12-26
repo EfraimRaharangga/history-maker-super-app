@@ -69,6 +69,7 @@ export interface AuthUser {
     name: string;
     phone: string | null;
     email: string | null;
+    avatar_url: string | null;
     birth_date: string | null;
     wilayah_id: string | null;
     wilayah_name: string | null;
