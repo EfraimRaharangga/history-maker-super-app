@@ -1,9 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowUpRight, Trophy } from 'lucide-react';
+import { ArrowUpRight, MessageSquareText, Trophy } from 'lucide-react';
 import * as React from 'react';
 
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import { getFcColor } from '@/lib/fc-colors';
@@ -167,6 +168,23 @@ export default function WilayahDashboard({
                     eyebrow={selectedWilayah.region ?? selectedWilayah.code}
                     title={selectedWilayah.name}
                     description="Kelola Rayon FC dan pantau konsistensi pertemuan wilayah Anda"
+                    actions={
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 w-full rounded-lg bg-card sm:h-10 sm:w-auto"
+                        >
+                            <Link
+                                href={route(
+                                    'wilayah.feedback',
+                                    canSwitchWilayah ? { wilayah_id: selectedWilayah.id } : {},
+                                )}
+                            >
+                                <MessageSquareText className="h-4 w-4" aria-hidden="true" />
+                                <span>Analitik Feedback</span>
+                            </Link>
+                        </Button>
+                    }
                 />
 
                 {/* 1. Rayon & Leader Rayon Manager */}

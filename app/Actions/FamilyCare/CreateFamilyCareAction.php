@@ -32,9 +32,11 @@ class CreateFamilyCareAction
     public function execute(Wilayah $wilayah, array $data, User $actor): FamilyCare
     {
         return DB::transaction(function () use ($wilayah, $data, $actor): FamilyCare {
-            $code = strtoupper(trim((string) $data['code']));
+            $code = ! empty($data['code'])
+                ? strtoupper(trim((string) $data['code']))
+                : $this->generateUniqueCode($wilayah);
             $name = trim((string) $data['name']);
-            $region = ! empty($data['region']) ? trim((string) $data['region']) : $wilayah->region;
+            $region = ! empty($data['region']) ? trim((string) $data['region']) : null;
             $slug = $this->uniqueSlug(Str::slug($code.' '.($region ?? $name)));
 
             $colorToken = (string) ($data['color_token'] ?? $wilayah->color_token ?? FamilyCare::COLOR_TOKENS[0]);
@@ -222,6 +224,30 @@ class CreateFamilyCareAction
             ->performedOn($rayon)
             ->withProperties(['leader_id' => $leader->id, 'leader_name' => $leader->name])
             ->log("Mencabut peran Leader Rayon FC dari {$leader->name} pada {$rayon->name}");
+    }
+
+    private function generateUniqueCode(Wilayah $wilayah): string
+    {
+        if (preg_match('/(\d+)$/', trim($wilayah->code), $matches) === 1) {
+            $suffix = $matches[1];
+        } else {
+            $clean = preg_replace('/[^A-Z0-9]/', '', strtoupper(preg_replace('/^WIL-?/i', '', trim($wilayah->code)) ?? ''));
+            $suffix = $clean !== '' ? $clean : '0';
+        }
+
+        foreach (range('A', 'Z') as $letter) {
+            $candidate = "FC-{$suffix}{$letter}";
+            if (! FamilyCare::withTrashed()->where('code', $candidate)->exists()) {
+                return $candidate;
+            }
+        }
+
+        $n = 27;
+        while (FamilyCare::withTrashed()->where('code', "FC-{$suffix}-{$n}")->exists()) {
+            $n++;
+        }
+
+        return "FC-{$suffix}-{$n}";
     }
 
     private function uniqueSlug(string $base): string

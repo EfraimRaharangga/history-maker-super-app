@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Head;
 
-use App\Actions\Auth\ResetUserPasswordAction;
+use App\Actions\Auth\CreatePasswordResetLinkAction;
 use App\Actions\FamilyCare\WilayahManagementAction;
 use App\Enums\AppRole;
 use App\Http\Controllers\Controller;
@@ -13,7 +13,6 @@ use App\Models\Wilayah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 class WilayahManagementController extends Controller
 {
@@ -23,11 +22,11 @@ class WilayahManagementController extends Controller
         abort_unless($actor !== null && $actor->isHeadDepartFc(), 403);
 
         $request->merge([
-            'code' => strtoupper(trim((string) $request->input('code'))),
+            'code' => $request->filled('code') ? strtoupper(trim((string) $request->input('code'))) : null,
         ]);
 
         $validated = $request->validate([
-            'code' => ['required', 'string', 'max:24', Rule::unique('wilayahs', 'code')],
+            'code' => ['nullable', 'string', 'max:24', Rule::unique('wilayahs', 'code')],
             'name' => ['required', 'string', 'max:120'],
             'region' => ['nullable', 'string', 'max:120'],
             'color_token' => ['nullable', 'string', Rule::in(Wilayah::COLOR_TOKENS)],
@@ -47,11 +46,11 @@ class WilayahManagementController extends Controller
         abort_unless($actor !== null && $actor->isHeadDepartFc(), 403);
 
         $request->merge([
-            'code' => strtoupper(trim((string) $request->input('code'))),
+            'code' => $request->filled('code') ? strtoupper(trim((string) $request->input('code'))) : null,
         ]);
 
         $validated = $request->validate([
-            'code' => ['required', 'string', 'max:24', Rule::unique('wilayahs', 'code')->ignore($wilayah->id)],
+            'code' => ['nullable', 'string', 'max:24', Rule::unique('wilayahs', 'code')->ignore($wilayah->id)],
             'name' => ['required', 'string', 'max:120'],
             'region' => ['nullable', 'string', 'max:120'],
             'color_token' => ['required', 'string', Rule::in(Wilayah::COLOR_TOKENS)],
@@ -59,7 +58,7 @@ class WilayahManagementController extends Controller
         ]);
 
         $wilayah->update([
-            'code' => $validated['code'],
+            'code' => ! empty($validated['code']) ? $validated['code'] : $wilayah->code,
             'name' => trim((string) $validated['name']),
             'region' => ! empty($validated['region']) ? trim((string) $validated['region']) : null,
             'color_token' => $validated['color_token'],
@@ -116,7 +115,7 @@ class WilayahManagementController extends Controller
         Request $request,
         Wilayah $wilayah,
         User $leader,
-        ResetUserPasswordAction $resetAction
+        CreatePasswordResetLinkAction $resetLinkAction
     ): RedirectResponse {
         $actor = $request->user();
         abort_unless($actor !== null && $actor->isHeadDepartFc(), 403);
@@ -124,15 +123,17 @@ class WilayahManagementController extends Controller
             $leader->wilayah_id === $wilayah->id && $leader->hasAppRole(AppRole::LeaderWilayahFc),
             404
         );
+        abort_unless(
+            $leader->is_active && $leader->is_whitelisted && ! empty($leader->password),
+            403,
+            'Akun leader ini belum aktif atau belum menyelesaikan aktivasi.'
+        );
 
-        $validated = $request->validate([
-            'password' => ['required', Password::min(8), 'confirmed'],
-        ]);
-
-        $resetAction->execute($leader, (string) $validated['password'], $actor);
+        $invite = $resetLinkAction->execute($leader, $actor);
 
         return redirect()
             ->back()
-            ->with('status', "Kata sandi Leader Wilayah {$leader->name} berhasil direset.");
+            ->with('status', "Link reset kata sandi untuk Leader Wilayah {$leader->name} berhasil dibuat (berlaku 1 jam).")
+            ->with('activation_invite', $invite);
     }
 }

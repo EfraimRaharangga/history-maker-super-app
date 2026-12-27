@@ -24,7 +24,9 @@ class WilayahManagementAction
     public function createWilayah(array $data, User $actor): Wilayah
     {
         return DB::transaction(function () use ($data, $actor): Wilayah {
-            $code = strtoupper(trim((string) $data['code']));
+            $code = ! empty($data['code'])
+                ? strtoupper(trim((string) $data['code']))
+                : $this->generateUniqueCode();
             $name = trim((string) $data['name']);
             $region = ! empty($data['region']) ? trim((string) $data['region']) : null;
             $slug = $this->uniqueSlug(Str::slug($code.' '.($region ?? $name)));
@@ -170,6 +172,25 @@ class WilayahManagementAction
             ->performedOn($wilayah)
             ->withProperties(['leader_id' => $leader->id, 'leader_name' => $leader->name])
             ->log("Mencabut peran Leader Wilayah FC dari {$leader->name} pada {$wilayah->name}");
+    }
+
+    private function generateUniqueCode(): string
+    {
+        $maxNumber = 0;
+        $codes = Wilayah::withTrashed()->pluck('code');
+
+        foreach ($codes as $existingCode) {
+            if (is_string($existingCode) && preg_match('/^WIL-(\d+)$/i', trim($existingCode), $matches) === 1) {
+                $maxNumber = max($maxNumber, (int) $matches[1]);
+            }
+        }
+
+        $next = $maxNumber + 1;
+        while (Wilayah::withTrashed()->where('code', 'WIL-'.$next)->exists()) {
+            $next++;
+        }
+
+        return 'WIL-'.$next;
     }
 
     private function uniqueSlug(string $base): string

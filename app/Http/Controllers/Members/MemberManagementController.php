@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Members;
 
-use App\Actions\Auth\ResetUserPasswordAction;
+use App\Actions\Auth\CreateAccountInvitationAction;
+use App\Actions\Auth\CreatePasswordResetLinkAction;
 use App\Actions\Media\CompressProfileAvatarAction;
 use App\Enums\AppRole;
 use App\Enums\MembershipChangeReason;
 use App\Http\Controllers\Controller;
+use App\Models\AccountInvitation;
 use App\Models\EventAttendance;
 use App\Models\FamilyCare;
 use App\Models\FamilyCareMembershipHistory;
@@ -80,7 +82,7 @@ class MemberManagementController extends Controller
 
     private function canActorResetPassword(User $actor, User $target): bool
     {
-        if (! $this->canActorMutateTarget($actor, $target)) {
+        if (! $this->canActorMutateTarget($actor, $target) || empty($target->password)) {
             return false;
         }
 
@@ -88,6 +90,13 @@ class MemberManagementController extends Controller
             || $target->isLeaderRayonFc()
             || $target->isLeaderWilayahFc()
             || $target->isFuTeam();
+    }
+
+    private function canActorRegenerateActivation(User $actor, User $target): bool
+    {
+        return $this->canActorMutateTarget($actor, $target)
+            && $target->is_active
+            && $target->isPendingActivation();
     }
 
     public function index(Request $request): Response
@@ -164,6 +173,10 @@ class MemberManagementController extends Controller
             $listQuery->where('users.is_active', false);
         } elseif ($statusFilter === 'whitelisted') {
             $listQuery->where('users.is_whitelisted', true);
+        } elseif ($statusFilter === 'pending_activation') {
+            $listQuery->whereNull('users.password')
+                ->where('users.is_whitelisted', true)
+                ->where('users.is_active', true);
         }
 
         if ($searchFilter !== '') {
@@ -199,6 +212,8 @@ class MemberManagementController extends Controller
                 $primary = $u->fcTierRole();
                 $canEdit = $this->canActorMutateTarget($actor, $u);
                 $canReset = $this->canActorResetPassword($actor, $u);
+                $isPendingActivation = $u->isPendingActivation();
+                $canRegenerate = $this->canActorRegenerateActivation($actor, $u);
 
                 return [
                     'id' => $u->id,
@@ -224,8 +239,10 @@ class MemberManagementController extends Controller
                     'is_whitelisted' => $u->is_whitelisted,
                     'is_active' => $u->is_active,
                     'has_password' => ! empty($u->password),
+                    'is_pending_activation' => $isPendingActivation,
                     'can_edit' => $canEdit,
                     'can_reset_password' => $canReset,
+                    'can_regenerate_activation' => $canRegenerate,
                 ];
             })
             ->values()
@@ -280,8 +297,12 @@ class MemberManagementController extends Controller
             default => $actor->familyCare?->name ?? 'Rayon FC',
         };
 
+        $actor->loadMissing(['wilayah', 'familyCare.wilayah']);
+
         return Inertia::render('Members/Index', [
             'contextLabel' => $contextLabel,
+            'actorWilayahName' => $actor->wilayah?->name ?? $actor->familyCare?->wilayah?->name,
+            'actorRayonName' => $actor->familyCare?->name,
             'scopeLevel' => $level,
             'members' => $members,
             'pagination' => [
@@ -308,7 +329,7 @@ class MemberManagementController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, CreateAccountInvitationAction $invitationAction): RedirectResponse
     {
         $actor = $request->user();
         abort_unless($actor !== null && $actor->canAccessMembersDirectory(), 403);
@@ -326,7 +347,7 @@ class MemberManagementController extends Controller
             default => [AppRole::MemberFc->value, AppRole::Participant->value],
         };
 
-        $roleValue = (string) $request->input('role', AppRole::Participant->value);
+        $roleValue = (string) $request->input('role', AppRole::MemberFc->value);
         $isParticipant = $roleValue === AppRole::Participant->value;
 
         $requiresRayon = $level !== 'rayon'
@@ -345,11 +366,11 @@ class MemberManagementController extends Controller
             'email' => ['nullable', 'email', 'max:160', Rule::unique('users', 'email')],
             'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
             'joined_at' => ['nullable', 'date'],
-            'password' => [$isParticipant ? 'nullable' : 'required', Password::min(8)],
+            'password' => ['nullable', Password::min(8)],
             'has_served_as_rayon_leader' => ['nullable', 'boolean'],
             'also_leader_rayon_fc' => ['nullable', 'boolean'],
             'is_fu_team' => ['nullable', 'boolean'],
-            'is_active' => ['required', 'boolean'],
+            'is_active' => ['nullable', 'boolean'],
         ], [
             'phone.unique' => 'No. HP ini sudah terdaftar. Jika orang tersebut sudah tercatat sebagai Participant, edit datanya dan promosikan perannya.',
             'wilayah_id.required' => 'Pilih Wilayah FC untuk peran Leader Wilayah FC.',
@@ -379,18 +400,19 @@ class MemberManagementController extends Controller
             && $targetRayonId !== null
             && $request->boolean('also_leader_rayon_fc');
 
-        $hasServedFlag = $level === 'head'
+        $hasServedFlag = ($level === 'head' && $roleValue === AppRole::LeaderWilayahFc->value)
             ? ($request->boolean('has_served_as_rayon_leader') || $alsoRayonLeader)
             : $alsoRayonLeader;
 
         if ($roleValue === AppRole::LeaderWilayahFc->value && ! $hasServedFlag) {
             return redirect()->back()->withErrors([
-                'role' => 'Hanya anggota yang pernah atau sedang menjabat sebagai Leader Rayon FC yang dapat diangkat menjadi Leader Wilayah FC.',
+                'has_served_as_rayon_leader' => 'Konfirmasi bahwa anggota pernah menjabat sebagai Leader Rayon FC sebelum diangkat menjadi Leader Wilayah FC.',
             ]);
         }
 
         $joinedAt = ! empty($validated['joined_at']) ? (string) $validated['joined_at'] : now()->toDateString();
         $isOfficial = ! $isParticipant && $roleValue !== AppRole::FuTeam->value;
+        $isActive = $request->has('is_active') ? (bool) ($validated['is_active'] ?? true) : true;
 
         $user = User::query()->create([
             'wilayah_id' => $targetWilayahId,
@@ -405,7 +427,7 @@ class MemberManagementController extends Controller
             'has_served_as_rayon_leader' => $hasServedFlag || $roleValue === AppRole::LeaderRayonFc->value,
             'password' => ! $isParticipant && ! empty($validated['password']) ? Hash::make((string) $validated['password']) : null,
             'is_whitelisted' => ! $isParticipant,
-            'is_active' => (bool) $validated['is_active'],
+            'is_active' => $isActive,
         ]);
 
         $roles = [$roleValue];
@@ -428,13 +450,22 @@ class MemberManagementController extends Controller
             'changed_by' => $actor->id,
         ]);
 
-        return redirect()
+        $redirect = redirect()
             ->route('members.index')
             ->with('status', "Anggota \"{$user->name}\" ({$user->member_code}) berhasil ditambahkan.");
+
+        if (! $isParticipant && empty($user->password) && $user->is_active) {
+            $redirect->with('activation_invite', $invitationAction->execute($user, $actor));
+        }
+
+        return $redirect;
     }
 
-    public function update(Request $request, User $member): RedirectResponse
-    {
+    public function update(
+        Request $request,
+        User $member,
+        CreateAccountInvitationAction $invitationAction
+    ): RedirectResponse {
         $actor = $request->user();
         abort_unless($actor !== null && $actor->canAccessMembersDirectory(), 403);
         abort_unless($this->canActorMutateTarget($actor, $member), 403, 'Anda tidak memiliki izin mengubah akun ini.');
@@ -456,7 +487,6 @@ class MemberManagementController extends Controller
 
         $roleValue = (string) $request->input('role', $member->fcTierRole()->value);
         $isParticipant = $roleValue === AppRole::Participant->value;
-        $needsPassword = ! $isParticipant && empty($member->password);
 
         $requiresRayon = $level !== 'rayon'
             && in_array($roleValue, [AppRole::LeaderRayonFc->value, AppRole::MemberFc->value], true)
@@ -477,7 +507,7 @@ class MemberManagementController extends Controller
             'email' => ['nullable', 'email', 'max:160', Rule::unique('users', 'email')->ignore($member->id)],
             'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
             'joined_at' => ['nullable', 'date'],
-            'password' => [$needsPassword ? 'required' : 'nullable', Password::min(8)],
+            'password' => ['nullable', Password::min(8)],
             'has_served_as_rayon_leader' => ['nullable', 'boolean'],
             'also_leader_rayon_fc' => ['nullable', 'boolean'],
             'is_fu_team' => ['nullable', 'boolean'],
@@ -583,8 +613,22 @@ class MemberManagementController extends Controller
             $payload['remember_token'] = Str::random(60);
         }
 
-        $member->update($payload);
+        $wasWhitelisted = (bool) $member->is_whitelisted;
+        $member->forceFill($payload)->save();
         $member->syncRoles($nextRoles);
+
+        $wasPending = $previousRole === AppRole::Participant->value || ! $wasWhitelisted;
+        $shouldIssueInvite = ! $isParticipant
+            && empty($member->password)
+            && $member->is_active
+            && ($wasPending || $previousRole !== $roleValue);
+
+        if ($isParticipant || ! $member->is_active || ! empty($validated['password'])) {
+            AccountInvitation::query()
+                ->where('user_id', $member->id)
+                ->whereNull('used_at')
+                ->delete();
+        }
 
         if ($previousRole !== $roleValue || $previousRayonId !== $targetRayonId) {
             $reason = match (true) {
@@ -608,29 +652,55 @@ class MemberManagementController extends Controller
 
         $referer = $request->headers->get('referer');
 
-        return redirect()
+        $redirect = redirect()
             ->to($referer ?: route('members.index'))
             ->with('status', "Data \"{$member->name}\" berhasil diperbarui.");
+
+        if ($shouldIssueInvite) {
+            $redirect->with('activation_invite', $invitationAction->execute($member->fresh(['roles', 'wilayah', 'familyCare']) ?? $member, $actor));
+        }
+
+        return $redirect;
+    }
+
+    public function regenerateActivationLink(
+        Request $request,
+        User $member,
+        CreateAccountInvitationAction $invitationAction
+    ): RedirectResponse {
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canAccessMembersDirectory(), 403);
+        abort_unless($this->canActorRegenerateActivation($actor, $member), 403, 'Anda tidak memiliki izin membuat ulang link aktivasi untuk akun ini.');
+
+        $invite = $invitationAction->execute($member, $actor);
+        $referer = $request->headers->get('referer');
+
+        return redirect()
+            ->to($referer ?: route('members.index'))
+            ->with('status', "Link aktivasi baru untuk \"{$member->name}\" berhasil dibuat (berlaku 24 jam).")
+            ->with('activation_invite', $invite);
     }
 
     public function resetPassword(
         Request $request,
         User $member,
-        ResetUserPasswordAction $resetAction
+        CreatePasswordResetLinkAction $resetLinkAction
     ): RedirectResponse {
         $actor = $request->user();
         abort_unless($actor !== null && $actor->canAccessMembersDirectory(), 403);
         abort_unless($this->canActorResetPassword($actor, $member), 403, 'Anda tidak memiliki izin mereset kata sandi akun ini.');
+        abort_unless(
+            $member->is_active && $member->is_whitelisted,
+            403,
+            'Akun ini sedang nonaktif sehingga tidak dapat dibuatkan link reset kata sandi.'
+        );
 
-        $validated = $request->validate([
-            'password' => ['required', Password::min(8), 'confirmed'],
-        ]);
-
-        $resetAction->execute($member, (string) $validated['password'], $actor);
+        $invite = $resetLinkAction->execute($member, $actor);
 
         return redirect()
             ->back()
-            ->with('status', "Kata sandi untuk {$member->name} ({$member->member_code}) berhasil direset.");
+            ->with('status', "Link reset kata sandi untuk {$member->name} ({$member->member_code}) berhasil dibuat (berlaku 1 jam).")
+            ->with('activation_invite', $invite);
     }
 
     public function destroy(
@@ -647,11 +717,16 @@ class MemberManagementController extends Controller
         $referer = $request->headers->get('referer');
 
         if ($hasAttendances) {
-            $member->update([
+            $member->forceFill([
                 'is_active' => false,
                 'is_whitelisted' => false,
                 'remember_token' => Str::random(60),
-            ]);
+            ])->save();
+
+            AccountInvitation::query()
+                ->where('user_id', $member->id)
+                ->whereNull('used_at')
+                ->delete();
 
             if (config('session.driver') === 'database') {
                 DB::table((string) config('session.table', 'sessions'))
@@ -666,6 +741,7 @@ class MemberManagementController extends Controller
 
         // Permanently delete accounts without attendance records so phone/email/member_code can be reused
         $avatarCompressor->deleteIfExists($member->avatar_path);
+        $member->accountInvitations()->delete();
         $member->membershipHistories()->delete();
         $member->syncRoles([]);
         if (config('session.driver') === 'database') {

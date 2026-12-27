@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Auth;
 
+use App\Models\AccountInvitation;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -18,6 +19,11 @@ class ResetUserPasswordAction
             'remember_token' => Str::random(60),
             'is_whitelisted' => $target->is_active ? true : $target->is_whitelisted,
         ])->save();
+
+        AccountInvitation::query()
+            ->where('user_id', $target->id)
+            ->whereNull('used_at')
+            ->delete();
 
         if (config('session.driver') === 'database') {
             DB::table((string) config('session.table', 'sessions'))

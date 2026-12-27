@@ -1,6 +1,7 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
     KeyRound,
+    Link2,
     Pencil,
     Search,
     Trash2,
@@ -9,6 +10,8 @@ import {
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
+import { AccountLinkShareModal } from '@/components/shared/AccountLinkShareModal';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PaginationBar } from '@/components/shared/PaginationBar';
@@ -25,7 +28,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
-import type { MemberDirectoryItem, PaginationMeta } from '@/types';
+import type {
+    ActivationInvitePayload,
+    MemberDirectoryItem,
+    PaginationMeta,
+    SharedData,
+} from '@/types';
 
 interface WilayahOption {
     id: string;
@@ -42,6 +50,8 @@ interface RayonOption {
 
 interface MembersIndexProps {
     contextLabel: string;
+    actorWilayahName?: string | null;
+    actorRayonName?: string | null;
     scopeLevel: 'head' | 'wilayah' | 'rayon';
     members: MemberDirectoryItem[];
     pagination?: PaginationMeta;
@@ -68,6 +78,8 @@ interface MembersIndexProps {
 
 export default function MembersIndex({
     contextLabel,
+    actorWilayahName,
+    actorRayonName,
     scopeLevel,
     members = [],
     pagination,
@@ -78,16 +90,33 @@ export default function MembersIndex({
     filters,
 }: MembersIndexProps): React.ReactElement {
     const todayIso = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
+    const { flash } = usePage<SharedData>().props;
+
+    const defaultCreateRole = React.useMemo(() => {
+        if (manageableRoles.some((r) => r.value === 'member_fc')) {
+            return 'member_fc';
+        }
+        return manageableRoles[0]?.value ?? 'participant';
+    }, [manageableRoles]);
 
     const [searchInput, setSearchInput] = React.useState(filters?.search ?? '');
     const [formOpen, setFormOpen] = React.useState(false);
     const [editing, setEditing] = React.useState<MemberDirectoryItem | null>(null);
     const [resetTarget, setResetTarget] = React.useState<MemberDirectoryItem | null>(null);
     const [deleteTarget, setDeleteTarget] = React.useState<MemberDirectoryItem | null>(null);
+    const [inviteModal, setInviteModal] = React.useState<ActivationInvitePayload | null>(null);
+    const [regeneratingId, setRegeneratingId] = React.useState<string | null>(null);
+    const [creatingResetLink, setCreatingResetLink] = React.useState(false);
+
+    React.useEffect(() => {
+        if (flash?.activationInvite) {
+            setInviteModal(flash.activationInvite);
+        }
+    }, [flash?.activationInvite]);
 
     const form = useForm({
         name: '',
-        role: 'participant',
+        role: defaultCreateRole,
         wilayah_id: '',
         family_care_id: '',
         member_code: '',
@@ -95,16 +124,9 @@ export default function MembersIndex({
         email: '',
         birth_date: '',
         joined_at: todayIso,
-        password: '',
         has_served_as_rayon_leader: false,
         also_leader_rayon_fc: false,
-        is_fu_team: false,
         is_active: true,
-    });
-
-    const resetForm = useForm({
-        password: '',
-        password_confirmation: '',
     });
 
     const isParticipantRole = form.data.role === 'participant';
@@ -126,7 +148,7 @@ export default function MembersIndex({
         setEditing(null);
         form.setData({
             name: '',
-            role: 'participant',
+            role: defaultCreateRole,
             wilayah_id: wilayahOptions[0]?.id ?? '',
             family_care_id: '',
             member_code: '',
@@ -134,10 +156,8 @@ export default function MembersIndex({
             email: '',
             birth_date: '',
             joined_at: todayIso,
-            password: '',
             has_served_as_rayon_leader: false,
             also_leader_rayon_fc: false,
-            is_fu_team: false,
             is_active: true,
         });
         form.clearErrors();
@@ -160,10 +180,8 @@ export default function MembersIndex({
             email: item.email ?? '',
             birth_date: item.birth_date ?? '',
             joined_at: item.joined_at ?? todayIso,
-            password: '',
             has_served_as_rayon_leader: item.has_served_as_rayon_leader,
             also_leader_rayon_fc: Boolean(item.is_leader_rayon_fc),
-            is_fu_team: item.is_fu_team,
             is_active: item.is_active,
         });
         form.clearErrors();
@@ -173,6 +191,27 @@ export default function MembersIndex({
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
         e.preventDefault();
         if (editing) {
+            form.transform((data) => {
+                const payload: Record<string, unknown> = {
+                    name: data.name,
+                    role: data.role,
+                    wilayah_id: data.wilayah_id,
+                    family_care_id: data.family_care_id,
+                    member_code: data.member_code,
+                    phone: data.phone,
+                    email: data.email,
+                    birth_date: data.birth_date,
+                    joined_at: data.joined_at,
+                    is_active: data.is_active,
+                };
+                if (data.role === 'leader_wilayah_fc') {
+                    payload.also_leader_rayon_fc = data.also_leader_rayon_fc;
+                    if (scopeLevel === 'head') {
+                        payload.has_served_as_rayon_leader = data.has_served_as_rayon_leader;
+                    }
+                }
+                return payload;
+            });
             form.patch(route('members.update', editing.id), {
                 preserveScroll: true,
                 onSuccess: () => {
@@ -182,22 +221,57 @@ export default function MembersIndex({
             });
             return;
         }
+
+        form.transform((data) => {
+            const payload: Record<string, unknown> = {
+                name: data.name,
+                role: data.role,
+                phone: data.phone,
+            };
+            if (scopeLevel === 'head') {
+                payload.wilayah_id = data.wilayah_id;
+                payload.family_care_id = data.family_care_id;
+            } else if (scopeLevel === 'wilayah') {
+                payload.family_care_id = data.family_care_id;
+            }
+            if (scopeLevel === 'head' && data.role === 'leader_wilayah_fc') {
+                payload.has_served_as_rayon_leader = data.has_served_as_rayon_leader;
+                payload.also_leader_rayon_fc = data.also_leader_rayon_fc;
+            }
+            return payload;
+        });
         form.post(route('members.store'), {
             preserveScroll: true,
             onSuccess: () => setFormOpen(false),
         });
     };
 
-    const handleResetPassword = (e: React.FormEvent<HTMLFormElement>): void => {
-        e.preventDefault();
-        if (!resetTarget) return;
-        resetForm.post(route('members.reset-password', resetTarget.id), {
-            preserveScroll: true,
-            onSuccess: () => {
-                setResetTarget(null);
-                resetForm.reset();
+    const handleRegenerateInvite = (member: MemberDirectoryItem): void => {
+        setRegeneratingId(member.id);
+        router.post(
+            route('members.activation-link', member.id),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setRegeneratingId(null),
             },
-        });
+        );
+    };
+
+    const confirmCreateResetLink = (): void => {
+        if (!resetTarget) return;
+        setCreatingResetLink(true);
+        router.post(
+            route('members.reset-password', resetTarget.id),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setCreatingResetLink(false);
+                    setResetTarget(null);
+                },
+            },
+        );
     };
 
     const handleDelete = (): void => {
@@ -395,6 +469,7 @@ export default function MembersIndex({
                         >
                             <option value="all">Semua Status</option>
                             <option value="active">Aktif</option>
+                            <option value="pending_activation">Menunggu aktivasi</option>
                             <option value="inactive">Nonaktif</option>
                             <option value="whitelisted">Punya Akses Login</option>
                         </select>
@@ -457,10 +532,20 @@ export default function MembersIndex({
                                         <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                                             <span
                                                 className={`h-1.5 w-1.5 rounded-full ${
-                                                    m.is_active ? 'bg-emerald-500' : 'bg-rose-500'
+                                                    !m.is_active
+                                                        ? 'bg-rose-500'
+                                                        : m.is_pending_activation
+                                                          ? 'bg-amber-500'
+                                                          : 'bg-emerald-500'
                                                 }`}
                                             />
-                                            <span>{m.is_active ? 'Aktif' : 'Nonaktif'}</span>
+                                            <span>
+                                                {!m.is_active
+                                                    ? 'Nonaktif'
+                                                    : m.is_pending_activation
+                                                      ? 'Menunggu aktivasi'
+                                                      : 'Aktif'}
+                                            </span>
                                         </span>
                                     </div>
 
@@ -505,21 +590,35 @@ export default function MembersIndex({
 
                                     {m.can_edit ? (
                                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                                            {m.can_reset_password && (
+                                            {m.can_regenerate_activation ? (
                                                 <Button
                                                     type="button"
                                                     variant="outline"
                                                     size="sm"
-                                                    onClick={() => {
-                                                        resetForm.reset();
-                                                        resetForm.clearErrors();
-                                                        setResetTarget(m);
-                                                    }}
+                                                    disabled={regeneratingId === m.id}
+                                                    onClick={() => handleRegenerateInvite(m)}
                                                     className="min-h-11 rounded-lg bg-card text-xs"
                                                 >
-                                                    <KeyRound className="h-4 w-4" />
-                                                    <span>Reset Sandi</span>
+                                                    <Link2 className="h-4 w-4" />
+                                                    <span>
+                                                        {regeneratingId === m.id
+                                                            ? 'Membuat...'
+                                                            : 'Buat Ulang Link Aktivasi'}
+                                                    </span>
                                                 </Button>
+                                            ) : (
+                                                m.can_reset_password && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => setResetTarget(m)}
+                                                        className="min-h-11 rounded-lg bg-card text-xs"
+                                                    >
+                                                        <KeyRound className="h-4 w-4" />
+                                                        <span>Reset Sandi</span>
+                                                    </Button>
+                                                )
                                             )}
                                             <Button
                                                 type="button"
@@ -615,33 +714,52 @@ export default function MembersIndex({
                                                 <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                                                     <span
                                                         className={`h-1.5 w-1.5 rounded-full ${
-                                                            m.is_active ? 'bg-emerald-500' : 'bg-rose-500'
+                                                            !m.is_active
+                                                                ? 'bg-rose-500'
+                                                                : m.is_pending_activation
+                                                                  ? 'bg-amber-500'
+                                                                  : 'bg-emerald-500'
                                                         }`}
                                                     />
                                                     <span>
-                                                        {m.is_active ? 'Aktif' : 'Nonaktif'}
-                                                        {m.is_whitelisted ? ' · Login' : ''}
+                                                        {!m.is_active
+                                                            ? 'Nonaktif'
+                                                            : m.is_pending_activation
+                                                              ? 'Menunggu aktivasi'
+                                                              : `Aktif${m.is_whitelisted ? ' · Login' : ''}`}
                                                     </span>
                                                 </span>
                                             </td>
                                             <td className="py-3.5 pl-3 text-right">
                                                 {m.can_edit ? (
                                                     <div className="inline-flex items-center gap-1">
-                                                        {m.can_reset_password && (
+                                                        {m.can_regenerate_activation ? (
                                                             <Button
                                                                 type="button"
                                                                 variant="ghost"
                                                                 size="sm"
-                                                                onClick={() => {
-                                                                    resetForm.reset();
-                                                                    resetForm.clearErrors();
-                                                                    setResetTarget(m);
-                                                                }}
-                                                                title={`Reset kata sandi ${m.name}`}
-                                                                className="h-9 w-9 rounded-lg p-0 text-muted-foreground hover:bg-secondary hover:text-ink"
+                                                                disabled={regeneratingId === m.id}
+                                                                onClick={() =>
+                                                                    handleRegenerateInvite(m)
+                                                                }
+                                                                title={`Buat Ulang Link Aktivasi untuk ${m.name}`}
+                                                                className="h-9 w-9 rounded-lg p-0 text-amber-700 hover:bg-amber-50 hover:text-amber-800"
                                                             >
-                                                                <KeyRound className="h-4 w-4" />
+                                                                <Link2 className="h-4 w-4" />
                                                             </Button>
+                                                        ) : (
+                                                            m.can_reset_password && (
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    onClick={() => setResetTarget(m)}
+                                                                    title={`Reset kata sandi ${m.name}`}
+                                                                    className="h-9 w-9 rounded-lg p-0 text-muted-foreground hover:bg-secondary hover:text-ink"
+                                                                >
+                                                                    <KeyRound className="h-4 w-4" />
+                                                                </Button>
+                                                            )
                                                         )}
                                                         <Button
                                                             type="button"
@@ -683,13 +801,15 @@ export default function MembersIndex({
 
             {/* Create / Edit Modal */}
             <Dialog open={formOpen} onOpenChange={setFormOpen}>
-                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+                <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>
-                            {editing ? `Edit: ${editing.name}` : 'Tambah Anggota / Participant'}
+                            {editing ? `Edit: ${editing.name}` : 'Tambah Anggota'}
                         </DialogTitle>
                         <DialogDescription>
-                            Anggota resmi mendapat akses login (No. HP / ID Anggota + Kata Sandi). Participant dicatat tanpa akses login.
+                            {editing
+                                ? 'Perbarui data anggota. Jika Participant dipromosikan menjadi peran login, link aktivasi 24 jam akan dibuat otomatis.'
+                                : 'Untuk peran selain Participant, sistem akan membuat link aktivasi 24 jam agar anggota mengatur kata sandi dan melengkapi profilnya sendiri.'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -708,12 +828,26 @@ export default function MembersIndex({
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
+                                <Label htmlFor="m-phone">
+                                    No. HP / WA {!isParticipantRole ? '(Wajib)' : '(Opsional)'}
+                                </Label>
+                                <Input
+                                    id="m-phone"
+                                    required={!isParticipantRole}
+                                    value={form.data.phone}
+                                    onChange={(e) => form.setData('phone', e.target.value)}
+                                    placeholder="0812..."
+                                    className="text-base sm:text-sm"
+                                />
+                                <InputError message={form.errors.phone} />
+                            </div>
+                            <div className="space-y-1.5">
                                 <Label htmlFor="m-role">Peran di FC</Label>
                                 <select
                                     id="m-role"
                                     value={form.data.role}
                                     onChange={(e) => form.setData('role', e.target.value)}
-                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                 >
                                     {manageableRoles.map((r) => (
                                         <option key={r.value} value={r.value}>
@@ -722,17 +856,6 @@ export default function MembersIndex({
                                     ))}
                                 </select>
                                 <InputError message={form.errors.role} />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="m-code">ID Anggota (Opsional / Auto)</Label>
-                                <Input
-                                    id="m-code"
-                                    value={form.data.member_code}
-                                    onChange={(e) => form.setData('member_code', e.target.value)}
-                                    placeholder="Auto: HM-2026-..."
-                                    className="text-base sm:text-sm"
-                                />
-                                <InputError message={form.errors.member_code} />
                             </div>
                         </div>
 
@@ -750,7 +873,7 @@ export default function MembersIndex({
                                                 family_care_id: '',
                                             }))
                                         }
-                                        className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                                        className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                     >
                                         <option value="">-- Tanpa Wilayah --</option>
                                         {wilayahOptions.map((w) => (
@@ -766,8 +889,10 @@ export default function MembersIndex({
                                     <select
                                         id="m-rayon"
                                         value={form.data.family_care_id}
-                                        onChange={(e) => form.setData('family_care_id', e.target.value)}
-                                        className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                                        onChange={(e) =>
+                                            form.setData('family_care_id', e.target.value)
+                                        }
+                                        className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                     >
                                         <option value="">-- Tanpa Rayon --</option>
                                         {availableRayonsForForm.map((r) => (
@@ -782,101 +907,148 @@ export default function MembersIndex({
                         )}
 
                         {scopeLevel === 'wilayah' && (
-                            <div className="space-y-1.5">
-                                <Label htmlFor="m-rayon-w">Rayon FC (dalam Wilayah Anda)</Label>
-                                <select
-                                    id="m-rayon-w"
-                                    value={form.data.family_care_id}
-                                    onChange={(e) => form.setData('family_care_id', e.target.value)}
-                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
-                                >
-                                    <option value="">-- Tanpa Rayon --</option>
-                                    {rayonOptions.map((r) => (
-                                        <option key={r.id} value={r.id}>
-                                            {r.code} — {r.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <InputError message={form.errors.family_care_id} />
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="m-wilayah-locked">Wilayah FC</Label>
+                                    <Input
+                                        id="m-wilayah-locked"
+                                        readOnly
+                                        disabled
+                                        value={actorWilayahName ?? contextLabel}
+                                        className="bg-secondary/70 text-base text-muted-foreground sm:text-sm"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="m-rayon-w">Rayon FC</Label>
+                                    <select
+                                        id="m-rayon-w"
+                                        value={form.data.family_care_id}
+                                        onChange={(e) =>
+                                            form.setData('family_care_id', e.target.value)
+                                        }
+                                        className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                                    >
+                                        <option value="">-- Pilih Rayon --</option>
+                                        {rayonOptions.map((r) => (
+                                            <option key={r.id} value={r.id}>
+                                                {r.code} — {r.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <InputError message={form.errors.family_care_id} />
+                                </div>
                             </div>
                         )}
 
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="m-phone">
-                                    No. HP / WA {!isParticipantRole ? '(Wajib)' : '(Opsional)'}
-                                </Label>
-                                <Input
-                                    id="m-phone"
-                                    required={!isParticipantRole}
-                                    value={form.data.phone}
-                                    onChange={(e) => form.setData('phone', e.target.value)}
-                                    placeholder="0812..."
-                                    className="text-base sm:text-sm"
-                                />
-                                <InputError message={form.errors.phone} />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="m-dob">Tanggal Lahir</Label>
-                                <Input
-                                    id="m-dob"
-                                    type="date"
-                                    value={form.data.birth_date}
-                                    onChange={(e) => form.setData('birth_date', e.target.value)}
-                                    className="text-base sm:text-sm"
-                                />
-                                <InputError message={form.errors.birth_date} />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="m-joined">Tanggal Bergabung</Label>
-                                <Input
-                                    id="m-joined"
-                                    type="date"
-                                    value={form.data.joined_at}
-                                    onChange={(e) => form.setData('joined_at', e.target.value)}
-                                    className="text-base sm:text-sm"
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="m-email">Email (Opsional)</Label>
-                                <Input
-                                    id="m-email"
-                                    type="email"
-                                    value={form.data.email}
-                                    onChange={(e) => form.setData('email', e.target.value)}
-                                    className="text-base sm:text-sm"
-                                />
-                                <InputError message={form.errors.email} />
-                            </div>
-                        </div>
-
-                        {!isParticipantRole && (
-                            <div className="space-y-1.5 rounded-xl bg-secondary/85 p-4">
-                                <Label htmlFor="m-pass">
-                                    {editing && editing.has_password
-                                        ? 'Kata Sandi Baru (Kosongkan jika tidak diubah)'
-                                        : 'Kata Sandi Login (Min. 8 karakter)'}
-                                </Label>
-                                <Input
-                                    id="m-pass"
-                                    type="password"
-                                    required={!editing || !editing.has_password}
-                                    value={form.data.password}
-                                    onChange={(e) => form.setData('password', e.target.value)}
-                                    className="bg-card text-base sm:text-sm"
-                                />
-                                <InputError message={form.errors.password} />
+                        {scopeLevel === 'rayon' && !editing && (
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="m-wilayah-r-locked">Wilayah FC</Label>
+                                    <Input
+                                        id="m-wilayah-r-locked"
+                                        readOnly
+                                        disabled
+                                        value={actorWilayahName ?? '-'}
+                                        className="bg-secondary/70 text-base text-muted-foreground sm:text-sm"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="m-rayon-r-locked">Rayon FC</Label>
+                                    <Input
+                                        id="m-rayon-r-locked"
+                                        readOnly
+                                        disabled
+                                        value={actorRayonName ?? contextLabel}
+                                        className="bg-secondary/70 text-base text-muted-foreground sm:text-sm"
+                                    />
+                                </div>
                             </div>
                         )}
 
-                        {isLeaderWilayahRole && (
-                            <div className="space-y-2.5">
-                                <p className="rounded-lg border border-lavender/60 bg-accent px-3 py-2.5 text-xs text-accent-foreground">
-                                    Syarat promosi: hanya anggota yang pernah atau sedang menjabat sebagai Leader Rayon FC yang dapat diangkat menjadi Leader Wilayah FC.
+                        {editing && (
+                            <>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="m-code">ID Anggota</Label>
+                                        <Input
+                                            id="m-code"
+                                            value={form.data.member_code}
+                                            onChange={(e) =>
+                                                form.setData('member_code', e.target.value)
+                                            }
+                                            placeholder="Auto: HM-2026-..."
+                                            className="text-base sm:text-sm"
+                                        />
+                                        <InputError message={form.errors.member_code} />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="m-dob">Tanggal Lahir</Label>
+                                        <Input
+                                            id="m-dob"
+                                            type="date"
+                                            max={todayIso}
+                                            value={form.data.birth_date}
+                                            onChange={(e) =>
+                                                form.setData('birth_date', e.target.value)
+                                            }
+                                            className="text-base sm:text-sm"
+                                        />
+                                        <InputError message={form.errors.birth_date} />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="m-joined">Tanggal Bergabung</Label>
+                                        <Input
+                                            id="m-joined"
+                                            type="date"
+                                            value={form.data.joined_at}
+                                            onChange={(e) =>
+                                                form.setData('joined_at', e.target.value)
+                                            }
+                                            className="text-base sm:text-sm"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="m-email">Email (Opsional)</Label>
+                                        <Input
+                                            id="m-email"
+                                            type="email"
+                                            value={form.data.email}
+                                            onChange={(e) => form.setData('email', e.target.value)}
+                                            className="text-base sm:text-sm"
+                                        />
+                                        <InputError message={form.errors.email} />
+                                    </div>
+                                </div>
+                            </>
+                        )}
+
+                        {scopeLevel === 'head' && isLeaderWilayahRole && (
+                            <div className="space-y-2.5 rounded-xl bg-accent/60 p-4">
+                                <p className="text-xs leading-relaxed text-accent-foreground">
+                                    Syarat promosi: hanya anggota yang pernah atau sedang menjabat
+                                    sebagai Leader Rayon FC yang dapat diangkat menjadi Leader
+                                    Wilayah FC.
                                 </p>
+                                <label className="flex min-h-10 cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-foreground">
+                                    <Checkbox
+                                        className="mt-0.5"
+                                        checked={form.data.has_served_as_rayon_leader}
+                                        onCheckedChange={(checked) =>
+                                            form.setData(
+                                                'has_served_as_rayon_leader',
+                                                Boolean(checked),
+                                            )
+                                        }
+                                    />
+                                    <span>
+                                        Konfirmasi bahwa anggota ini pernah menjabat sebagai Leader
+                                        Rayon FC sebelum aplikasi ini digunakan
+                                    </span>
+                                </label>
+                                <InputError message={form.errors.has_served_as_rayon_leader} />
                                 {form.data.family_care_id !== '' && (
                                     <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-foreground">
                                         <Checkbox
@@ -888,107 +1060,60 @@ export default function MembersIndex({
                                                 )
                                             }
                                         />
-                                        <span>Juga menjabat sebagai Leader Rayon FC di rayon terpilih</span>
+                                        <span>
+                                            Juga menjabat sebagai Leader Rayon FC di rayon terpilih
+                                        </span>
                                     </label>
                                 )}
                             </div>
                         )}
 
-                        <div className="space-y-2.5 pt-1">
-                            {scopeLevel === 'head' && (
-                                <>
-                                    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-foreground">
-                                        <Checkbox
-                                            checked={form.data.has_served_as_rayon_leader}
-                                            onCheckedChange={(checked) =>
-                                                form.setData('has_served_as_rayon_leader', Boolean(checked))
-                                            }
-                                        />
-                                        <span>
-                                            Pernah menjabat sebagai Leader Rayon FC (syarat bootstrap Leader Wilayah)
-                                        </span>
-                                    </label>
-                                    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-foreground">
-                                        <Checkbox
-                                            checked={form.data.is_fu_team}
-                                            onCheckedChange={(checked) =>
-                                                form.setData('is_fu_team', Boolean(checked))
-                                            }
-                                        />
-                                        <span>Juga anggota FU Team (Follow-Up Thrive)</span>
-                                    </label>
-                                </>
-                            )}
-
-                            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-foreground">
-                                <Checkbox
-                                    checked={form.data.is_active}
-                                    onCheckedChange={(checked) => form.setData('is_active', Boolean(checked))}
-                                />
-                                <span>Status Anggota Aktif (muncul di absensi &amp; kalender)</span>
-                            </label>
-                        </div>
+                        {editing && (
+                            <div className="pt-1">
+                                <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-foreground">
+                                    <Checkbox
+                                        checked={form.data.is_active}
+                                        onCheckedChange={(checked) =>
+                                            form.setData('is_active', Boolean(checked))
+                                        }
+                                    />
+                                    <span>
+                                        Status Anggota Aktif (muncul di absensi &amp; kalender)
+                                    </span>
+                                </label>
+                            </div>
+                        )}
 
                         <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setFormOpen(false)}
+                            >
                                 Batal
                             </Button>
                             <Button type="submit" disabled={form.processing}>
-                                {editing ? 'Simpan Perubahan' : 'Tambahkan'}
+                                {editing ? 'Simpan Perubahan' : 'Simpan Anggota'}
                             </Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>
             </Dialog>
 
-            {/* Reset Password Modal */}
-            <Dialog open={resetTarget !== null} onOpenChange={(open) => !open && setResetTarget(null)}>
-                <DialogContent className="sm:max-w-sm">
-                    <DialogHeader>
-                        <DialogTitle>Reset Kata Sandi</DialogTitle>
-                        <DialogDescription>
-                            Buat kata sandi baru untuk <strong>{resetTarget?.name}</strong> (
-                            {resetTarget?.member_code}).
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={handleResetPassword} className="space-y-4">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="rm-pass">Kata Sandi Baru</Label>
-                            <Input
-                                id="rm-pass"
-                                type="password"
-                                required
-                                value={resetForm.data.password}
-                                onChange={(e) => resetForm.setData('password', e.target.value)}
-                                placeholder="Minimal 8 karakter"
-                                className="text-base sm:text-sm"
-                            />
-                            <InputError message={resetForm.errors.password} />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="rm-pass-confirm">Konfirmasi Kata Sandi</Label>
-                            <Input
-                                id="rm-pass-confirm"
-                                type="password"
-                                required
-                                value={resetForm.data.password_confirmation}
-                                onChange={(e) =>
-                                    resetForm.setData('password_confirmation', e.target.value)
-                                }
-                                className="text-base sm:text-sm"
-                            />
-                        </div>
-                        <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
-                                Batal
-                            </Button>
-                            <Button type="submit" disabled={resetForm.processing}>
-                                Reset Kata Sandi
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <AccountLinkShareModal
+                invite={inviteModal}
+                onClose={() => setInviteModal(null)}
+            />
+
+            <ConfirmDialog
+                open={resetTarget !== null}
+                onOpenChange={(open) => !open && setResetTarget(null)}
+                title="Buat Link Reset Kata Sandi?"
+                description={`Buat tautan reset kata sandi sekali pakai (berlaku 1 jam) untuk ${resetTarget?.name ?? ''} (${resetTarget?.member_code ?? ''})? Kata sandi lama tetap aktif sampai pengguna menyelesaikan reset.`}
+                confirmLabel="Buat Link Reset"
+                processing={creatingResetLink}
+                onConfirm={confirmCreateResetLink}
+            />
 
             {/* Delete / Deactivate Confirmation */}
             <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>

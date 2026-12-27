@@ -45,7 +45,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name', 'History Maker'),
-            'appVersion' => (string) config('app.version', '0.3.1'),
+            'appVersion' => (string) config('app.version', '0.4.0'),
             'auth' => [
                 'user' => $user !== null ? [
                     'id' => $user->id,
@@ -83,6 +83,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => $request->session()->get('status'),
                 'error' => $request->session()->get('error'),
+                'activationInvite' => $request->session()->get('activation_invite'),
             ],
         ];
     }

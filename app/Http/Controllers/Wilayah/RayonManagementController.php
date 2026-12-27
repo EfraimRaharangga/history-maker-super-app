@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Wilayah;
 
-use App\Actions\Auth\ResetUserPasswordAction;
+use App\Actions\Auth\CreatePasswordResetLinkAction;
 use App\Actions\FamilyCare\CreateFamilyCareAction;
 use App\Enums\AppRole;
 use App\Http\Controllers\Controller;
@@ -44,6 +44,19 @@ class RayonManagementController extends Controller
         }
     }
 
+    private function ensureCanAssignAsRayonLeader(User $actor, User $target): void
+    {
+        if (! $actor->isHeadDepartFc()) {
+            $target->loadMissing('roles');
+            abort_if(
+                $target->isHeadDepartFc()
+                    || ($target->isLeaderWilayahFc() && $target->id !== $actor->id),
+                403,
+                'Anda tidak dapat menugaskan Head Depart FC atau rekan Leader Wilayah FC lain sebagai Leader Rayon FC.'
+            );
+        }
+    }
+
     public function store(Request $request, CreateFamilyCareAction $action): RedirectResponse
     {
         $actor = $request->user();
@@ -57,13 +70,13 @@ class RayonManagementController extends Controller
         $this->authorizeWilayahAccess($request, $wilayah);
 
         $request->merge([
-            'code' => strtoupper(trim((string) $request->input('code'))),
+            'code' => $request->filled('code') ? strtoupper(trim((string) $request->input('code'))) : null,
             'new_leader_phone' => PhoneNormalizer::normalize($request->input('new_leader_phone')),
             'new_leader_member_code' => MemberCodeGenerator::normalize($request->input('new_leader_member_code')),
         ]);
 
         $validated = $request->validate([
-            'code' => ['required', 'string', 'max:24', Rule::unique('family_cares', 'code')],
+            'code' => ['nullable', 'string', 'max:24', Rule::unique('family_cares', 'code')],
             'name' => ['required', 'string', 'max:120'],
             'region' => ['nullable', 'string', 'max:120'],
             'color_token' => ['nullable', 'string', Rule::in(FamilyCare::COLOR_TOKENS)],
@@ -94,7 +107,7 @@ class RayonManagementController extends Controller
             if (! $actor->isHeadDepartFc() && $candidate->wilayah_id !== $wilayah->id) {
                 abort(403, 'Anda hanya dapat menugaskan anggota dari wilayah Anda sendiri.');
             }
-            $this->ensureCanMutateTargetUser($actor, $candidate);
+            $this->ensureCanAssignAsRayonLeader($actor, $candidate);
         }
 
         $rayon = $action->execute($wilayah, $validated, $actor);
@@ -110,11 +123,11 @@ class RayonManagementController extends Controller
         $actor = $this->authorizeWilayahAccess($request, $wilayah);
 
         $request->merge([
-            'code' => strtoupper(trim((string) $request->input('code'))),
+            'code' => $request->filled('code') ? strtoupper(trim((string) $request->input('code'))) : null,
         ]);
 
         $validated = $request->validate([
-            'code' => ['required', 'string', 'max:24', Rule::unique('family_cares', 'code')->ignore($rayon->id)],
+            'code' => ['nullable', 'string', 'max:24', Rule::unique('family_cares', 'code')->ignore($rayon->id)],
             'name' => ['required', 'string', 'max:120'],
             'region' => ['nullable', 'string', 'max:120'],
             'color_token' => ['required', 'string', Rule::in(FamilyCare::COLOR_TOKENS)],
@@ -123,7 +136,7 @@ class RayonManagementController extends Controller
         ]);
 
         $rayon->update([
-            'code' => $validated['code'],
+            'code' => ! empty($validated['code']) ? $validated['code'] : $rayon->code,
             'name' => trim((string) $validated['name']),
             'region' => ! empty($validated['region']) ? trim((string) $validated['region']) : null,
             'color_token' => $validated['color_token'],
@@ -181,7 +194,7 @@ class RayonManagementController extends Controller
             if (! $actor->isHeadDepartFc() && $user->wilayah_id !== $wilayah->id) {
                 abort(403, 'Anda hanya dapat mempromosikan anggota dari wilayah Anda sendiri.');
             }
-            $this->ensureCanMutateTargetUser($actor, $user);
+            $this->ensureCanAssignAsRayonLeader($actor, $user);
             $action->attachExistingAsLeader($rayon, $user, $actor);
             $name = $user->name;
         } else {
@@ -215,7 +228,7 @@ class RayonManagementController extends Controller
         Request $request,
         FamilyCare $rayon,
         User $leader,
-        ResetUserPasswordAction $resetAction
+        CreatePasswordResetLinkAction $resetLinkAction
     ): RedirectResponse {
         $wilayah = Wilayah::query()->findOrFail((string) $rayon->wilayah_id);
         $actor = $this->authorizeWilayahAccess($request, $wilayah);
@@ -225,15 +238,17 @@ class RayonManagementController extends Controller
             $leader->family_care_id === $rayon->id && $leader->hasAppRole(AppRole::LeaderRayonFc),
             404
         );
+        abort_unless(
+            $leader->is_active && $leader->is_whitelisted && ! empty($leader->password),
+            403,
+            'Akun leader ini belum aktif atau belum menyelesaikan aktivasi.'
+        );
 
-        $validated = $request->validate([
-            'password' => ['required', Password::min(8), 'confirmed'],
-        ]);
-
-        $resetAction->execute($leader, (string) $validated['password'], $actor);
+        $invite = $resetLinkAction->execute($leader, $actor);
 
         return redirect()
             ->back()
-            ->with('status', "Kata sandi Leader Rayon {$leader->name} berhasil direset.");
+            ->with('status', "Link reset kata sandi untuk Leader Rayon {$leader->name} berhasil dibuat (berlaku 1 jam).")
+            ->with('activation_invite', $invite);
     }
 }

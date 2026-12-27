@@ -8,8 +8,60 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [0.4.0] - 2026-12-27 — One-Time Activation & Reset Links, Streamlined Onboarding/Events & Wilayah Feedback Analytics
+
 ### Added
+- **Wilayah-Scoped Read-Only Feedback Analytics (`/wilayah/feedback`):**
+  - Added `App\Http\Controllers\Wilayah\WilayahFeedbackAnalyticsController` reusing `HeadFeedbackAnalyticsService` (strictly locked to own `wilayah_id` for `Leader Wilayah FC`, ignoring `?wilayah_id=` spoof params and hiding `wilayahOptions`; switchable for `Head Depart FC`; 100% read-only and anonymous) and registered `GET /wilayah/feedback` (`wilayah.feedback`) under `EnsureLeaderWilayahOrHead` in `routes/web.php`.
+  - Extracted shared `resources/js/components/feedback/FeedbackAnalyticsView.tsx` (broadening `HeadFeedbackChart.tsx` for both Wilayah and Rayon comparison), turned `Head/FeedbackAnalytics.tsx` into a thin wrapper, created `resources/js/pages/Wilayah/FeedbackAnalytics.tsx`, and added navigation entry points in `Wilayah/Dashboard.tsx` and `AuthenticatedLayout.tsx` (adding `exactMatch: true` on `/wilayah`).
+  - Added `tests/Feature/WilayahFeedbackAnalyticsTest.php`.
+- **Searchable Leader Wilayah Picker (`LeaderCandidatePicker`):** Added `resources/js/components/shared/LeaderCandidatePicker.tsx` (mobile-first `min-h-11` searchable picker by name, `member_code`, role, or origin Rayon) used in both **Buat Wilayah** (with `"Pilih nanti / kosongkan"`) and **Tugaskan Leader Wilayah** in `WilayahManagerSection.tsx` (no "Akun Baru" mode).
+- **Dedicated Event Status Transition Endpoint:** Added `PATCH /events/{event}/status` (`events.status.update`) in `routes/web.php` and `EventController::updateStatus()` enforcing strictly forward transitions (`draft -> published` including past-date drafts, and `published -> done` clearing PIN and locking permanently; `403` when already `done`).
+- **One-Time 1-Hour Password Reset Links (`/reset-password/{token}`):**
+  - Added `purpose` column migration (`database/migrations/2026_12_27_000002_add_purpose_to_account_invitations_table.php`) and `PURPOSE_ACTIVATION` / `PURPOSE_PASSWORD_RESET` constants in `App\Models\AccountInvitation`.
+  - Added `App\Actions\Auth\CreatePasswordResetLinkAction` (SHA-256 `token_hash`, 1-hour expiry, leaves existing password and sessions intact until reset completes, invalidates prior unused reset tokens, Copy Link + WhatsApp payload).
+  - Added `App\Http\Controllers\Auth\PasswordResetLinkController` (`GET /reset-password/{token}`, `POST /reset-password/{token}`, `POST /reset-password/{token}/logout`) and `resources/js/pages/Auth/ResetPasswordLink.tsx` (1-step reset form with eye toggles, auto-login via `Inertia::location()`, full DB session revocation, friendly `expired`/`used`/`invalid` states, and `authenticated_conflict` notice).
+  - Added shared `resources/js/components/shared/AccountLinkShareModal.tsx` for both activation and reset link sharing, plus `tests/Feature/PasswordResetLinkTest.php`.
+- **One-Time 24-Hour Account Activation Links:**
+  - Added `account_invitations` migration (`database/migrations/2026_12_27_000001_create_account_invitations_table.php`), `App\Models\AccountInvitation` (SHA-256 `token_hash` only, 24h expiry, single-use `used_at`), `User::accountInvitations()`, and `User::isPendingActivation()`.
+  - Added `App\Actions\Auth\CreateAccountInvitationAction` (invalidates old unused tokens, generates `Str::random(48)` token hashed with SHA-256, logs audit event without raw token, builds Copy Link + WhatsApp greeting payload).
+  - Added `App\Http\Controllers\Auth\AccountActivationController` (`GET /activate/{token}`, `POST /activate/{token}`, `POST /activate/{token}/logout`) and `resources/js/pages/Auth/ActivateAccount.tsx` (1-step password + optional `birth_date`/`email` form, auto-login via `Inertia::location()`, friendly `expired`/`used`/`invalid` states, and `authenticated_conflict` logout notice when opened while signed in).
+  - Added `POST /members/{member}/activation-link` (`members.activation-link`) and daily expired invitation pruning in `routes/console.php`.
+  - Added `ActivationInvitePayload` and pending activation fields in `resources/js/types/index.ts`, plus `tests/Feature/AccountActivationTest.php`.
 - **Password Visibility Toggle on `/login`:** Added an accessible `44px` eye icon toggle button (`Eye` / `EyeOff`) inside the password input on `resources/js/pages/auth/login.tsx` so users can show or hide their password while typing (UI-only local state; no authentication logic changed).
+
+### Changed
+- **Release Version Bump (`0.4.0`):**
+  - Updated default app version from `0.3.1` to `0.4.0` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `resources/js/layouts/AuthenticatedLayout.tsx`, `AGENTS.md`, and `README.md`.
+- **Leader Wilayah FC Self-Assignment as Leader Rayon FC:**
+  - Included `leader_wilayah_fc` inside `$candidateLeaders` in `app/Services/FamilyCare/WilayahAnalyticsService.php` (strictly scoped to `$usersInWilayah`).
+  - Added `ensureCanAssignAsRayonLeader()` in `app/Http/Controllers/Wilayah/RayonManagementController.php` allowing `Leader Wilayah FC` to assign themselves (preserving `leader_wilayah_fc` multi-role via `CreateFamilyCareAction::attachExistingAsLeader()`) while still blocking `Head Depart FC` and fellow `Leader Wilayah FC` on assignment and preserving strict `ensureCanMutateTargetUser()` on `revokeLeader()`/`resetLeaderPassword()`.
+  - Extended `tests/Feature/WilayahAndRayonHierarchyTest.php`.
+- **Auto-Generated Wilayah & Rayon Codes + Flexible Note Label:**
+  - Made `code` optional in `WilayahManagementController`, `WilayahManagementAction` (`WIL-{n}`), `RayonManagementController`, and `CreateFamilyCareAction` (`FC-{suffix}{A..Z}` fallback `FC-{suffix}-{n}`), preserving existing codes on update and keeping empty Rayon `region` as `null` instead of copying parent Wilayah `region`.
+  - Removed `Kode` inputs from Create/Edit modals in `WilayahManagerSection.tsx` and `RayonManagerSection.tsx`, made `Nama Wilayah`/`Nama Rayon` full-width, and relabeled `Sub-Area` to `Catatan / Keterangan (Opsional)` with practical field-note placeholder.
+- **Streamlined Event Creation & Header Status Actions:**
+  - Defaulted new events in `EventController::store()` and `resources/js/pages/Events/Index.tsx` to `Draft` (with `duration_minutes` defaulting to `90`); removed `Status` and `Durasi (Menit)` from the create modal and `({event.duration_minutes} menit)` from `Events/Show.tsx` header.
+  - Added responsive **`Publish`** / **`Tandai Done`** header actions with `<ConfirmDialog>` in `resources/js/pages/Events/Show.tsx`, replaced large `Done` warning banners with a subtle `Lock` icon next to the `Done` status badge, and removed the `Status Acara` dropdown from `ManageEventTab.tsx` (`EventController::update()` always preserves current status).
+  - Updated `tests/Feature/MembersAndEventsTest.php` and `tests/Feature/WilayahAndRayonHierarchyTest.php`.
+- **Unified Link-Based Password Reset Across `/members`, `/head`, and `/wilayah`:**
+  - Replaced manual password input modals in `MemberManagementController::resetPassword()`, `WilayahManagementController::resetLeaderPassword()`, `RayonManagementController::resetLeaderPassword()`, `resources/js/pages/Members/Index.tsx`, `resources/js/pages/Head/Partials/WilayahManagerSection.tsx`, and `resources/js/pages/Wilayah/Partials/RayonManagerSection.tsx` with `<ConfirmDialog>` + `<AccountLinkShareModal />` (1-hour one-time link).
+  - Updated `CreateAccountInvitationAction` and `resources/js/types/index.ts` (`ActivationInvitePayload`) with `purpose` and `validity_label`; updated `MembersAndEventsTest`, `ProfileAndFamilyCareManagementTest`, and `WilayahAndRayonHierarchyTest`.
+- **Simplified Member Onboarding (`/members`):**
+  - Simplified **Tambah Anggota** modal in `resources/js/pages/Members/Index.tsx` to 5 core fields (`Nama Lengkap`, `No. HP`, `Peran di FC`, `Wilayah FC`, `Rayon FC`) with default role `Member FC`, auto-generated `member_code`, automatic `joined_at = today` and `is_active = true`, locked Wilayah/Rayon context displays, and a post-save **Link Aktivasi Siap Dibagikan** modal (Salin Link + Kirim via WhatsApp).
+  - Removed `password` and `is_fu_team` checkbox from both Create and Edit modals in `Members/Index.tsx` (preserving existing `fu_team` role on backend and keeping `FU Team` in Head Depart FC's dropdown).
+  - Restricted `has_served_as_rayon_leader` confirmation checkbox strictly to `Head Depart FC` when `role === 'leader_wilayah_fc'` (with contextual backend guard in `MemberManagementController::store()`).
+  - Automatically issues a 24-hour activation link when promoting a `Participant` to a login-capable role via Edit without a password.
+  - Added `"Menunggu aktivasi"` (`pending_activation`) status indicator, status filter option, and **"Buat Ulang Link Aktivasi"** action (replacing `"Reset Sandi"` on unactivated accounts) in `MemberManagementController` and `Members/Index.tsx`.
+  - Exposed `flash.activationInvite` in `app/Http/Middleware/HandleInertiaRequests.php`.
+
+### Security
+- **Reset Token Isolation & Session Hardening:**
+  - Isolated `activation` vs `password_reset` tokens strictly via `where('purpose', ...)` in `AccountActivationController` and `PasswordResetLinkController`, used `lockForUpdate()` inside `DB::transaction`, revoked all DB sessions upon reset completion (while keeping sessions untouched until used), rate-limited `/reset-password/{token}`, added `password-reset.*` to `config/ziggy.php` `public` group and `noindex, nofollow` in `resources/views/app.blade.php`, and disallowed `/reset-password` in `public/robots.txt`.
+- **Public Activation Hardening:**
+  - Rate-limited `/activate/{token}` routes (`throttle:30,1` GET, `throttle:15,1` POST/logout), used `lockForUpdate()` inside `DB::transaction` to prevent double-use race conditions, invalidated unused invitations on password reset/deactivation/deletion (`ResetUserPasswordAction`, `MemberManagementController`), scoped Ziggy `public` group (`config/ziggy.php`), added `noindex, nofollow` in `resources/views/app.blade.php`, and disallowed `/activate` in `public/robots.txt`.
 
 ### Removed
 - **Redundant Breakdown on `/visi-misi`:** Removed the duplicate bottom `Makna "Rumah"` and `Makna "Menjangkau"` breakdown section in `resources/js/pages/VisionMission/Index.tsx` (along with unused `HeartHandshake` and `Users` imports); explanations remain available via the interactive hover/tap tooltips on the vision words.

@@ -197,7 +197,7 @@ class WilayahAnalyticsService
         }
 
         $candidateLeaders = $usersInWilayah
-            ->filter(static fn (User $u): bool => $u->isMemberFc() || $u->isLeaderRayonFc() || $u->isFuTeam())
+            ->filter(static fn (User $u): bool => $u->isMemberFc() || $u->isLeaderRayonFc() || $u->isLeaderWilayahFc() || $u->isFuTeam())
             ->sortBy('name')
             ->map(static fn (User $u): array => [
                 'id' => $u->id,

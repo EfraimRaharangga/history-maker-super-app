@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Wilayah;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
     $this->seed(RoleSeeder::class);
@@ -139,14 +140,13 @@ it('allows Leader Wilayah FC to create Rayons and manage leaders inside own Wila
         ->and($memberWil1->isFuTeam())->toBeTrue()
         ->and($memberWil1->has_served_as_rayon_leader)->toBeTrue();
 
-    // 3. Leader Wilayah 1 resets Leader Rayon password
+    // 3. Leader Wilayah 1 generates a 1-hour password reset link for Leader Rayon
     $this->actingAs($leaderWil1)
-        ->post(route('wilayah.rayons.leaders.reset-password', [$rayon1, $newRayonLeader]), [
-            'password' => 'newrayonpass99',
-            'password_confirmation' => 'newrayonpass99',
-        ])
-        ->assertRedirect();
-    expect(Hash::check('newrayonpass99', $newRayonLeader->fresh()->password))->toBeTrue();
+        ->post(route('wilayah.rayons.leaders.reset-password', [$rayon1, $newRayonLeader]))
+        ->assertRedirect()
+        ->assertSessionHas('activation_invite', fn (array $invite): bool => ($invite['purpose'] ?? null) === 'password_reset'
+            && str_contains((string) ($invite['activation_url'] ?? ''), '/reset-password/'));
+    expect(Hash::check('rayonpass123', $newRayonLeader->fresh()->password))->toBeTrue();
 
     // 4. Cross-Wilayah isolation: Leader Wilayah 1 CANNOT edit Rayon in Wilayah 2 or assign leader there
     $this->actingAs($leaderWil1)
@@ -160,8 +160,160 @@ it('allows Leader Wilayah FC to create Rayons and manage leaders inside own Wila
     // 5. Leader Wilayah 1 CANNOT access /head or mutate Wilayahs
     $this->actingAs($leaderWil1)->get(route('head.dashboard'))->assertForbidden();
     $this->actingAs($leaderWil1)->post(route('head.wilayahs.store'), [
-        'code' => 'WIL-HACK',
         'name' => 'Hack',
         'leader_mode' => 'none',
     ])->assertForbidden();
+});
+
+it('auto-generates unique Wilayah and Rayon codes when omitted and preserves code on update with null empty Rayon note', function (): void {
+    $head = User::factory()->create(['wilayah_id' => null, 'family_care_id' => null]);
+    $head->assignRole(AppRole::HeadDepartFc->value);
+
+    // Auto-generate Wilayah code (WIL-1)
+    $this->actingAs($head)
+        ->post(route('head.wilayahs.store'), [
+            'name' => 'Wilayah Otomatis 1',
+            'region' => 'Tembalang',
+            'color_token' => 'indigo',
+        ])
+        ->assertRedirect(route('head.dashboard'));
+
+    $wil1 = Wilayah::query()->where('name', 'Wilayah Otomatis 1')->firstOrFail();
+    expect($wil1->code)->toBe('WIL-1');
+
+    // Update without code preserves WIL-1
+    $this->actingAs($head)
+        ->patch(route('head.wilayahs.update', $wil1), [
+            'name' => 'Wilayah Otomatis Satu',
+            'region' => 'Tembalang Atas',
+            'color_token' => 'emerald',
+            'is_active' => true,
+        ])
+        ->assertRedirect();
+    expect($wil1->fresh()->code)->toBe('WIL-1')
+        ->and($wil1->fresh()->name)->toBe('Wilayah Otomatis Satu');
+
+    // Auto-generate Rayon codes (FC-1A, FC-1B) and leave empty region as null
+    $this->actingAs($head)
+        ->post(route('wilayah.rayons.store'), [
+            'wilayah_id' => $wil1->id,
+            'name' => 'Rayon Pertama',
+            'leader_mode' => 'none',
+        ])
+        ->assertRedirect();
+
+    $rayonA = FamilyCare::query()->where('name', 'Rayon Pertama')->firstOrFail();
+    expect($rayonA->code)->toBe('FC-1A')
+        ->and($rayonA->region)->toBeNull();
+
+    $this->actingAs($head)
+        ->post(route('wilayah.rayons.store'), [
+            'wilayah_id' => $wil1->id,
+            'name' => 'Rayon Kedua',
+            'region' => 'Pemekaran area Banyumanik',
+            'leader_mode' => 'none',
+        ])
+        ->assertRedirect();
+
+    $rayonB = FamilyCare::query()->where('name', 'Rayon Kedua')->firstOrFail();
+    expect($rayonB->code)->toBe('FC-1B')
+        ->and($rayonB->region)->toBe('Pemekaran area Banyumanik');
+
+    // Update Rayon without code preserves FC-1A
+    $this->actingAs($head)
+        ->patch(route('wilayah.rayons.update', $rayonA), [
+            'name' => 'Rayon Pertama Diperbarui',
+            'color_token' => 'teal',
+            'is_active' => true,
+        ])
+        ->assertRedirect();
+    expect($rayonA->fresh()->code)->toBe('FC-1A')
+        ->and($rayonA->fresh()->name)->toBe('Rayon Pertama Diperbarui');
+});
+
+it('includes Leader Wilayah FC in candidateLeaders, allows self-assignment as Leader Rayon FC while keeping Leader Wilayah role, and blocks fellow/Head mutations', function (): void {
+    $wil = Wilayah::query()->create(['code' => 'WIL-1', 'name' => 'Wilayah 1', 'slug' => 'wilayah-1']);
+    $rayon = FamilyCare::query()->create(['wilayah_id' => $wil->id, 'code' => 'FC-1A', 'name' => 'Rayon 1A', 'slug' => 'rayon-1a']);
+
+    $head = User::factory()->create(['wilayah_id' => null, 'family_care_id' => null]);
+    $head->assignRole(AppRole::HeadDepartFc->value);
+
+    $actorWilayah = User::factory()->create([
+        'wilayah_id' => $wil->id,
+        'family_care_id' => null,
+        'has_served_as_rayon_leader' => true,
+    ]);
+    $actorWilayah->assignRole(AppRole::LeaderWilayahFc->value);
+
+    $fellowWilayah = User::factory()->create([
+        'wilayah_id' => $wil->id,
+        'family_care_id' => null,
+        'has_served_as_rayon_leader' => true,
+    ]);
+    $fellowWilayah->assignRole(AppRole::LeaderWilayahFc->value);
+
+    // 1. Both pure Leader Wilayah FC accounts in this Wilayah appear in candidateLeaders
+    $this->actingAs($actorWilayah)
+        ->get(route('wilayah.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Wilayah/Dashboard')
+            ->where('candidateLeaders', fn ($items): bool => collect($items)->pluck('id')->contains($actorWilayah->id))
+        );
+
+    // 2. Self-assignment via assignLeader preserves leader_wilayah_fc and records membership history
+    $this->actingAs($actorWilayah)
+        ->post(route('wilayah.rayons.leaders.assign', $rayon), [
+            'leader_mode' => 'existing',
+            'existing_leader_id' => $actorWilayah->id,
+        ])
+        ->assertRedirect();
+
+    $actorWilayah->refresh()->load('roles');
+    expect($actorWilayah->isLeaderWilayahFc())->toBeTrue()
+        ->and($actorWilayah->isLeaderRayonFc())->toBeTrue()
+        ->and($actorWilayah->wilayah_id)->toBe($wil->id)
+        ->and($actorWilayah->family_care_id)->toBe($rayon->id)
+        ->and(FamilyCareMembershipHistory::query()
+            ->where('user_id', $actorWilayah->id)
+            ->where('family_care_id', $rayon->id)
+            ->where('to_role', AppRole::LeaderRayonFc->value)
+            ->exists())->toBeTrue();
+
+    // 3. Self-assignment via store() (Create Rayon) also succeeds
+    $this->actingAs($actorWilayah)
+        ->post(route('wilayah.rayons.store'), [
+            'wilayah_id' => $wil->id,
+            'name' => 'Rayon Baru Self Assign',
+            'leader_mode' => 'existing',
+            'existing_leader_id' => $actorWilayah->id,
+        ])
+        ->assertRedirect();
+
+    $newRayon = FamilyCare::query()->where('name', 'Rayon Baru Self Assign')->firstOrFail();
+    expect($actorWilayah->fresh()->family_care_id)->toBe($newRayon->id)
+        ->and($actorWilayah->fresh()->isLeaderWilayahFc())->toBeTrue();
+
+    // 4. Fellow Leader Wilayah FC & Head Depart FC remain strictly blocked (403)
+    $this->actingAs($actorWilayah)
+        ->post(route('wilayah.rayons.leaders.assign', $rayon), [
+            'leader_mode' => 'existing',
+            'existing_leader_id' => $fellowWilayah->id,
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($actorWilayah)
+        ->post(route('wilayah.rayons.leaders.assign', $rayon), [
+            'leader_mode' => 'existing',
+            'existing_leader_id' => $head->id,
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($actorWilayah)
+        ->delete(route('wilayah.rayons.leaders.revoke', [$newRayon, $actorWilayah]))
+        ->assertForbidden();
+
+    $this->actingAs($actorWilayah)
+        ->post(route('wilayah.rayons.leaders.reset-password', [$newRayon, $actorWilayah]))
+        ->assertForbidden();
 });

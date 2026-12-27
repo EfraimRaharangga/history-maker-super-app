@@ -1,18 +1,10 @@
 import { router, useForm } from '@inertiajs/react';
-import { ImagePlus, Lock, Save, Trash2 } from 'lucide-react';
+import { ImagePlus, Save, Trash2 } from 'lucide-react';
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { EventDetailData, EventTypeItem } from '@/types';
@@ -29,16 +21,13 @@ export function ManageEventTab({
     maxHighlightPhotos,
 }: ManageEventTabProps): React.ReactElement {
     const isLocked = event.status === 'done' || event.is_locked;
-    const [confirmDoneOpen, setConfirmDoneOpen] = React.useState(false);
     const [confirmDeleteOpen, setConfirmDeleteOpen] = React.useState(false);
     const [deleting, setDeleting] = React.useState(false);
 
     const form = useForm({
         title: event.title,
         event_type_id: event.event_type_id ?? eventTypes[0]?.id ?? '',
-        status: event.status,
         scheduled_at: event.scheduled_at_input,
-        duration_minutes: event.duration_minutes,
         location: event.location ?? '',
         description: event.description ?? '',
         gdrive_archive_url: event.gdrive_archive_url ?? '',
@@ -62,9 +51,7 @@ export function ManageEventTab({
         form.transform((data) => ({
             title: data.title,
             event_type_id: data.event_type_id,
-            status: data.status,
             scheduled_at: data.scheduled_at,
-            duration_minutes: data.duration_minutes,
             location: data.location,
             description: data.description,
             gdrive_archive_url: data.gdrive_archive_url,
@@ -78,17 +65,12 @@ export function ManageEventTab({
         form.post(route('events.update.post', event.id), {
             forceFormData: true,
             preserveScroll: true,
-            onFinish: () => setConfirmDoneOpen(false),
         });
     };
 
     const handleUpdate = (e: React.FormEvent<HTMLFormElement>): void => {
         e.preventDefault();
         if (isLocked) return;
-        if (form.data.status === 'done' && event.status !== 'done') {
-            setConfirmDoneOpen(true);
-            return;
-        }
         submitUpdate();
     };
 
@@ -119,15 +101,6 @@ export function ManageEventTab({
 
     return (
         <div className="space-y-10">
-            {isLocked && (
-                <div className="flex items-start gap-2.5 rounded-xl bg-secondary px-4 py-3 text-xs text-muted-foreground">
-                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span>
-                        Acara sudah berstatus <strong>Done</strong> dan terkunci permanen. Perubahan detail, foto, maupun penghapusan tidak lagi diizinkan.
-                    </span>
-                </div>
-            )}
-
             <form onSubmit={handleUpdate} className="space-y-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5 sm:col-span-2">
@@ -162,24 +135,6 @@ export function ManageEventTab({
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label htmlFor="me-status">Status Acara</Label>
-                        <select
-                            id="me-status"
-                            disabled={isLocked}
-                            value={form.data.status}
-                            onChange={(e) =>
-                                form.setData('status', e.target.value as EventDetailData['status'])
-                            }
-                            className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground disabled:opacity-60 sm:h-10 sm:text-sm"
-                        >
-                            <option value="draft">Draft</option>
-                            <option value="published">Published</option>
-                            <option value="done">Done</option>
-                        </select>
-                        <InputError message={form.errors.status} />
-                    </div>
-
-                    <div className="space-y-1.5">
                         <Label htmlFor="me-date">Tanggal &amp; Jam</Label>
                         <Input
                             id="me-date"
@@ -193,7 +148,7 @@ export function ManageEventTab({
                         <InputError message={form.errors.scheduled_at} />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="me-location">Lokasi</Label>
                         <Input
                             id="me-location"
@@ -379,35 +334,6 @@ export function ManageEventTab({
                     </div>
                 )}
             </section>
-
-            {/* Confirmation Dialog before marking Done */}
-            <Dialog open={confirmDoneOpen} onOpenChange={setConfirmDoneOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Tandai Acara sebagai Done?</DialogTitle>
-                        <DialogDescription>
-                            Setelah Done, acara, absensi, PIN, dan dokumentasi terkunci permanen dan tidak dapat diubah kembali. Pastikan seluruh catatan renungan, absensi, dan foto highlight sudah lengkap.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setConfirmDoneOpen(false)}
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            type="button"
-                            disabled={form.processing}
-                            onClick={submitUpdate}
-                            className="bg-primary text-primary-foreground hover:bg-[#6534C4]"
-                        >
-                            {form.processing ? 'Menyimpan...' : 'Ya, Kunci & Tandai Done'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
 
             <ConfirmDialog
                 open={confirmDeleteOpen}

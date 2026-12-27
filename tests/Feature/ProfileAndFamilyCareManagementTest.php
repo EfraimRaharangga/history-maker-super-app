@@ -158,15 +158,15 @@ it('allows Head Depart FC to create Wilayah with an eligible Leader, assign anot
         ->and($formerRayonLeader->hasAppRole(AppRole::LeaderWilayahFc))->toBeTrue()
         ->and($formerRayonLeader->hasAppRole(AppRole::FuTeam))->toBeTrue();
 
-    // 3. Reset Leader Wilayah password
+    // 3. Generate 1-hour password reset link for Leader Wilayah
+    $oldLeaderHash = (string) $initialLeader->fresh()->password;
     $this->actingAs($head)
-        ->post(route('head.wilayahs.leaders.reset-password', [$wilayah, $initialLeader]), [
-            'password' => 'resetpass999',
-            'password_confirmation' => 'resetpass999',
-        ])
-        ->assertRedirect();
+        ->post(route('head.wilayahs.leaders.reset-password', [$wilayah, $initialLeader]))
+        ->assertRedirect()
+        ->assertSessionHas('activation_invite', fn (array $invite): bool => ($invite['purpose'] ?? null) === 'password_reset'
+            && str_contains((string) ($invite['activation_url'] ?? ''), '/reset-password/'));
 
-    expect(Hash::check('resetpass999', $initialLeader->fresh()->password))->toBeTrue();
+    expect($initialLeader->fresh()->password)->toBe($oldLeaderHash);
 
     // 4. Revoke Leader Wilayah gracefully back to Member FC (preserving FU Team)
     $this->actingAs($head)

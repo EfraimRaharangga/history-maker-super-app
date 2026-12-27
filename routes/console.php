@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\AccountInvitation;
 use App\Models\Event;
 use Illuminate\Support\Facades\Schedule;
 
@@ -16,3 +17,9 @@ Schedule::call(static function (): void {
 })->hourly()->name('cleanup-expired-feedback-pins');
 
 Schedule::command('activitylog:clean --force')->daily()->name('cleanup-old-activity-logs');
+
+Schedule::call(static function (): void {
+    AccountInvitation::query()
+        ->where('expires_at', '<', now()->subDays(7))
+        ->delete();
+})->daily()->name('cleanup-expired-account-invitations');

@@ -1,4 +1,4 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowUpRight,
     KeyRound,
@@ -10,6 +10,7 @@ import {
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
+import { AccountLinkShareModal } from '@/components/shared/AccountLinkShareModal';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,10 +26,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FC_COLOR_OPTIONS, getFcColor } from '@/lib/fc-colors';
 import type {
+    ActivationInvitePayload,
     CandidateLeaderOption,
     FcColorToken,
     LeaderSummary,
     RayonListItem,
+    SharedData,
 } from '@/types';
 
 interface RayonManagerSectionProps {
@@ -44,6 +47,7 @@ export function RayonManagerSection({
     rayons = [],
     candidateLeaders = [],
 }: RayonManagerSectionProps): React.ReactElement {
+    const { flash } = usePage<SharedData>().props;
     const [createOpen, setCreateOpen] = React.useState(false);
     const [editing, setEditing] = React.useState<RayonListItem | null>(null);
     const [assignRayon, setAssignRayon] = React.useState<RayonListItem | null>(null);
@@ -51,15 +55,22 @@ export function RayonManagerSection({
         rayon: RayonListItem;
         leader: LeaderSummary;
     } | null>(null);
+    const [creatingResetLink, setCreatingResetLink] = React.useState(false);
+    const [inviteModal, setInviteModal] = React.useState<ActivationInvitePayload | null>(null);
     const [revokeTarget, setRevokeTarget] = React.useState<{
         rayon: RayonListItem;
         leader: LeaderSummary;
     } | null>(null);
     const [revoking, setRevoking] = React.useState(false);
 
+    React.useEffect(() => {
+        if (flash?.activationInvite) {
+            setInviteModal(flash.activationInvite);
+        }
+    }, [flash?.activationInvite]);
+
     const createForm = useForm({
         wilayah_id: wilayahId,
-        code: '',
         name: '',
         region: '',
         color_token: 'indigo' as FcColorToken,
@@ -74,7 +85,6 @@ export function RayonManagerSection({
     });
 
     const editForm = useForm({
-        code: '',
         name: '',
         region: '',
         color_token: 'indigo' as FcColorToken,
@@ -92,11 +102,6 @@ export function RayonManagerSection({
         new_leader_password: '',
     });
 
-    const resetForm = useForm({
-        password: '',
-        password_confirmation: '',
-    });
-
     React.useEffect(() => {
         createForm.setData('wilayah_id', wilayahId);
     }, [wilayahId]);
@@ -104,7 +109,6 @@ export function RayonManagerSection({
     const openEdit = (r: RayonListItem): void => {
         setEditing(r);
         editForm.setData({
-            code: r.code,
             name: r.name,
             region: r.region ?? '',
             color_token: r.color_token,
@@ -120,7 +124,7 @@ export function RayonManagerSection({
             preserveScroll: true,
             onSuccess: () => {
                 setCreateOpen(false);
-                createForm.reset('code', 'name', 'region', 'existing_leader_id', 'new_leader_name', 'new_leader_phone', 'new_leader_member_code', 'new_leader_birth_date', 'new_leader_password');
+                createForm.reset('name', 'region', 'existing_leader_id', 'new_leader_name', 'new_leader_phone', 'new_leader_member_code', 'new_leader_birth_date', 'new_leader_password');
             },
         });
     };
@@ -168,19 +172,20 @@ export function RayonManagerSection({
         );
     };
 
-    const handleResetPassword = (e: React.FormEvent<HTMLFormElement>): void => {
-        e.preventDefault();
+    const confirmCreateResetLink = (): void => {
         if (!resetTarget) return;
-        resetForm.post(
+        setCreatingResetLink(true);
+        router.post(
             route('wilayah.rayons.leaders.reset-password', {
                 rayon: resetTarget.rayon.id,
                 leader: resetTarget.leader.id,
             }),
+            {},
             {
                 preserveScroll: true,
-                onSuccess: () => {
+                onFinish: () => {
+                    setCreatingResetLink(false);
                     setResetTarget(null);
-                    resetForm.reset();
                 },
             },
         );
@@ -279,8 +284,6 @@ export function RayonManagerSection({
                                                     <button
                                                         type="button"
                                                         onClick={() => {
-                                                            resetForm.reset();
-                                                            resetForm.clearErrors();
                                                             setResetTarget({ rayon: r, leader });
                                                         }}
                                                         title={`Reset kata sandi ${leader.name}`}
@@ -356,38 +359,28 @@ export function RayonManagerSection({
                     </DialogHeader>
 
                     <form onSubmit={handleCreate} className="space-y-4">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="ry-code">Kode</Label>
-                                <Input
-                                    id="ry-code"
-                                    required
-                                    value={createForm.data.code}
-                                    onChange={(e) => createForm.setData('code', e.target.value)}
-                                    placeholder="FC-1C"
-                                />
-                                <InputError message={createForm.errors.code} />
-                            </div>
-                            <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="ry-name">Nama Rayon</Label>
-                                <Input
-                                    id="ry-name"
-                                    required
-                                    value={createForm.data.name}
-                                    onChange={(e) => createForm.setData('name', e.target.value)}
-                                    placeholder="Rayon 1C — Tembalang Timur"
-                                />
-                                <InputError message={createForm.errors.name} />
-                            </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="ry-name">Nama Rayon</Label>
+                            <Input
+                                id="ry-name"
+                                required
+                                value={createForm.data.name}
+                                onChange={(e) => createForm.setData('name', e.target.value)}
+                                placeholder="Rayon 1C — Tembalang Timur"
+                                className="text-base sm:text-sm"
+                            />
+                            <InputError message={createForm.errors.name} />
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
-                                <Label htmlFor="ry-region">Sub-Area</Label>
+                                <Label htmlFor="ry-region">Catatan / Keterangan (Opsional)</Label>
                                 <Input
                                     id="ry-region"
                                     value={createForm.data.region}
                                     onChange={(e) => createForm.setData('region', e.target.value)}
+                                    placeholder="Contoh: Pemekaran area Tembalang atau pecahan dari Rayon 1A"
+                                    className="text-base sm:text-sm"
                                 />
                             </div>
                             <div className="space-y-1.5">
@@ -539,35 +532,25 @@ export function RayonManagerSection({
                         <DialogDescription>Perbarui info dan jadwal rayon.</DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleUpdate} className="space-y-4">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="ry-edit-code">Kode</Label>
-                                <Input
-                                    id="ry-edit-code"
-                                    required
-                                    value={editForm.data.code}
-                                    onChange={(e) => editForm.setData('code', e.target.value)}
-                                />
-                                <InputError message={editForm.errors.code} />
-                            </div>
-                            <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="ry-edit-name">Nama Rayon</Label>
-                                <Input
-                                    id="ry-edit-name"
-                                    required
-                                    value={editForm.data.name}
-                                    onChange={(e) => editForm.setData('name', e.target.value)}
-                                />
-                                <InputError message={editForm.errors.name} />
-                            </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="ry-edit-name">Nama Rayon</Label>
+                            <Input
+                                id="ry-edit-name"
+                                required
+                                value={editForm.data.name}
+                                onChange={(e) => editForm.setData('name', e.target.value)}
+                                className="text-base sm:text-sm"
+                            />
+                            <InputError message={editForm.errors.name} />
                         </div>
                         <div className="space-y-1.5">
-                            <Label htmlFor="ry-edit-region">Sub-Area</Label>
+                            <Label htmlFor="ry-edit-region">Catatan / Keterangan (Opsional)</Label>
                             <Input
                                 id="ry-edit-region"
-                                placeholder="Contoh: Tembalang Timur"
+                                placeholder="Contoh: Pemekaran area Tembalang atau pecahan dari Rayon 1A"
                                 value={editForm.data.region}
                                 onChange={(e) => editForm.setData('region', e.target.value)}
+                                className="text-base sm:text-sm"
                             />
                             <InputError message={editForm.errors.region} />
                         </div>
@@ -720,53 +703,20 @@ export function RayonManagerSection({
                 </DialogContent>
             </Dialog>
 
-            {/* Modal: Reset Leader Rayon Password */}
-            <Dialog open={resetTarget !== null} onOpenChange={(open) => !open && setResetTarget(null)}>
-                <DialogContent className="sm:max-w-sm">
-                    <DialogHeader>
-                        <DialogTitle>Reset Kata Sandi Leader Rayon</DialogTitle>
-                        <DialogDescription>
-                            Atur kata sandi baru untuk <strong>{resetTarget?.leader.name}</strong>.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={handleResetPassword} className="space-y-4">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="ry-reset-pass">Kata sandi baru</Label>
-                            <Input
-                                id="ry-reset-pass"
-                                type="password"
-                                required
-                                placeholder="Minimal 8 karakter"
-                                value={resetForm.data.password}
-                                onChange={(e) => resetForm.setData('password', e.target.value)}
-                            />
-                            <InputError message={resetForm.errors.password} />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="ry-reset-pass-confirm">Konfirmasi kata sandi</Label>
-                            <Input
-                                id="ry-reset-pass-confirm"
-                                type="password"
-                                required
-                                placeholder="Ulangi kata sandi baru"
-                                value={resetForm.data.password_confirmation}
-                                onChange={(e) =>
-                                    resetForm.setData('password_confirmation', e.target.value)
-                                }
-                            />
-                            <InputError message={resetForm.errors.password_confirmation} />
-                        </div>
-                        <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
-                                Batal
-                            </Button>
-                            <Button type="submit" disabled={resetForm.processing}>
-                                Reset Kata Sandi
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <AccountLinkShareModal
+                invite={inviteModal}
+                onClose={() => setInviteModal(null)}
+            />
+
+            <ConfirmDialog
+                open={resetTarget !== null}
+                onOpenChange={(open) => !open && setResetTarget(null)}
+                title="Buat Link Reset Kata Sandi?"
+                description={`Buat tautan reset kata sandi sekali pakai (berlaku 1 jam) untuk Leader Rayon ${resetTarget?.leader.name ?? ''} (${resetTarget?.leader.member_code ?? ''})? Kata sandi lama tetap aktif sampai reset selesai.`}
+                confirmLabel="Buat Link Reset"
+                processing={creatingResetLink}
+                onConfirm={confirmCreateResetLink}
+            />
 
             <ConfirmDialog
                 open={revokeTarget !== null}

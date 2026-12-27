@@ -29,6 +29,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -408,8 +409,8 @@ class EventController extends Controller
             'gdrive_archive_url.url' => 'Tautan arsip harus berupa URL HTTP/HTTPS yang valid.',
         ]);
 
-        $status = EventStatus::tryFrom((string) ($validated['status'] ?? EventStatus::Draft->value)) ?? EventStatus::Draft;
-        $pin = $status->acceptsFeedback() ? $pinAction->execute(4) : null;
+        $status = EventStatus::Draft;
+        $pin = null;
 
         $posterPath = null;
         if ($request->hasFile('poster')) {
@@ -622,7 +623,6 @@ class EventController extends Controller
     public function update(
         Request $request,
         Event $event,
-        GenerateEventPinAction $pinAction,
         CompressEventImageAction $compressor
     ): RedirectResponse {
         $this->ensureSameFamilyCare($request, $event);
@@ -637,7 +637,6 @@ class EventController extends Controller
                 'uuid',
                 Rule::exists('event_types', 'id')->where('family_care_id', $event->family_care_id),
             ],
-            'status' => ['required', 'string', Rule::in([EventStatus::Draft->value, EventStatus::Published->value, EventStatus::Done->value])],
             'scheduled_at' => ['required', 'date'],
             'duration_minutes' => ['nullable', 'integer', 'min:15', 'max:720'],
             'location' => ['nullable', 'string', 'max:180'],
@@ -653,11 +652,9 @@ class EventController extends Controller
             'gdrive_archive_url.url' => 'Tautan arsip harus berupa URL HTTP/HTTPS yang valid.',
         ]);
 
-        $newStatus = EventStatus::from((string) $validated['status']);
         $parsedSchedule = Carbon::parse((string) $validated['scheduled_at']);
         if (
             $event->status === EventStatus::Draft
-            && $newStatus === EventStatus::Draft
             && ! $parsedSchedule->equalTo($event->scheduled_at)
             && $parsedSchedule->isPast()
         ) {
@@ -686,8 +683,7 @@ class EventController extends Controller
         $payload = [
             'title' => trim((string) $validated['title']),
             'event_type_id' => (string) $validated['event_type_id'],
-            'status' => $newStatus,
-            'scheduled_at' => Carbon::parse((string) $validated['scheduled_at']),
+            'scheduled_at' => $parsedSchedule,
             'duration_minutes' => (int) ($validated['duration_minutes'] ?? $event->duration_minutes ?? 90),
             'location' => ! empty($validated['location']) ? trim((string) $validated['location']) : null,
             'description' => ! empty($validated['description']) ? trim((string) $validated['description']) : null,
@@ -698,22 +694,56 @@ class EventController extends Controller
             'devotion_content' => ! empty($validated['devotion_content']) ? trim((string) $validated['devotion_content']) : null,
         ];
 
-        if ($newStatus === EventStatus::Published && ! $event->isPinActive()) {
+        $event->update($payload);
+
+        return redirect()
+            ->route('events.show', ['event' => $event->id, 'tab' => 'manage'])
+            ->with('status', "Detail acara \"{$event->title}\" berhasil diperbarui.");
+    }
+
+    public function updateStatus(
+        Request $request,
+        Event $event,
+        GenerateEventPinAction $pinAction
+    ): RedirectResponse {
+        $this->ensureSameFamilyCare($request, $event);
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canManageOwnRayon(), 403);
+        $this->ensureNotDone($event);
+
+        $validated = $request->validate([
+            'status' => ['required', 'string', Rule::in([EventStatus::Published->value, EventStatus::Done->value])],
+        ]);
+
+        $nextStatus = EventStatus::from((string) $validated['status']);
+
+        $isDraftToPublished = $event->status === EventStatus::Draft && $nextStatus === EventStatus::Published;
+        $isPublishedToDone = $event->status === EventStatus::Published && $nextStatus === EventStatus::Done;
+
+        if (! $isDraftToPublished && ! $isPublishedToDone) {
+            throw ValidationException::withMessages([
+                'status' => 'Transisi status acara tidak diizinkan.',
+            ]);
+        }
+
+        $payload = ['status' => $nextStatus];
+
+        if ($isDraftToPublished && ! $event->isPinActive()) {
             $payload['feedback_pin'] = $pinAction->execute(4);
             $payload['pin_expires_at'] = now()->addHours(24);
-        } elseif ($newStatus === EventStatus::Done) {
+        } elseif ($isPublishedToDone) {
             $payload['feedback_pin'] = null;
             $payload['pin_expires_at'] = null;
         }
 
         $event->update($payload);
 
-        $statusMessage = $newStatus === EventStatus::Done
+        $statusMessage = $isPublishedToDone
             ? "Acara \"{$event->title}\" ditandai Done dan telah dikunci secara permanen."
-            : "Detail acara \"{$event->title}\" berhasil diperbarui.";
+            : "Acara \"{$event->title}\" berhasil dipublikasikan.";
 
         return redirect()
-            ->route('events.show', ['event' => $event->id, 'tab' => $newStatus === EventStatus::Done ? 'detail' : 'manage'])
+            ->route('events.show', ['event' => $event->id, 'tab' => 'detail'])
             ->with('status', $statusMessage);
     }
 

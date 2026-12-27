@@ -20,6 +20,9 @@ This document defines mandatory architectural invariants, security boundaries, U
 - **v0.3.1 (Completed — Cross-Rayon Feedback, Unified Home Calendar, WhatsApp-Style Profile & Production Audit Hardening):**
   - Cross-Rayon read-only feedback analytics (`/head/feedback`), unified dynamic calendar & blog-style `/events` (`Home` default redirect for Head/Leader Wilayah/Leader Rayon/Member FC; `/profile` for FU Team), standalone `/visi-misi`, WhatsApp-style `/profile` with bottom-sheet editors & compressed `< 80KB` avatar upload, mobile 3-dot header menu & grouped `Dashboard`/`Layanan` submenus.
   - Production audit hardening: `SecurityHeaders` middleware (`Content-Security-Policy-Report-Only`), hardened `public/.htaccess`, scoped Ziggy route groups (`config/ziggy.php`), dual login & PIN rate limiting, session revocation on password reset/change, EXIF rotation & strict upload validation, ANSI SQL KPIs + 25/page pagination, lazy-loaded Recharts chunks, `ErrorBoundary`, `ConfirmDialog`, and WCAG 2.2 focus rings.
+- **v0.4.0 (Completed — One-Time Activation & Reset Links, Streamlined Onboarding/Events & Wilayah Feedback Analytics):**
+  - Simplified `/members` onboarding to 5 core fields backed by SHA-256 hashed one-time **24-hour** account activation links (`/activate/{token}`) and unified **1-hour** password reset links (`/reset-password/{token}`) across `/members`, `/head`, and `/wilayah` via `account_invitations` (`purpose` isolation, `lockForUpdate()`, full DB session revocation on reset, and `<AccountLinkShareModal />`).
+  - Auto-generated Wilayah (`WIL-{n}`) & Rayon (`FC-{suffix}{A..Z}`) codes, searchable `<LeaderCandidatePicker />`, flexible Rayon `Catatan / Keterangan (Opsional)` field, default `Draft` events with dedicated `PATCH /events/{event}/status` header `Publish`/`Tandai Done` actions and subtle `Lock` badge, `Leader Wilayah FC` self-assignment as `Leader Rayon FC`, and Wilayah-scoped read-only feedback analytics (`/wilayah/feedback`).
 - **Next Major Milestone (Planned — Thrive & FU Team Module):**
   - Monthly **Thrive** service events, check-in, and Follow-Up (`FU Team`) workflows converting Thrive newcomers into Rayon FC `Participant` records using the existing `users` table as the Single Person Directory. Do not create duplicate person tables when designing Thrive.
 
@@ -95,7 +98,7 @@ Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimu
 | `app/Services/FamilyCare/` | `HeadFcAnalyticsService`, `HeadFeedbackAnalyticsService`, `WilayahAnalyticsService`, `LeadFcAnalyticsService`, `CalendarFeedService`, `ShepherdRadarService` |
 | `app/Http/Middleware/` | `SecurityHeaders`, `EnsureWhitelistedActiveUser`, `EnsureHeadDepartFc`, `EnsureLeaderWilayahOrHead`, `EnsureLeaderFc`, `EnsureCanAccessEvents`, `EnsureCanManageMembers`, `HandleInertiaRequests` |
 | `app/Http/Controllers/` | `Auth/`, `Head/`, `Wilayah/`, `Lead/`, `Events/`, `Attendance/`, `Feedback/`, `Members/`, `Profile/` |
-| `config/` | `app.php` (version `0.3.1`), `ziggy.php` (`public` unauthenticated route group) |
+| `config/` | `app.php` (version `0.4.0`), `ziggy.php` (`public` unauthenticated route group) |
 | `resources/js/layouts/` | `AuthenticatedLayout.tsx` (Header w/ context + unread Feedback dot + Radix Account Dropdown, Mobile Bottom Nav, Footer w/ `v{appVersion}`) |
 | `resources/js/components/calendar/` | `EditorialCalendar.tsx` (Mobile-First Google-Calendar-style component) |
 | `resources/js/lib/fc-colors.ts` | 8 muted editorial color tokens for Wilayah & Rayon FC |

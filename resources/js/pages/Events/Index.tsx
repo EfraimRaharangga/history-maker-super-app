@@ -197,9 +197,7 @@ export default function EventsIndex({
     const createForm = useForm({
         title: '',
         event_type_id: activeEventTypes[0]?.id ?? '',
-        status: 'published',
         scheduled_at: '',
-        duration_minutes: 90,
         location: '',
         description: '',
         gdrive_archive_url: '',
@@ -708,7 +706,7 @@ export default function EventsIndex({
                         <DialogTitle>Buat Acara FC Baru</DialogTitle>
                         <DialogDescription>
                             {managedFamilyCareName ? `Untuk ${managedFamilyCareName}. ` : ''}
-                            Jadwal acara baru tidak boleh di masa lalu. Status Published membuka absensi dan PIN feedback anonim 4-digit.
+                            Acara baru disimpan otomatis sebagai Draft dan dapat dipublikasikan dari halaman detail acara. Jadwal acara baru tidak boleh di masa lalu.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -736,7 +734,7 @@ export default function EventsIndex({
                                     onChange={(e) =>
                                         createForm.setData('event_type_id', e.target.value)
                                     }
-                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                 >
                                     {activeEventTypes.map((t) => (
                                         <option key={t.id} value={t.id}>
@@ -746,21 +744,6 @@ export default function EventsIndex({
                                 </select>
                                 <InputError message={createForm.errors.event_type_id} />
                             </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="ev-status">Status</Label>
-                                <select
-                                    id="ev-status"
-                                    value={createForm.data.status}
-                                    onChange={(e) => createForm.setData('status', e.target.value)}
-                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
-                                >
-                                    <option value="published">Published</option>
-                                    <option value="draft">Draft</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
                                 <Label htmlFor="ev-date">Tanggal &amp; Jam</Label>
                                 <Input
@@ -775,23 +758,6 @@ export default function EventsIndex({
                                     className="text-base sm:text-sm"
                                 />
                                 <InputError message={createForm.errors.scheduled_at} />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="ev-duration">Durasi (Menit)</Label>
-                                <Input
-                                    id="ev-duration"
-                                    type="number"
-                                    min={15}
-                                    max={720}
-                                    value={createForm.data.duration_minutes}
-                                    onChange={(e) =>
-                                        createForm.setData(
-                                            'duration_minutes',
-                                            Number(e.target.value),
-                                        )
-                                    }
-                                    className="text-base sm:text-sm"
-                                />
                             </div>
                         </div>
 

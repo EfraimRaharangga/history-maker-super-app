@@ -2,14 +2,17 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowLeft,
     BookOpen,
+    CheckCircle2,
     Clock,
     ExternalLink,
     Lock,
     MapPin,
+    Send,
     Share2,
 } from 'lucide-react';
 import * as React from 'react';
 
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import type {
@@ -49,6 +52,24 @@ export default function EventShow({
 }: EventShowProps): React.ReactElement {
     const isDraft = event.status === 'draft';
     const isDone = event.status === 'done' || event.is_locked;
+    const [pendingStatusAction, setPendingStatusAction] = React.useState<'published' | 'done' | null>(null);
+    const [updatingStatus, setUpdatingStatus] = React.useState(false);
+
+    const confirmStatusTransition = (): void => {
+        if (!pendingStatusAction) return;
+        setUpdatingStatus(true);
+        router.patch(
+            route('events.status.update', event.id),
+            { status: pendingStatusAction },
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setUpdatingStatus(false);
+                    setPendingStatusAction(null);
+                },
+            },
+        );
+    };
 
     const tabs: Array<{ key: EventShowProps['activeTab']; label: string }> = [
         { key: 'detail', label: 'Detail Acara' },
@@ -89,15 +110,6 @@ export default function EventShow({
                     <span>Kembali ke Daftar Acara</span>
                 </Link>
 
-                {isDone && (
-                    <div className="flex items-start gap-2.5 rounded-xl bg-secondary px-4 py-3 text-xs text-foreground">
-                        <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span>
-                            Acara ini berstatus <strong>Done</strong> dan telah terkunci permanen. Seluruh data acara, absensi, PIN, dan dokumentasi hanya dapat dibaca sebagai arsip.
-                        </span>
-                    </div>
-                )}
-
                 <header className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1.5">
@@ -110,7 +122,13 @@ export default function EventShow({
                                           : 'bg-muted-foreground'
                                 }`}
                             />
-                            {event.status_label}
+                            <span>{event.status_label}</span>
+                            {isDone && (
+                                <Lock
+                                    className="h-3.5 w-3.5 text-muted-foreground"
+                                    aria-label="Terkunci permanen"
+                                />
+                            )}
                         </span>
                         <span>·</span>
                         <span>{event.event_type_name}</span>
@@ -124,13 +142,36 @@ export default function EventShow({
                             </>
                         )}
                     </div>
-                    <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-                        {event.title}
-                    </h1>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+                            {event.title}
+                        </h1>
+                        {canManageEvents && isDraft && (
+                            <Button
+                                type="button"
+                                onClick={() => setPendingStatusAction('published')}
+                                className="h-11 w-full shrink-0 rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
+                            >
+                                <Send className="h-4 w-4" aria-hidden="true" />
+                                <span>Publish</span>
+                            </Button>
+                        )}
+                        {canManageEvents && event.status === 'published' && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setPendingStatusAction('done')}
+                                className="h-11 w-full shrink-0 rounded-lg bg-card sm:h-10 sm:w-auto"
+                            >
+                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                <span>Tandai Done</span>
+                            </Button>
+                        )}
+                    </div>
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                             <Clock className="h-4 w-4 text-muted-foreground" />
-                            {event.event_date_formatted} ({event.duration_minutes} menit)
+                            {event.event_date_formatted}
                         </span>
                         {event.location && (
                             <span className="inline-flex items-center gap-1.5">
@@ -297,6 +338,26 @@ export default function EventShow({
                     />
                 )}
             </div>
+
+            <ConfirmDialog
+                open={pendingStatusAction === 'published'}
+                onOpenChange={(open) => !open && setPendingStatusAction(null)}
+                title="Publikasikan Acara Ini?"
+                description={`Acara "${event.title}" akan berubah menjadi Published dan terlihat oleh seluruh Member FC. Fitur absensi dan PIN feedback anonim 4-digit akan langsung aktif.`}
+                confirmLabel="Ya, Publish"
+                processing={updatingStatus}
+                onConfirm={confirmStatusTransition}
+            />
+
+            <ConfirmDialog
+                open={pendingStatusAction === 'done'}
+                onOpenChange={(open) => !open && setPendingStatusAction(null)}
+                title="Tandai Acara sebagai Done?"
+                description={`Setelah berstatus Done, acara "${event.title}", absensi, PIN, dan seluruh dokumentasi akan dikunci permanen sebagai arsip dan tidak dapat diubah kembali.`}
+                confirmLabel="Ya, Tandai Done"
+                processing={updatingStatus}
+                onConfirm={confirmStatusTransition}
+            />
         </AuthenticatedLayout>
     );
 }

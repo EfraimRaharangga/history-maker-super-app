@@ -1,4 +1,4 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowUpRight,
     KeyRound,
@@ -10,7 +10,9 @@ import {
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
+import { AccountLinkShareModal } from '@/components/shared/AccountLinkShareModal';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { LeaderCandidatePicker } from '@/components/shared/LeaderCandidatePicker';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -25,9 +27,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FC_COLOR_OPTIONS, getFcColor } from '@/lib/fc-colors';
 import type {
+    ActivationInvitePayload,
     CandidateLeaderOption,
     FcColorToken,
     LeaderSummary,
+    SharedData,
     WilayahListItem,
 } from '@/types';
 
@@ -40,6 +44,7 @@ export function WilayahManagerSection({
     wilayahs = [],
     eligibleWilayahLeaders = [],
 }: WilayahManagerSectionProps): React.ReactElement {
+    const { flash } = usePage<SharedData>().props;
     const [createOpen, setCreateOpen] = React.useState(false);
     const [editing, setEditing] = React.useState<WilayahListItem | null>(null);
     const [assignWilayah, setAssignWilayah] = React.useState<WilayahListItem | null>(null);
@@ -47,14 +52,21 @@ export function WilayahManagerSection({
         wilayah: WilayahListItem;
         leader: LeaderSummary;
     } | null>(null);
+    const [creatingResetLink, setCreatingResetLink] = React.useState(false);
+    const [inviteModal, setInviteModal] = React.useState<ActivationInvitePayload | null>(null);
     const [revokeTarget, setRevokeTarget] = React.useState<{
         wilayah: WilayahListItem;
         leader: LeaderSummary;
     } | null>(null);
     const [revoking, setRevoking] = React.useState(false);
 
+    React.useEffect(() => {
+        if (flash?.activationInvite) {
+            setInviteModal(flash.activationInvite);
+        }
+    }, [flash?.activationInvite]);
+
     const createForm = useForm({
-        code: '',
         name: '',
         region: '',
         color_token: 'indigo' as FcColorToken,
@@ -62,7 +74,6 @@ export function WilayahManagerSection({
     });
 
     const editForm = useForm({
-        code: '',
         name: '',
         region: '',
         color_token: 'indigo' as FcColorToken,
@@ -73,15 +84,9 @@ export function WilayahManagerSection({
         leader_id: '',
     });
 
-    const resetForm = useForm({
-        password: '',
-        password_confirmation: '',
-    });
-
     const openEdit = (w: WilayahListItem): void => {
         setEditing(w);
         editForm.setData({
-            code: w.code,
             name: w.name,
             region: w.region ?? '',
             color_token: w.color_token,
@@ -144,19 +149,20 @@ export function WilayahManagerSection({
         );
     };
 
-    const handleResetPassword = (e: React.FormEvent<HTMLFormElement>): void => {
-        e.preventDefault();
+    const confirmCreateResetLink = (): void => {
         if (!resetTarget) return;
-        resetForm.post(
+        setCreatingResetLink(true);
+        router.post(
             route('head.wilayahs.leaders.reset-password', {
                 wilayah: resetTarget.wilayah.id,
                 leader: resetTarget.leader.id,
             }),
+            {},
             {
                 preserveScroll: true,
-                onSuccess: () => {
+                onFinish: () => {
+                    setCreatingResetLink(false);
                     setResetTarget(null);
-                    resetForm.reset();
                 },
             },
         );
@@ -249,8 +255,6 @@ export function WilayahManagerSection({
                                                     <button
                                                         type="button"
                                                         onClick={() => {
-                                                            resetForm.reset();
-                                                            resetForm.clearErrors();
                                                             setResetTarget({ wilayah: w, leader });
                                                         }}
                                                         title={`Reset kata sandi ${leader.name}`}
@@ -326,29 +330,17 @@ export function WilayahManagerSection({
                     </DialogHeader>
 
                     <form onSubmit={handleCreate} className="space-y-4">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="w-code">Kode</Label>
-                                <Input
-                                    id="w-code"
-                                    required
-                                    value={createForm.data.code}
-                                    onChange={(e) => createForm.setData('code', e.target.value)}
-                                    placeholder="WIL-9"
-                                />
-                                <InputError message={createForm.errors.code} />
-                            </div>
-                            <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="w-name">Nama Wilayah</Label>
-                                <Input
-                                    id="w-name"
-                                    required
-                                    value={createForm.data.name}
-                                    onChange={(e) => createForm.setData('name', e.target.value)}
-                                    placeholder="Wilayah 9 — Ungaran"
-                                />
-                                <InputError message={createForm.errors.name} />
-                            </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="w-name">Nama Wilayah</Label>
+                            <Input
+                                id="w-name"
+                                required
+                                value={createForm.data.name}
+                                onChange={(e) => createForm.setData('name', e.target.value)}
+                                placeholder="Wilayah 9 — Ungaran"
+                                className="text-base sm:text-sm"
+                            />
+                            <InputError message={createForm.errors.name} />
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -382,23 +374,19 @@ export function WilayahManagerSection({
 
                         <div className="space-y-1.5">
                             <Label htmlFor="w-leader">Leader Wilayah FC Awal (Opsional)</Label>
-                            <select
+                            <LeaderCandidatePicker
                                 id="w-leader"
+                                candidates={eligibleWilayahLeaders}
                                 value={createForm.data.initial_leader_id}
-                                onChange={(e) =>
-                                    createForm.setData('initial_leader_id', e.target.value)
+                                onChange={(nextId) =>
+                                    createForm.setData('initial_leader_id', nextId)
                                 }
-                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
-                            >
-                                <option value="">-- Pilih nanti --</option>
-                                {eligibleWilayahLeaders.map((cand) => (
-                                    <option key={cand.id} value={cand.id}>
-                                        {cand.name} ({cand.member_code}) · {cand.roles_label}
-                                    </option>
-                                ))}
-                            </select>
+                                allowEmpty
+                                emptyLabel="Pilih nanti / kosongkan"
+                                placeholder="Cari nama atau ID anggota..."
+                            />
                             <p className="text-xs text-muted-foreground">
-                                Hanya menampilkan anggota dengan riwayat Leader Rayon FC. Untuk data lama, centang riwayat tersebut melalui halaman Anggota (/members).
+                                Hanya menampilkan anggota dengan riwayat Leader Rayon FC. Untuk data lama, konfirmasi riwayat tersebut melalui halaman Anggota (/members).
                             </p>
                             <InputError message={createForm.errors.initial_leader_id} />
                         </div>
@@ -425,26 +413,16 @@ export function WilayahManagerSection({
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleUpdate} className="space-y-4">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="ew-code">Kode</Label>
-                                <Input
-                                    id="ew-code"
-                                    required
-                                    value={editForm.data.code}
-                                    onChange={(e) => editForm.setData('code', e.target.value)}
-                                />
-                                <InputError message={editForm.errors.code} />
-                            </div>
-                            <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="ew-name">Nama Wilayah</Label>
-                                <Input
-                                    id="ew-name"
-                                    required
-                                    value={editForm.data.name}
-                                    onChange={(e) => editForm.setData('name', e.target.value)}
-                                />
-                            </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="ew-name">Nama Wilayah</Label>
+                            <Input
+                                id="ew-name"
+                                required
+                                value={editForm.data.name}
+                                onChange={(e) => editForm.setData('name', e.target.value)}
+                                className="text-base sm:text-sm"
+                            />
+                            <InputError message={editForm.errors.name} />
                         </div>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
@@ -504,27 +482,24 @@ export function WilayahManagerSection({
                     <form onSubmit={handleAssignLeader} className="space-y-4">
                         <div className="space-y-1.5">
                             <Label htmlFor="assign-w-leader">Kandidat Leader Wilayah FC</Label>
-                            <select
+                            <LeaderCandidatePicker
                                 id="assign-w-leader"
-                                required
+                                candidates={eligibleWilayahLeaders}
                                 value={assignForm.data.leader_id}
-                                onChange={(e) => assignForm.setData('leader_id', e.target.value)}
-                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground sm:h-10 sm:text-sm"
-                            >
-                                <option value="">-- Pilih kandidat memenuhi syarat --</option>
-                                {eligibleWilayahLeaders.map((cand) => (
-                                    <option key={cand.id} value={cand.id}>
-                                        {cand.name} ({cand.member_code}) · {cand.roles_label}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={(nextId) => assignForm.setData('leader_id', nextId)}
+                                allowEmpty={false}
+                                placeholder="Cari nama atau ID anggota..."
+                            />
                             <InputError message={assignForm.errors.leader_id} />
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setAssignWilayah(null)}>
                                 Batal
                             </Button>
-                            <Button type="submit" disabled={assignForm.processing}>
+                            <Button
+                                type="submit"
+                                disabled={assignForm.processing || !assignForm.data.leader_id}
+                            >
                                 Tugaskan
                             </Button>
                         </DialogFooter>
@@ -532,52 +507,20 @@ export function WilayahManagerSection({
                 </DialogContent>
             </Dialog>
 
-            {/* Modal: Reset Leader Wilayah Password */}
-            <Dialog open={resetTarget !== null} onOpenChange={(open) => !open && setResetTarget(null)}>
-                <DialogContent className="sm:max-w-sm">
-                    <DialogHeader>
-                        <DialogTitle>Reset Kata Sandi Leader Wilayah</DialogTitle>
-                        <DialogDescription>
-                            Atur kata sandi baru untuk <strong>{resetTarget?.leader.name}</strong> (
-                            {resetTarget?.leader.member_code}).
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={handleResetPassword} className="space-y-4">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="rlw-pass">Kata Sandi Baru</Label>
-                            <Input
-                                id="rlw-pass"
-                                type="password"
-                                required
-                                value={resetForm.data.password}
-                                onChange={(e) => resetForm.setData('password', e.target.value)}
-                                placeholder="Minimal 8 karakter"
-                            />
-                            <InputError message={resetForm.errors.password} />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="rlw-pass-confirm">Konfirmasi Kata Sandi</Label>
-                            <Input
-                                id="rlw-pass-confirm"
-                                type="password"
-                                required
-                                value={resetForm.data.password_confirmation}
-                                onChange={(e) =>
-                                    resetForm.setData('password_confirmation', e.target.value)
-                                }
-                            />
-                        </div>
-                        <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
-                                Batal
-                            </Button>
-                            <Button type="submit" disabled={resetForm.processing}>
-                                Reset Kata Sandi
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <AccountLinkShareModal
+                invite={inviteModal}
+                onClose={() => setInviteModal(null)}
+            />
+
+            <ConfirmDialog
+                open={resetTarget !== null}
+                onOpenChange={(open) => !open && setResetTarget(null)}
+                title="Buat Link Reset Kata Sandi?"
+                description={`Buat tautan reset kata sandi sekali pakai (berlaku 1 jam) untuk Leader Wilayah ${resetTarget?.leader.name ?? ''} (${resetTarget?.leader.member_code ?? ''})? Kata sandi lama tetap aktif sampai reset selesai.`}
+                confirmLabel="Buat Link Reset"
+                processing={creatingResetLink}
+                onConfirm={confirmCreateResetLink}
+            />
 
             <ConfirmDialog
                 open={revokeTarget !== null}

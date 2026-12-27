@@ -155,6 +155,14 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<AccountInvitation, $this>
+     */
+    public function accountInvitations(): HasMany
+    {
+        return $this->hasMany(AccountInvitation::class, 'user_id');
+    }
+
+    /**
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
@@ -292,6 +300,25 @@ class User extends Authenticatable
         }
 
         return $items;
+    }
+
+    /**
+     * Whether this account is eligible for login once activated and is awaiting password setup.
+     */
+    public function isPendingActivation(): bool
+    {
+        if (! empty($this->password) || ! $this->is_whitelisted) {
+            return false;
+        }
+
+        foreach ($this->roleValues() as $roleName) {
+            $enum = AppRole::tryFrom($roleName);
+            if ($enum !== null && $enum->canLogin()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

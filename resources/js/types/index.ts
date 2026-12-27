@@ -83,6 +83,20 @@ export interface AuthUser {
     abilities: AuthAbilities;
 }
 
+export interface ActivationInvitePayload {
+    purpose?: 'activation' | 'password_reset';
+    validity_label?: string;
+    user_id: string;
+    user_name: string;
+    member_code: string;
+    role_label: string;
+    context_name: string;
+    phone: string | null;
+    activation_url: string;
+    whatsapp_url: string | null;
+    expires_at_formatted: string;
+}
+
 export interface SharedData {
     name: string;
     appVersion: string;
@@ -93,6 +107,7 @@ export interface SharedData {
     flash: {
         status?: string | null;
         error?: string | null;
+        activationInvite?: ActivationInvitePayload | null;
     };
     [key: string]: unknown;
 }
@@ -347,8 +362,10 @@ export interface MemberDirectoryItem {
     is_whitelisted: boolean;
     is_active: boolean;
     has_password: boolean;
+    is_pending_activation?: boolean;
     can_edit: boolean;
     can_reset_password: boolean;
+    can_regenerate_activation?: boolean;
 }
 
 export interface HeadFeedbackWilayahSummary {

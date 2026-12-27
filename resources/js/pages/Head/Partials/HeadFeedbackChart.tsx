@@ -10,12 +10,17 @@ import {
     YAxis,
 } from 'recharts';
 
-import type { HeadFeedbackWilayahSummary } from '@/types';
+export interface SentimentChartPoint {
+    code: string;
+    name?: string;
+    positive_count: number;
+    needs_attention_count: number;
+}
 
 export default function HeadFeedbackChart({
     data,
 }: {
-    data: HeadFeedbackWilayahSummary[];
+    data: SentimentChartPoint[];
 }): React.ReactElement {
     return (
         <div className="h-72 w-full">

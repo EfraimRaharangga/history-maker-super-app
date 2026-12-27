@@ -72,14 +72,13 @@ it('enforces tiered /members permissions across Head Depart FC, Leader Wilayah F
         ->and($created->became_member_at)->not->toBeNull()
         ->and(FamilyCareMembershipHistory::query()->where('user_id', $created->id)->count())->toBe(2);
 
-    // 2. Leader Rayon 1 can reset password of Member FC 1
+    // 2. Leader Rayon 1 generates a 1-hour password reset link for Member FC 1 (old password remains active until used)
     $this->actingAs($leader1)
-        ->post(route('members.reset-password', $created), [
-            'password' => 'newpass999',
-            'password_confirmation' => 'newpass999',
-        ])
-        ->assertRedirect();
-    expect(Hash::check('newpass999', $created->fresh()->password))->toBeTrue();
+        ->post(route('members.reset-password', $created))
+        ->assertRedirect()
+        ->assertSessionHas('activation_invite', fn (array $invite): bool => ($invite['purpose'] ?? null) === 'password_reset'
+            && str_contains((string) ($invite['activation_url'] ?? ''), '/reset-password/'));
+    expect(Hash::check('memberpass123', $created->fresh()->password))->toBeTrue();
 
     // 3. Leader Rayon 1 CANNOT edit fellow Leader Rayon 1 or Member in Rayon 2 (403)
     $this->actingAs($leader1)
@@ -151,20 +150,46 @@ it('rejects past-date event creation, allows highlight uploads while Published, 
         ])
         ->assertSessionHasErrors('scheduled_at');
 
-    // 2. Leader 1 creates Published event -> PIN 4-digit auto-generated
+    // 2. Leader 1 creates event without status/duration -> defaults to Draft, duration_minutes 90, no PIN
     $this->actingAs($leader1)
         ->post(route('events.store'), [
             'title' => 'Rayon 1A Gathering',
             'event_type_id' => $type1->id,
-            'status' => EventStatus::Published->value,
             'scheduled_at' => now()->addDay()->format('Y-m-d H:i:s'),
             'location' => 'Basecamp Tembalang',
         ])
         ->assertRedirect();
 
     $event1 = Event::query()->where('title', 'Rayon 1A Gathering')->firstOrFail();
-    expect($event1->isPinActive())->toBeTrue()
+    expect($event1->status)->toBe(EventStatus::Draft)
+        ->and($event1->duration_minutes)->toBe(90)
+        ->and($event1->feedback_pin)->toBeNull();
+
+    // Invalid forward skip draft -> done rejected
+    $this->actingAs($leader1)
+        ->patch(route('events.status.update', $event1), ['status' => EventStatus::Done->value])
+        ->assertSessionHasErrors('status');
+
+    // Dedicated updateStatus: draft -> published auto-generates 4-digit active PIN
+    $this->actingAs($leader1)
+        ->patch(route('events.status.update', $event1), ['status' => EventStatus::Published->value])
+        ->assertRedirect(route('events.show', ['event' => $event1->id, 'tab' => 'detail']));
+
+    $event1->refresh();
+    expect($event1->status)->toBe(EventStatus::Published)
+        ->and($event1->isPinActive())->toBeTrue()
         ->and(strlen((string) $event1->feedback_pin))->toBe(4);
+
+    // update() detail preserves current status even if a status field is spoofed
+    $this->actingAs($leader1)
+        ->post(route('events.update.post', $event1), [
+            'title' => $event1->title,
+            'event_type_id' => $type1->id,
+            'status' => EventStatus::Draft->value,
+            'scheduled_at' => $event1->scheduled_at->format('Y-m-d\TH:i'),
+        ])
+        ->assertRedirect(route('events.show', ['event' => $event1->id, 'tab' => 'manage']));
+    expect($event1->fresh()->status)->toBe(EventStatus::Published);
 
     // 3. Upload highlight photo while Published
     $this->actingAs($leader1)
@@ -191,20 +216,18 @@ it('rejects past-date event creation, allows highlight uploads while Published, 
         ->and($guest->isParticipant())->toBeTrue()
         ->and(EventAttendance::query()->where('event_id', $event1->id)->where('user_id', $guest->id)->exists())->toBeTrue();
 
-    // 5. Transition event to Done -> permanently locks all mutations (403)
+    // 5. Transition event to Done via dedicated status endpoint -> permanently locks all mutations (403)
     $this->actingAs($leader1)
-        ->post(route('events.update.post', $event1), [
-            'title' => $event1->title,
-            'event_type_id' => $type1->id,
-            'status' => EventStatus::Done->value,
-            'scheduled_at' => $event1->scheduled_at->format('Y-m-d\TH:i'),
-            'duration_minutes' => 90,
-        ])
+        ->patch(route('events.status.update', $event1), ['status' => EventStatus::Done->value])
         ->assertRedirect(route('events.show', ['event' => $event1->id, 'tab' => 'detail']));
 
     $event1->refresh();
     expect($event1->isDone())->toBeTrue()
         ->and($event1->isPinActive())->toBeFalse();
+
+    $this->actingAs($leader1)->patch(route('events.status.update', $event1), [
+        'status' => EventStatus::Published->value,
+    ])->assertForbidden();
 
     $this->actingAs($leader1)->post(route('events.update.post', $event1), [
         'title' => 'Edit After Done',
@@ -406,18 +429,28 @@ it('clears feedback PIN on Done, restricts gdrive URL schemes, rejects duplicate
         ->assertSessionHas('status', fn (?string $msg): bool => is_string($msg) && ! str_contains($msg, 'dan dicatat hadir'));
 
     $this->actingAs($leader)
-        ->post(route('events.update.post', $ev), [
-            'title' => 'Ready To Lock',
-            'event_type_id' => $type->id,
+        ->patch(route('events.status.update', $ev), [
             'status' => EventStatus::Done->value,
-            'scheduled_at' => $ev->scheduled_at->format('Y-m-d\TH:i'),
-            'duration_minutes' => 90,
         ])
         ->assertRedirect();
 
     $ev->refresh();
     expect($ev->feedback_pin)->toBeNull()
         ->and($ev->pin_expires_at)->toBeNull();
+
+    // Past-date Draft can still be published via events.status.update
+    $pastDraft = Event::query()->create([
+        'family_care_id' => $r1->id,
+        'event_type_id' => $type->id,
+        'title' => 'Past Draft Meet',
+        'status' => EventStatus::Draft,
+        'scheduled_at' => now()->subHours(2),
+    ]);
+    $this->actingAs($leader)
+        ->patch(route('events.status.update', $pastDraft), ['status' => EventStatus::Published->value])
+        ->assertRedirect();
+    expect($pastDraft->fresh()->status)->toBe(EventStatus::Published)
+        ->and($pastDraft->fresh()->isPinActive())->toBeTrue();
 
     // /events exposes donePagination
     $this->actingAs($leader)

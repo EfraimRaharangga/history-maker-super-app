@@ -82,7 +82,7 @@ export default function AuthenticatedLayout({
     const page = usePage<SharedData>();
     const user = page.props.auth?.user;
     const unreviewedFeedbackCount = page.props.auth?.unreviewedFeedbackCount ?? 0;
-    const appVersion = page.props.appVersion ?? '0.3.1';
+    const appVersion = page.props.appVersion ?? '0.4.0';
     const abilities = user?.abilities;
     const currentUrl = page.url;
 
@@ -144,6 +144,7 @@ export default function AuthenticatedLayout({
                         description: 'Kelola rayon & analitik per wilayah',
                         href: route('wilayah.dashboard'),
                         matchPrefix: '/wilayah',
+                        exactMatch: true,
                         icon: Map,
                     },
                     {
@@ -171,6 +172,7 @@ export default function AuthenticatedLayout({
                         description: 'Kelola rayon & analitik wilayah Anda',
                         href: route('wilayah.dashboard'),
                         matchPrefix: '/wilayah',
+                        exactMatch: true,
                         icon: Map,
                     },
                     {
@@ -234,6 +236,44 @@ export default function AuthenticatedLayout({
                     },
                 ],
             });
+        } else if (abilities?.can_manage_fc_ops && abilities?.is_leader_wilayah_fc && !abilities?.is_head_depart_fc) {
+            items.push({
+                kind: 'group',
+                key: 'layanan',
+                label: 'Layanan',
+                shortLabel: 'Layanan',
+                description: 'Absensi dan evaluasi feedback rayon & wilayah',
+                icon: ClipboardCheck,
+                badgeCount: unreviewedFeedbackCount > 0 ? unreviewedFeedbackCount : undefined,
+                children: [
+                    {
+                        key: 'attendance',
+                        label: 'Absensi',
+                        description: 'Catat & pantau kehadiran pertemuan rayon',
+                        href: route('attendance.index'),
+                        matchPrefix: '/attendance',
+                        icon: ClipboardCheck,
+                    },
+                    {
+                        key: 'feedback-rayon',
+                        label: 'Feedback Rayon',
+                        description: 'PIN 4-digit & evaluasi masukan rayon Anda',
+                        href: route('feedback.data'),
+                        matchPrefix: '/feedback-data',
+                        icon: MessageSquareText,
+                        badgeCount:
+                            unreviewedFeedbackCount > 0 ? unreviewedFeedbackCount : undefined,
+                    },
+                    {
+                        key: 'feedback-wilayah',
+                        label: 'Feedback Wilayah',
+                        description: 'Analitik masukan anonim rayon di wilayah Anda',
+                        href: route('wilayah.feedback'),
+                        matchPrefix: '/wilayah/feedback',
+                        icon: BarChart3,
+                    },
+                ],
+            });
         } else if (abilities?.can_manage_fc_ops) {
             items.push({
                 kind: 'group',
@@ -272,6 +312,16 @@ export default function AuthenticatedLayout({
                 shortLabel: 'Feedback',
                 href: route('head.feedback.index'),
                 matchPrefix: '/head/feedback',
+                icon: MessageSquareText,
+            });
+        } else if (abilities?.is_leader_wilayah_fc) {
+            items.push({
+                kind: 'link',
+                key: 'wilayah-feedback',
+                label: 'Feedback',
+                shortLabel: 'Feedback',
+                href: route('wilayah.feedback'),
+                matchPrefix: '/wilayah/feedback',
                 icon: MessageSquareText,
             });
         }

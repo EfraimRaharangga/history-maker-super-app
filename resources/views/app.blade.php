@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="theme-color" content="#FFFBF5">
         <meta name="description" content="{{ $ogMeta['description'] ?? 'History Maker Semarang Family Care Hub — Manajemen komunitas sel, acara, absensi, dan masukan anonim.' }}">
-        @if (request()->routeIs('login', 'head.*', 'wilayah.*', 'lead.*', 'members.*', 'attendance.*', 'feedback.data', 'profile.*', 'vision-mission.*'))
+        @if (request()->routeIs('login', 'activation.*', 'password-reset.*', 'head.*', 'wilayah.*', 'lead.*', 'members.*', 'attendance.*', 'feedback.data', 'profile.*', 'vision-mission.*'))
             <meta name="robots" content="noindex, nofollow">
         @endif
 

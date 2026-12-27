@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Attendance\AttendanceAnalyticsController;
+use App\Http\Controllers\Auth\AccountActivationController;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Events\EventController;
 use App\Http\Controllers\Events\EventTypeController;
 use App\Http\Controllers\Feedback\FeedbackDataController;
@@ -15,6 +17,7 @@ use App\Http\Controllers\Members\MemberManagementController;
 use App\Http\Controllers\Profile\UserProfileController;
 use App\Http\Controllers\Wilayah\RayonManagementController;
 use App\Http\Controllers\Wilayah\WilayahDashboardController;
+use App\Http\Controllers\Wilayah\WilayahFeedbackAnalyticsController;
 use App\Http\Middleware\EnsureCanAccessEvents;
 use App\Http\Middleware\EnsureCanManageMembers;
 use App\Http\Middleware\EnsureHeadDepartFc;
@@ -47,6 +50,32 @@ Route::prefix('feedback')->name('feedback.')->group(function (): void {
         ->name('store');
 });
 
+// 2b. One-Time Account Activation Links (public, rate-limited; handles logged-in conflict gracefully)
+Route::prefix('activate')->name('activation.')->group(function (): void {
+    Route::get('/{token}', [AccountActivationController::class, 'show'])
+        ->middleware('throttle:30,1')
+        ->name('show');
+    Route::post('/{token}', [AccountActivationController::class, 'store'])
+        ->middleware('throttle:15,1')
+        ->name('store');
+    Route::post('/{token}/logout', [AccountActivationController::class, 'logoutForActivation'])
+        ->middleware(['auth', 'throttle:15,1'])
+        ->name('logout');
+});
+
+// 2c. One-Time Password Reset Links (public, rate-limited; 1-hour expiry)
+Route::prefix('reset-password')->name('password-reset.')->group(function (): void {
+    Route::get('/{token}', [PasswordResetLinkController::class, 'show'])
+        ->middleware('throttle:30,1')
+        ->name('show');
+    Route::post('/{token}', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:15,1')
+        ->name('store');
+    Route::post('/{token}/logout', [PasswordResetLinkController::class, 'logoutForReset'])
+        ->middleware(['auth', 'throttle:15,1'])
+        ->name('logout');
+});
+
 // 3. Authenticated & Whitelisted Routes
 Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function (): void {
     // Head Depart FC Command Center & Wilayah Management
@@ -63,6 +92,7 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
     // Wilayah FC Dashboard & Rayon Management (Leader Wilayah FC own Wilayah + Head Depart FC with switcher)
     Route::middleware(EnsureLeaderWilayahOrHead::class)->prefix('wilayah')->name('wilayah.')->group(function (): void {
         Route::get('/', WilayahDashboardController::class)->name('dashboard');
+        Route::get('/feedback', WilayahFeedbackAnalyticsController::class)->name('feedback');
         Route::post('/rayons', [RayonManagementController::class, 'store'])->name('rayons.store');
         Route::patch('/rayons/{rayon}', [RayonManagementController::class, 'update'])->name('rayons.update');
         Route::post('/rayons/{rayon}/leaders', [RayonManagementController::class, 'assignLeader'])->name('rayons.leaders.assign');
@@ -79,6 +109,7 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
         Route::post('/members', [MemberManagementController::class, 'store'])->name('members.store');
         Route::patch('/members/{member}', [MemberManagementController::class, 'update'])->name('members.update');
         Route::post('/members/{member}/reset-password', [MemberManagementController::class, 'resetPassword'])->name('members.reset-password');
+        Route::post('/members/{member}/activation-link', [MemberManagementController::class, 'regenerateActivationLink'])->name('members.activation-link');
         Route::delete('/members/{member}', [MemberManagementController::class, 'destroy'])->name('members.destroy');
     });
 
@@ -94,6 +125,7 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
         Route::post('/events', [EventController::class, 'store'])->name('events.store');
         Route::patch('/events/{event}', [EventController::class, 'update'])->name('events.update');
         Route::post('/events/{event}/update', [EventController::class, 'update'])->name('events.update.post');
+        Route::patch('/events/{event}/status', [EventController::class, 'updateStatus'])->name('events.status.update');
         Route::delete('/events/{event}', [EventController::class, 'destroy'])->name('events.destroy');
         Route::post('/events/{event}/photos', [EventController::class, 'uploadPhotos'])->name('events.photos.store');
         Route::delete('/events/{event}/photos/{photo}', [EventController::class, 'destroyPhoto'])->name('events.photos.destroy');
