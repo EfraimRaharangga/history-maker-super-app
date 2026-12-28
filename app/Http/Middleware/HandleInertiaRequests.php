@@ -45,7 +45,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name', 'History Maker'),
-            'appVersion' => (string) config('app.version', '0.4.0'),
+            'appVersion' => (string) config('app.version', '0.5.0'),
             'auth' => [
                 'user' => $user !== null ? [
                     'id' => $user->id,

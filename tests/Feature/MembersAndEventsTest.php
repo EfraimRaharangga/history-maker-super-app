@@ -454,10 +454,10 @@ it('clears feedback PIN on Done, restricts gdrive URL schemes, rejects duplicate
 
     // /events exposes donePagination
     $this->actingAs($leader)
-        ->get(route('events.index'))
+        ->get(route('events.all'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Events/Index')
+            ->component('Events/All')
             ->has('donePagination')
             ->where('donePagination.per_page', 25)
         );

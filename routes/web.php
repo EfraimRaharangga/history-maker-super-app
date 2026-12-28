@@ -5,13 +5,17 @@ declare(strict_types=1);
 use App\Http\Controllers\Attendance\AttendanceAnalyticsController;
 use App\Http\Controllers\Auth\AccountActivationController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Calendar\CalendarController;
 use App\Http\Controllers\Events\EventController;
+use App\Http\Controllers\Events\EventRsvpController;
 use App\Http\Controllers\Events\EventTypeController;
 use App\Http\Controllers\Feedback\FeedbackDataController;
 use App\Http\Controllers\Feedback\GuestFeedbackController;
+use App\Http\Controllers\Head\BannerManagementController;
 use App\Http\Controllers\Head\HeadDashboardController;
 use App\Http\Controllers\Head\HeadFeedbackAnalyticsController;
 use App\Http\Controllers\Head\WilayahManagementController;
+use App\Http\Controllers\InternalMeetings\InternalMeetingController;
 use App\Http\Controllers\Lead\LeadDashboardController;
 use App\Http\Controllers\Members\MemberManagementController;
 use App\Http\Controllers\Profile\UserProfileController;
@@ -82,6 +86,10 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
     Route::middleware(EnsureHeadDepartFc::class)->prefix('head')->name('head.')->group(function (): void {
         Route::get('/', HeadDashboardController::class)->name('dashboard');
         Route::get('/feedback', HeadFeedbackAnalyticsController::class)->name('feedback.index');
+        Route::get('/banners', [BannerManagementController::class, 'index'])->name('banners.index');
+        Route::post('/banners', [BannerManagementController::class, 'store'])->name('banners.store');
+        Route::post('/banners/{banner}/update', [BannerManagementController::class, 'update'])->name('banners.update');
+        Route::delete('/banners/{banner}', [BannerManagementController::class, 'destroy'])->name('banners.destroy');
         Route::post('/wilayahs', [WilayahManagementController::class, 'store'])->name('wilayahs.store');
         Route::patch('/wilayahs/{wilayah}', [WilayahManagementController::class, 'update'])->name('wilayahs.update');
         Route::post('/wilayahs/{wilayah}/leaders', [WilayahManagementController::class, 'assignLeader'])->name('wilayahs.leaders.assign');
@@ -113,10 +121,27 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
         Route::delete('/members/{member}', [MemberManagementController::class, 'destroy'])->name('members.destroy');
     });
 
-    // Events Read (Head Depart FC, Leader Wilayah FC, Leader Rayon FC, and Member FC — scoped dynamically)
+    // Events Read & Authenticated RSVP (Head Depart FC, Leader Wilayah FC, Leader Rayon FC, and Member FC — scoped dynamically)
     Route::middleware(EnsureCanAccessEvents::class)->group(function (): void {
         Route::get('/events', [EventController::class, 'index'])->name('events.index');
+        Route::get('/events/all', [EventController::class, 'all'])->name('events.all');
         Route::get('/events/{event}', [EventController::class, 'show'])->name('events.show');
+        Route::put('/events/{event}/rsvp', [EventRsvpController::class, 'update'])->name('events.rsvp.update');
+        Route::delete('/events/{event}/rsvp', [EventRsvpController::class, 'destroy'])->name('events.rsvp.destroy');
+    });
+
+    // Dedicated Monthly Calendar (Head, Leader Wilayah, Leader Rayon only)
+    Route::get('/calendar', CalendarController::class)->name('calendar.index');
+
+    // Meet Internal (Rapat Leader) — separated from FC Events & Analytics
+    Route::prefix('internal-meetings')->name('internal-meetings.')->group(function (): void {
+        Route::get('/', [InternalMeetingController::class, 'index'])->name('index');
+        Route::post('/', [InternalMeetingController::class, 'store'])->name('store');
+        Route::get('/{internalMeeting}', [InternalMeetingController::class, 'show'])->name('show');
+        Route::patch('/{internalMeeting}', [InternalMeetingController::class, 'update'])->name('update');
+        Route::patch('/{internalMeeting}/status', [InternalMeetingController::class, 'updateStatus'])->name('status');
+        Route::post('/{internalMeeting}/attendance', [InternalMeetingController::class, 'saveAttendance'])->name('attendance.store');
+        Route::delete('/{internalMeeting}', [InternalMeetingController::class, 'destroy'])->name('destroy');
     });
 
     // Leader Rayon FC Operational Routes (Strictly own Rayon only)

@@ -10,6 +10,54 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.5.0] - 2026-12-28 — Mobile-First Home Shelf Redesign, Banner Carousel, Meet Internal & Authenticated RSVP
+
+### Added
+- **Home Banner Carousel & Head CRUD (`/head/banners`):**
+  - Added migration `database/migrations/2026_12_28_000004_create_home_banners_table.php` (`home_banners`), `App\Models\HomeBanner` (`scopeActiveNow()`), `App\Actions\Media\CompressBannerImageAction` (pure PHP GD, EXIF-rotated, `< 300KB`), `App\Http\Controllers\Head\BannerManagementController`, and `resources/js/pages/Head/Banners.tsx` (strictly `Head Depart FC`).
+  - Added `resources/js/components/home/HomeBannerCarousel.tsx` (max 4 active slides, `16:7`, `rounded-xl`, swipe + dot indicators + 6s auto-slide respecting `prefers-reduced-motion`, auto-collapse when empty).
+- **Dedicated `/calendar`, `/events/all`, and `/internal-meetings` Pages:**
+  - Added `App\Http\Controllers\Calendar\CalendarController` (`GET /calendar`) & `resources/js/pages/Calendar/Index.tsx` (strictly `Head`, `Leader Wilayah`, `Leader Rayon`; `403` for `Member FC` & `FU Team`).
+  - Added `EventController::all()` (`GET /events/all`) & `resources/js/pages/Events/All.tsx` preserving full Wilayah/Rayon filters, Event Type filter, search, and 25/page pagination (registered before `/events/{event}`).
+  - Added `InternalMeetingController::index()` (`GET /internal-meetings`) & `resources/js/pages/InternalMeetings/Index.tsx` with search, `Akan Datang`/`Selesai` tabs, pagination, and creation modal.
+  - Added `resources/js/components/home/HorizontalShelf.tsx` for horizontal snap shelves with desktop `<` `>` arrows and `Lihat semua` links.
+  - Added `tests/Feature/HomeBannersTest.php` and `tests/Feature/HomeShelfRedesignTest.php`.
+- **Meet Internal (Rapat Leader) terpisah dari Acara & Analitik FC:**
+  - Added migration `database/migrations/2026_12_28_000001_create_internal_meetings_and_event_rsvps_tables.php` creating `internal_meetings` and `internal_meeting_attendances` (UUID PKs, soft deletes, composite indexes; never stored inside `events`, keeping `Event::scopeHeldMeets()` and all FC analytics 100% isolated).
+  - Added `App\Enums\InternalMeetingScope` (`wilayah_rayons`, `head_wilayah`, `head_all_leaders`), `App\Models\InternalMeeting`, `App\Models\InternalMeetingAttendance`, and `App\Services\FamilyCare\InternalMeetingAudienceService` (distinct by `users.id`, including active `Head Depart FC` on Head-scope rosters and explicit tenant scoping).
+  - Added `App\Http\Controllers\InternalMeetings\InternalMeetingController` and 6 routes (`internal-meetings.*`) in `routes/web.php` supporting equal-leader co-management per scope, default `Draft`, forward-only `Publish` / `Tandai Done`, immutable `403` once `Done`, and 1-click attendance for invited leaders only.
+  - Added `resources/js/pages/InternalMeetings/Show.tsx` and integrated `Acara FC` | `Meet Internal` tabs below the calendar in `resources/js/pages/Events/Index.tsx`, dynamic **`Buat Meet Internal`** button/modal, and `internal_meeting` calendar rendering in `EditorialCalendar.tsx` via `CalendarFeedService::getInternalMeetingsForMonth()`.
+  - Added `tests/Feature/InternalMeetingsTest.php`.
+- **Format Rapat (`Offline` / `Online`) pada Meet Internal:**
+  - Added `database/migrations/2026_12_28_000002_add_meeting_mode_to_internal_meetings_table.php` (`meeting_mode`, default `'offline'`), `App\Enums\MeetingMode`, and `meeting_mode` cast/default on `App\Models\InternalMeeting`.
+  - Exposed `meeting_mode` & `meeting_mode_label` across `InternalMeetingController`, `EventController`, `CalendarFeedService`, and `resources/js/types/index.ts`.
+  - Added 2-option **`Format Rapat`** (`Offline` | `Online`) selector in the **Buat Meet Internal** modal (`resources/js/pages/Events/Index.tsx`) and edit form (`resources/js/pages/InternalMeetings/Show.tsx`), dynamically switching the input label between **`Tempat / Lokasi`** (`Offline`) and **`Link Meeting (Opsional)`** (`Online`), plus mode indicators across `/events` cards, detail header, and `EditorialCalendar.tsx`.
+  - Extended `tests/Feature/InternalMeetingsTest.php` for `offline`/`online` validation, updates, and Inertia props.
+- **RSVP Acara FC (Khusus User Login):**
+  - Added `event_rsvps` table in `database/migrations/2026_12_28_000001_create_internal_meetings_and_event_rsvps_tables.php`, `App\Enums\EventRsvpResponse` (`going`, `declined`), `App\Models\EventRsvp`, and `Event::rsvps()` relation.
+  - Added `App\Http\Controllers\Events\EventRsvpController` (`PUT /events/{event}/rsvp` & `DELETE /events/{event}/rsvp`) strictly scoped to active members of the event's `family_care_id` during `Published` status (`403` on `Draft`, `Done`, cross-Rayon, pure Head, pure Leader Wilayah; never writes to `event_attendances`).
+  - Added calm **`Konfirmasi kehadiran Anda`** (`Saya Hadir` / `Berhalangan` + `Hapus jawaban`) controls in `resources/js/pages/Events/Show.tsx` (hiding total counts from regular `Member FC`) and unboxed RSVP summary strip + filter tabs (`Sudah Hadir`, `Konfirmasi Hadir`, `Berhalangan`, `Belum Jawab`, `Semua`) + inline RSVP indicators in `resources/js/pages/Events/Partials/AttendanceTab.tsx`.
+  - Added `tests/Feature/EventRsvpTest.php`.
+- **Alasan Wajib pada RSVP `Berhalangan` & Tombol Langsung `Chat WA`:**
+  - Added migration `database/migrations/2026_12_28_000003_add_decline_reason_to_event_rsvps_table.php` (`decline_reason` nullable `string(300)`), added `'decline_reason'` to `EventRsvp::$fillable`, and enforced `required|min:3|max:300` when `response === 'declined'` in `EventRsvpController::update()` (automatically resetting `decline_reason` to `null` when switching back to `going`).
+  - Added inline **`Alasan Berhalangan`** textarea + character counter + `Ubah alasan` controls in `resources/js/pages/Events/Show.tsx` (`Saya Hadir` remains 1-click).
+  - Exposed `myRsvpDeclineReason`, `rsvp_decline_reason`, and pre-filled `rsvp_whatsapp_url` (via `PhoneNormalizer::toWhatsAppUrl()`) in `EventController::show()`, rendered inline decline reasons and mobile-friendly **`Chat WA`** buttons on `Belum Jawab` and `Berhalangan` rows (and matching rows in `Semua`) in `resources/js/pages/Events/Partials/AttendanceTab.tsx`, and extended `tests/Feature/EventRsvpTest.php`.
+
+### Changed
+- **Release Version Bump (`0.5.0`):** Updated default app version from `0.4.0` to `0.5.0` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `resources/js/layouts/AuthenticatedLayout.tsx`, `AGENTS.md`, and `README.md`.
+- **Mobile-First Home Shelf Redesign (`/events`):** Replaced the hero header, filter bar, search bar, and tab list in `resources/js/pages/Events/Index.tsx` and `EventController::index()` with a 1-line role/scope context bar, optional banner carousel, role-adaptive 4-icon shortcut strip, Head-only inline `EditorialCalendar`, compact RBAC-scoped `Draft` strip with direct **`Publish`** `<ConfirmDialog>`, and horizontal shelves (`Acara Published`, `Meet Internal`, `Acara Done`). Added `Kelola Banner` to Head Depart FC's `Dashboard` submenu in `AuthenticatedLayout.tsx` and updated `InternalMeetings/Show.tsx` back link to `/internal-meetings`.
+- Updated `tests/Feature/LeadDashboardAndCalendarTest.php`, `tests/Feature/InternalMeetingsTest.php`, and `tests/Feature/MembersAndEventsTest.php` for `/calendar`, `/events/all`, and `/internal-meetings`.
+- Updated `app/Http/Controllers/Events/EventController.php` and `resources/js/types/index.ts` to expose Meet Internal calendar/list props (strictly empty/hidden for `Member FC` and `FU Team`) and eager-loaded RSVP state/summaries (excluding login-ineligible `Participant` accounts from pending counts).
+
+### Fixed
+- Pinned `$member1`'s `birth_date` in `tests/Feature/LeadDashboardAndCalendarTest.php` so random factory birthdays do not collide with the padded February 2026 calendar window during full-suite test runs.
+
+### Security
+- Added `calendar.*` and `internal-meetings.*` to `<meta name="robots" content="noindex, nofollow">` in `resources/views/app.blade.php` and `Disallow: /calendar` + `Disallow: /internal-meetings` in `public/robots.txt`.
+- Enforced strict URL validation (relative `/...` without `//` or `http://`/`https://` only) on `home_banners.link_url` and `EnsureHeadDepartFc` middleware on all `/head/banners` routes.
+
+---
+
 ## [0.4.0] - 2026-12-27 — One-Time Activation & Reset Links, Streamlined Onboarding/Events & Wilayah Feedback Analytics
 
 ### Added

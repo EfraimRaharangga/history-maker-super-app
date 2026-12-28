@@ -8,5 +8,7 @@ Disallow: /lead
 Disallow: /members
 Disallow: /attendance
 Disallow: /feedback-data
+Disallow: /calendar
+Disallow: /internal-meetings
 Disallow: /profile
 Disallow: /visi-misi

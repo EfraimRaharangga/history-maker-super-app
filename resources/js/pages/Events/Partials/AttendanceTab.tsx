@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { Check, Search, UserPlus, Users, X } from 'lucide-react';
+import { Check, MessageCircle, Search, UserPlus, Users, X } from 'lucide-react';
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
@@ -14,12 +14,44 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { AttendanceMemberItem, AttendanceSummaryCounts } from '@/types';
+import type {
+    AttendanceMemberItem,
+    AttendanceSummaryCounts,
+    EventRsvpResponseValue,
+    EventRsvpSummary,
+} from '@/types';
+
+type RsvpFilterKey = 'all' | 'present' | 'going' | 'declined' | 'pending';
+
+function RsvpInlineTag({
+    response,
+}: {
+    response: EventRsvpResponseValue | null;
+}): React.ReactElement | null {
+    if (response === 'going') {
+        return (
+            <span className="inline-flex shrink-0 items-center rounded-md bg-accent/80 px-1.5 py-0.5 text-xs font-medium text-primary">
+                Konfirmasi Hadir
+            </span>
+        );
+    }
+
+    if (response === 'declined') {
+        return (
+            <span className="inline-flex shrink-0 items-center rounded-md bg-secondary px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+                Berhalangan
+            </span>
+        );
+    }
+
+    return null;
+}
 
 interface AttendanceTabProps {
     eventId: string;
     members: AttendanceMemberItem[];
     summary: AttendanceSummaryCounts;
+    rsvpSummary?: EventRsvpSummary | null;
     isReadOnly?: boolean;
 }
 
@@ -27,9 +59,11 @@ export function AttendanceTab({
     eventId,
     members = [],
     summary,
+    rsvpSummary = null,
     isReadOnly = false,
 }: AttendanceTabProps): React.ReactElement {
     const [searchQuery, setSearchQuery] = React.useState('');
+    const [rsvpFilter, setRsvpFilter] = React.useState<RsvpFilterKey>('present');
     const [pendingUserId, setPendingUserId] = React.useState<string | null>(null);
     const [guestModalOpen, setGuestModalOpen] = React.useState(false);
 
@@ -51,10 +85,33 @@ export function AttendanceTab({
         );
     }, [members, trimmed]);
 
-    const presentMembers = React.useMemo(
-        () => members.filter((m) => m.status === 'present'),
-        [members],
-    );
+    const filteredMembers = React.useMemo(() => {
+        if (rsvpFilter === 'present') {
+            return members.filter((m) => m.status === 'present');
+        }
+        if (rsvpFilter === 'going') {
+            return members.filter((m) => m.rsvp_response === 'going');
+        }
+        if (rsvpFilter === 'declined') {
+            return members.filter((m) => m.rsvp_response === 'declined');
+        }
+        if (rsvpFilter === 'pending') {
+            return members.filter((m) => m.can_rsvp && m.rsvp_response === null);
+        }
+        return members;
+    }, [members, rsvpFilter]);
+
+    const filterOptions: Array<{ key: RsvpFilterKey; label: string; count: number }> = [
+        { key: 'present', label: 'Sudah Hadir', count: summary.present },
+        ...(rsvpSummary
+            ? [
+                  { key: 'going' as const, label: 'Konfirmasi Hadir', count: rsvpSummary.going },
+                  { key: 'declined' as const, label: 'Berhalangan', count: rsvpSummary.declined },
+                  { key: 'pending' as const, label: 'Belum Jawab', count: rsvpSummary.pending },
+              ]
+            : []),
+        { key: 'all', label: 'Semua', count: members.length },
+    ];
 
     const handleMarkPresent = (userId: string): void => {
         setPendingUserId(userId);
@@ -91,6 +148,31 @@ export function AttendanceTab({
 
     return (
         <div className="space-y-6">
+            {rsvpSummary && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/80 pb-3 text-xs tabular-nums text-muted-foreground">
+                    <span>
+                        Konfirmasi Hadir:{' '}
+                        <strong className="font-mono font-semibold text-primary">
+                            {rsvpSummary.going}
+                        </strong>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                        Berhalangan:{' '}
+                        <strong className="font-mono font-semibold text-ink">
+                            {rsvpSummary.declined}
+                        </strong>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                        Belum jawab:{' '}
+                        <strong className="font-mono font-semibold text-foreground">
+                            {rsvpSummary.pending}
+                        </strong>
+                    </span>
+                </div>
+            )}
+
             {isReadOnly ? (
                 <div className="rounded-xl bg-secondary px-4 py-3 text-xs text-muted-foreground">
                     Acara sudah berstatus <strong>Done</strong> dan terkunci permanen. Catatan kehadiran bersifat arsip.
@@ -173,13 +255,22 @@ export function AttendanceTab({
                                             className="flex items-center justify-between gap-3 px-4 py-3"
                                         >
                                             <div className="min-w-0">
-                                                <div className="truncate text-sm font-medium text-ink">
-                                                    {member.name}
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="truncate text-sm font-medium text-ink">
+                                                        {member.name}
+                                                    </span>
+                                                    <RsvpInlineTag response={member.rsvp_response} />
                                                 </div>
                                                 <div className="text-xs tabular-nums text-muted-foreground">
                                                     {member.role_label}
                                                     {member.phone ? ` · ${member.phone}` : ''}
                                                 </div>
+                                                {member.rsvp_response === 'declined' &&
+                                                    member.rsvp_decline_reason && (
+                                                        <p className="mt-1 text-xs leading-relaxed text-foreground">
+                                                            Alasan: {member.rsvp_decline_reason}
+                                                        </p>
+                                                    )}
                                             </div>
 
                                             {isPresent ? (
@@ -221,13 +312,13 @@ export function AttendanceTab({
                 </div>
             )}
 
-            {/* Checked-in list */}
+            {/* Checked-in & RSVP Filter List */}
             <section className="space-y-3">
-                <div className="flex items-center justify-between border-b border-border/80 pb-3">
+                <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                         <Users className="h-4 w-4 text-primary" />
                         <h4 className="font-heading text-sm font-semibold text-ink">
-                            Daftar Hadir Pertemuan
+                            Daftar Hadir &amp; RSVP
                         </h4>
                     </div>
                     <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700">
@@ -235,50 +326,133 @@ export function AttendanceTab({
                     </span>
                 </div>
 
-                {presentMembers.length === 0 ? (
+                <div className="no-scrollbar flex items-center gap-5 overflow-x-auto border-b border-border/80">
+                    {filterOptions.map((opt) => (
+                        <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setRsvpFilter(opt.key)}
+                            className={`-mb-px inline-flex min-h-10 shrink-0 items-center border-b-2 px-0.5 text-xs whitespace-nowrap tabular-nums transition-colors duration-150 ${
+                                rsvpFilter === opt.key
+                                    ? 'border-primary font-medium text-primary'
+                                    : 'border-transparent text-muted-foreground hover:text-ink'
+                            }`}
+                        >
+                            {opt.label} ({opt.count})
+                        </button>
+                    ))}
+                </div>
+
+                {filteredMembers.length === 0 ? (
                     <p className="py-8 text-center text-sm text-muted-foreground">
-                        Belum ada yang tercatat hadir. Gunakan kolom pencarian di atas untuk check-in cepat.
+                        {rsvpFilter === 'present'
+                            ? 'Belum ada yang tercatat hadir. Gunakan kolom pencarian di atas untuk check-in cepat.'
+                            : 'Tidak ada anggota pada filter ini.'}
                     </p>
                 ) : (
                     <div className="divide-y divide-border/70">
-                        {presentMembers.map((member) => (
-                            <div
-                                key={member.user_id}
-                                className="flex items-center justify-between gap-3 py-3"
-                            >
-                                <div className="min-w-0">
-                                    <div className="truncate text-sm font-medium text-ink">
-                                        {member.name}
-                                    </div>
-                                    <div className="text-xs tabular-nums text-muted-foreground">
-                                        <span>{member.role_label}</span>
-                                        {member.checked_in_at_formatted && (
-                                            <span className="font-mono">
-                                                {' '}
-                                                · {member.checked_in_at_formatted}
-                                            </span>
-                                        )}
-                                        {member.phone && (
-                                            <span className="font-mono"> · {member.phone}</span>
-                                        )}
-                                    </div>
-                                </div>
+                        {filteredMembers.map((member) => {
+                            const isPresent = member.status === 'present';
+                            const isBusy = pendingUserId === member.user_id;
+                            const showWhatsappButton =
+                                !isReadOnly &&
+                                member.rsvp_whatsapp_url !== null &&
+                                (member.rsvp_response === 'declined' ||
+                                    (member.can_rsvp && member.rsvp_response === null));
 
-                                {!isReadOnly && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        disabled={pendingUserId === member.user_id}
-                                        onClick={() => handleCancel(member.user_id)}
-                                        className="h-10 shrink-0 rounded-lg text-xs text-muted-foreground hover:bg-rose-50 hover:text-rose-600 sm:h-9"
-                                    >
-                                        <X className="h-4 w-4" />
-                                        <span>Batalkan</span>
-                                    </Button>
-                                )}
-                            </div>
-                        ))}
+                            return (
+                                <div
+                                    key={member.user_id}
+                                    className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                                >
+                                    <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="truncate text-sm font-medium text-ink">
+                                                {member.name}
+                                            </span>
+                                            <RsvpInlineTag response={member.rsvp_response} />
+                                        </div>
+                                        <div className="text-xs tabular-nums text-muted-foreground">
+                                            <span>{member.role_label}</span>
+                                            {isPresent && member.checked_in_at_formatted && (
+                                                <span className="font-mono">
+                                                    {' '}
+                                                    · {member.checked_in_at_formatted}
+                                                </span>
+                                            )}
+                                            {member.phone && (
+                                                <span className="font-mono"> · {member.phone}</span>
+                                            )}
+                                        </div>
+                                        {member.rsvp_response === 'declined' &&
+                                            member.rsvp_decline_reason && (
+                                                <p className="mt-1 text-xs leading-relaxed text-foreground">
+                                                    Alasan: {member.rsvp_decline_reason}
+                                                </p>
+                                            )}
+                                    </div>
+
+                                    {(!isReadOnly || showWhatsappButton) && (
+                                        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
+                                            {showWhatsappButton && member.rsvp_whatsapp_url && (
+                                                <Button
+                                                    asChild
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-11 rounded-lg bg-card px-3 text-xs text-foreground hover:bg-secondary sm:h-9"
+                                                >
+                                                    <a
+                                                        href={member.rsvp_whatsapp_url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        aria-label={`Chat WhatsApp ${member.name}`}
+                                                    >
+                                                        <MessageCircle className="h-4 w-4 text-emerald-700" />
+                                                        <span>Chat WA</span>
+                                                    </a>
+                                                </Button>
+                                            )}
+
+                                            {!isReadOnly &&
+                                                (isPresent ? (
+                                                    <div className="flex shrink-0 items-center gap-1.5">
+                                                        <span className="hidden items-center gap-1 text-xs font-medium text-emerald-700 sm:inline-flex">
+                                                            <Check className="h-3.5 w-3.5" />
+                                                            Hadir
+                                                        </span>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            disabled={isBusy}
+                                                            onClick={() =>
+                                                                handleCancel(member.user_id)
+                                                            }
+                                                            className="h-10 shrink-0 rounded-lg text-xs text-muted-foreground hover:bg-rose-50 hover:text-rose-600 sm:h-9"
+                                                        >
+                                                            <X className="h-4 w-4" />
+                                                            <span>Batalkan</span>
+                                                        </Button>
+                                                    </div>
+                                                ) : (
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        disabled={isBusy}
+                                                        onClick={() =>
+                                                            handleMarkPresent(member.user_id)
+                                                        }
+                                                        className="h-11 shrink-0 rounded-lg bg-primary px-3.5 text-primary-foreground hover:bg-[#6534C4] sm:h-9"
+                                                    >
+                                                        <Check className="h-4 w-4" />
+                                                        <span>{isBusy ? '...' : 'Hadir'}</span>
+                                                    </Button>
+                                                ))}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
                     </div>
                 )}
             </section>

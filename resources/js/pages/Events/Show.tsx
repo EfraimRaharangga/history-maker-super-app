@@ -1,7 +1,8 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowLeft,
     BookOpen,
+    Check,
     CheckCircle2,
     Clock,
     ExternalLink,
@@ -12,14 +13,18 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 
+import InputError from '@/components/input-error';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import type {
     AttendanceMemberItem,
     AttendanceSummaryCounts,
     EventDetailData,
     EventFeedbackTabPayload,
+    EventRsvpResponseValue,
+    EventRsvpSummary,
     EventTypeItem,
 } from '@/types';
 
@@ -32,6 +37,10 @@ interface EventShowProps {
     event: EventDetailData;
     activeTab: 'detail' | 'attendance' | 'feedback' | 'manage';
     canManageEvents: boolean;
+    canRsvp: boolean;
+    myRsvp: EventRsvpResponseValue | null;
+    myRsvpDeclineReason: string | null;
+    rsvpSummary: EventRsvpSummary | null;
     attendanceMembers: AttendanceMemberItem[];
     attendanceSummary: AttendanceSummaryCounts;
     feedbackData: EventFeedbackTabPayload | null;
@@ -44,6 +53,10 @@ export default function EventShow({
     event,
     activeTab,
     canManageEvents,
+    canRsvp,
+    myRsvp,
+    myRsvpDeclineReason,
+    rsvpSummary,
     attendanceMembers = [],
     attendanceSummary,
     feedbackData,
@@ -54,6 +67,54 @@ export default function EventShow({
     const isDone = event.status === 'done' || event.is_locked;
     const [pendingStatusAction, setPendingStatusAction] = React.useState<'published' | 'done' | null>(null);
     const [updatingStatus, setUpdatingStatus] = React.useState(false);
+    const [updatingRsvp, setUpdatingRsvp] = React.useState(false);
+    const [showDeclineForm, setShowDeclineForm] = React.useState(false);
+
+    const declineForm = useForm({
+        response: 'declined' as EventRsvpResponseValue,
+        decline_reason: myRsvpDeclineReason ?? '',
+    });
+
+    React.useEffect(() => {
+        declineForm.setData('decline_reason', myRsvpDeclineReason ?? '');
+    }, [myRsvpDeclineReason]);
+
+    const handleRsvpGoing = (): void => {
+        setUpdatingRsvp(true);
+        router.put(
+            route('events.rsvp.update', event.id),
+            { response: 'going' },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setShowDeclineForm(false);
+                    declineForm.clearErrors();
+                },
+                onFinish: () => setUpdatingRsvp(false),
+            },
+        );
+    };
+
+    const handleDeclineSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        declineForm.put(route('events.rsvp.update', event.id), {
+            preserveScroll: true,
+            onSuccess: () => setShowDeclineForm(false),
+        });
+    };
+
+    const handleClearRsvp = (): void => {
+        setUpdatingRsvp(true);
+        router.delete(route('events.rsvp.destroy', event.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setShowDeclineForm(false);
+                declineForm.setData('decline_reason', '');
+                declineForm.clearErrors();
+            },
+            onFinish: () => setUpdatingRsvp(false),
+        });
+    };
 
     const confirmStatusTransition = (): void => {
         if (!pendingStatusAction) return;
@@ -227,6 +288,173 @@ export default function EventShow({
                                     </p>
                                 )}
 
+                                {canRsvp && event.status === 'published' && (
+                                    <div className="space-y-3 rounded-xl border border-border/80 bg-secondary/70 p-4">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <p className="text-sm font-medium text-ink">
+                                                Konfirmasi kehadiran Anda
+                                            </p>
+                                            {myRsvp !== null && (
+                                                <button
+                                                    type="button"
+                                                    disabled={updatingRsvp || declineForm.processing}
+                                                    onClick={handleClearRsvp}
+                                                    className="min-h-8 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-ink hover:underline disabled:opacity-50"
+                                                >
+                                                    Hapus jawaban
+                                                </button>
+                                            )}
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+                                            <Button
+                                                type="button"
+                                                variant={myRsvp === 'going' && !showDeclineForm ? 'default' : 'outline'}
+                                                disabled={updatingRsvp || declineForm.processing}
+                                                onClick={handleRsvpGoing}
+                                                aria-pressed={myRsvp === 'going' && !showDeclineForm}
+                                                className={`h-11 rounded-lg sm:h-10 sm:px-5 ${
+                                                    myRsvp === 'going' && !showDeclineForm
+                                                        ? 'border-primary bg-primary text-primary-foreground hover:bg-[#6534C4]'
+                                                        : 'bg-card text-foreground hover:bg-secondary'
+                                                }`}
+                                            >
+                                                {myRsvp === 'going' && !showDeclineForm && (
+                                                    <Check className="h-4 w-4" />
+                                                )}
+                                                <span>Saya Hadir</span>
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant={
+                                                    myRsvp === 'declined' || showDeclineForm
+                                                        ? 'default'
+                                                        : 'outline'
+                                                }
+                                                disabled={updatingRsvp || declineForm.processing}
+                                                onClick={() => {
+                                                    declineForm.clearErrors();
+                                                    declineForm.setData({
+                                                        response: 'declined',
+                                                        decline_reason:
+                                                            declineForm.data.decline_reason ||
+                                                            myRsvpDeclineReason ||
+                                                            '',
+                                                    });
+                                                    setShowDeclineForm(true);
+                                                }}
+                                                aria-pressed={
+                                                    myRsvp === 'declined' || showDeclineForm
+                                                }
+                                                className={`h-11 rounded-lg sm:h-10 sm:px-5 ${
+                                                    myRsvp === 'declined' || showDeclineForm
+                                                        ? 'border-ink bg-ink text-background hover:bg-ink/90'
+                                                        : 'bg-card text-foreground hover:bg-secondary'
+                                                }`}
+                                            >
+                                                {myRsvp === 'declined' && !showDeclineForm && (
+                                                    <Check className="h-4 w-4" />
+                                                )}
+                                                <span>Berhalangan</span>
+                                            </Button>
+                                        </div>
+
+                                        {!showDeclineForm &&
+                                            myRsvp === 'declined' &&
+                                            myRsvpDeclineReason && (
+                                                <div className="flex flex-wrap items-start justify-between gap-2 border-t border-border/70 pt-2.5 text-xs">
+                                                    <p className="leading-relaxed text-foreground">
+                                                        <span className="font-medium text-ink">
+                                                            Alasan:
+                                                        </span>{' '}
+                                                        {myRsvpDeclineReason}
+                                                    </p>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            declineForm.clearErrors();
+                                                            declineForm.setData(
+                                                                'decline_reason',
+                                                                myRsvpDeclineReason,
+                                                            );
+                                                            setShowDeclineForm(true);
+                                                        }}
+                                                        className="shrink-0 font-medium text-primary hover:underline"
+                                                    >
+                                                        Ubah alasan
+                                                    </button>
+                                                </div>
+                                            )}
+
+                                        {showDeclineForm && (
+                                            <form
+                                                onSubmit={handleDeclineSubmit}
+                                                className="space-y-2.5 border-t border-border/70 pt-3"
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <Label htmlFor="rsvp-decline-reason">
+                                                        Alasan Berhalangan
+                                                    </Label>
+                                                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                                                        {declineForm.data.decline_reason.length}/300
+                                                    </span>
+                                                </div>
+                                                <textarea
+                                                    id="rsvp-decline-reason"
+                                                    rows={2}
+                                                    required
+                                                    minLength={3}
+                                                    maxLength={300}
+                                                    value={declineForm.data.decline_reason}
+                                                    onChange={(e) =>
+                                                        declineForm.setData(
+                                                            'decline_reason',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="Contoh: Ada jadwal kuliah malam / sedang kurang sehat"
+                                                    className="w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none sm:text-sm"
+                                                />
+                                                <InputError
+                                                    message={declineForm.errors.decline_reason}
+                                                />
+                                                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        disabled={declineForm.processing}
+                                                        onClick={() => {
+                                                            setShowDeclineForm(false);
+                                                            declineForm.setData(
+                                                                'decline_reason',
+                                                                myRsvpDeclineReason ?? '',
+                                                            );
+                                                            declineForm.clearErrors();
+                                                        }}
+                                                        className="h-11 rounded-lg bg-card sm:h-9"
+                                                    >
+                                                        Batal
+                                                    </Button>
+                                                    <Button
+                                                        type="submit"
+                                                        size="sm"
+                                                        disabled={
+                                                            declineForm.processing ||
+                                                            declineForm.data.decline_reason.trim()
+                                                                .length < 3
+                                                        }
+                                                        className="h-11 rounded-lg bg-ink text-background hover:bg-ink/90 sm:h-9"
+                                                    >
+                                                        {declineForm.processing
+                                                            ? 'Mengirim...'
+                                                            : 'Kirim Konfirmasi'}
+                                                    </Button>
+                                                </div>
+                                            </form>
+                                        )}
+                                    </div>
+                                )}
+
                                 <div className="flex flex-wrap items-center gap-2">
                                     <Button
                                         asChild
@@ -317,6 +545,7 @@ export default function EventShow({
                         eventId={event.id}
                         members={attendanceMembers}
                         summary={attendanceSummary}
+                        rsvpSummary={rsvpSummary}
                         isReadOnly={isDone}
                     />
                 )}

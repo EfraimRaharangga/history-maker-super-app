@@ -92,6 +92,14 @@ class Event extends Model
     }
 
     /**
+     * @return HasMany<EventRsvp, $this>
+     */
+    public function rsvps(): HasMany
+    {
+        return $this->hasMany(EventRsvp::class, 'event_id');
+    }
+
+    /**
      * @return HasMany<Feedback, $this>
      */
     public function feedbacks(): HasMany

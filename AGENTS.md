@@ -23,6 +23,9 @@ This document defines mandatory architectural invariants, security boundaries, U
 - **v0.4.0 (Completed — One-Time Activation & Reset Links, Streamlined Onboarding/Events & Wilayah Feedback Analytics):**
   - Simplified `/members` onboarding to 5 core fields backed by SHA-256 hashed one-time **24-hour** account activation links (`/activate/{token}`) and unified **1-hour** password reset links (`/reset-password/{token}`) across `/members`, `/head`, and `/wilayah` via `account_invitations` (`purpose` isolation, `lockForUpdate()`, full DB session revocation on reset, and `<AccountLinkShareModal />`).
   - Auto-generated Wilayah (`WIL-{n}`) & Rayon (`FC-{suffix}{A..Z}`) codes, searchable `<LeaderCandidatePicker />`, flexible Rayon `Catatan / Keterangan (Opsional)` field, default `Draft` events with dedicated `PATCH /events/{event}/status` header `Publish`/`Tandai Done` actions and subtle `Lock` badge, `Leader Wilayah FC` self-assignment as `Leader Rayon FC`, and Wilayah-scoped read-only feedback analytics (`/wilayah/feedback`).
+- **v0.5.0 (Completed — Mobile-First Home Shelf Redesign, Banner Carousel, Meet Internal & Authenticated RSVP):**
+  - Redesigned `/events` into a lightweight mobile-first Home shelf layout (compact role/scope context bar, optional scheduled banner carousel with `Head Depart FC` CRUD at `/head/banners`, role-adaptive 4-icon shortcut strip, inline `EditorialCalendar` strictly for `Head Depart FC`, compact `Draft` strip with direct `Publish`, and horizontal shelves for `Acara Published`, `Meet Internal`, and `Acara Done`), while moving full filtered/paginated listings to `/events/all`, `/internal-meetings`, and `/calendar`.
+  - Added separate **Meet Internal** (`internal_meetings`, `internal_meeting_attendances`, `Offline`/`Online` mode, 100% isolated from `Event::scopeHeldMeets()`) and authenticated **Event RSVP** (`event_rsvps` with mandatory `decline_reason` and direct `Chat WA` links on `Belum Jawab` / `Berhalangan`).
 - **Next Major Milestone (Planned — Thrive & FU Team Module):**
   - Monthly **Thrive** service events, check-in, and Follow-Up (`FU Team`) workflows converting Thrive newcomers into Rayon FC `Participant` records using the existing `users` table as the Single Person Directory. Do not create duplicate person tables when designing Thrive.
 
@@ -98,7 +101,7 @@ Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimu
 | `app/Services/FamilyCare/` | `HeadFcAnalyticsService`, `HeadFeedbackAnalyticsService`, `WilayahAnalyticsService`, `LeadFcAnalyticsService`, `CalendarFeedService`, `ShepherdRadarService` |
 | `app/Http/Middleware/` | `SecurityHeaders`, `EnsureWhitelistedActiveUser`, `EnsureHeadDepartFc`, `EnsureLeaderWilayahOrHead`, `EnsureLeaderFc`, `EnsureCanAccessEvents`, `EnsureCanManageMembers`, `HandleInertiaRequests` |
 | `app/Http/Controllers/` | `Auth/`, `Head/`, `Wilayah/`, `Lead/`, `Events/`, `Attendance/`, `Feedback/`, `Members/`, `Profile/` |
-| `config/` | `app.php` (version `0.4.0`), `ziggy.php` (`public` unauthenticated route group) |
+| `config/` | `app.php` (version `0.5.0`), `ziggy.php` (`public` unauthenticated route group) |
 | `resources/js/layouts/` | `AuthenticatedLayout.tsx` (Header w/ context + unread Feedback dot + Radix Account Dropdown, Mobile Bottom Nav, Footer w/ `v{appVersion}`) |
 | `resources/js/components/calendar/` | `EditorialCalendar.tsx` (Mobile-First Google-Calendar-style component) |
 | `resources/js/lib/fc-colors.ts` | 8 muted editorial color tokens for Wilayah & Rayon FC |

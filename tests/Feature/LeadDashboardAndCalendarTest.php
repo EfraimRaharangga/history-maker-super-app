@@ -94,6 +94,7 @@ it('serves unified dynamic calendar on /events for Head, Leader Wilayah, and Lea
     $member1 = User::factory()->create([
         'wilayah_id' => $wil1->id,
         'family_care_id' => $fc1->id,
+        'birth_date' => '2001-07-15',
     ]);
     $member1->assignRole(AppRole::MemberFc->value);
 
@@ -137,64 +138,59 @@ it('serves unified dynamic calendar on /events for Head, Leader Wilayah, and Lea
         'scheduled_at' => '2026-02-18 19:00:00',
     ]);
 
-    // 1. Leader Rayon 1A: sees own Draft + Published + Feb 29->28 leap-year birthday
+    // 1. Leader Rayon 1A: sees own Draft + Published + Feb 29->28 leap-year birthday on /calendar
     $this->actingAs($leader1)
-        ->get(route('events.index', ['calendar_month' => '2026-02']))
+        ->get(route('calendar.index', ['calendar_month' => '2026-02']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Events/Index')
+            ->component('Calendar/Index')
             ->where('viewerScope', 'rayon')
-            ->where('showCalendar', true)
             ->where('canShowBirthdays', true)
-            ->where('canManageEvents', true)
-            ->has('upcomingEvents', 2)
             ->has('calendarEvents', 3) // draft1 + pub1 + leader1 birthday
             ->where('calendarEvents.2.date', '2026-02-28')
         );
 
-    // Toggle participant birthdays ON
+    // Toggle participant birthdays ON on /calendar
     $this->actingAs($leader1)
-        ->get(route('events.index', ['calendar_month' => '2026-02', 'show_participant_birthdays' => '1']))
+        ->get(route('calendar.index', ['calendar_month' => '2026-02', 'show_participant_birthdays' => '1']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('calendarEvents', 4) // + participant1 birthday
         );
 
-    // 2. Member FC: NO calendar, Published/Done only
+    // 2. Member FC: NO /calendar access (403), Published/Done only on /events/all
     $this->actingAs($member1)
-        ->get(route('events.index', ['calendar_month' => '2026-02']))
+        ->get(route('calendar.index', ['calendar_month' => '2026-02']))
+        ->assertForbidden();
+
+    $this->actingAs($member1)
+        ->get(route('events.all'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Events/Index')
+            ->component('Events/All')
             ->where('viewerScope', 'member')
-            ->where('showCalendar', false)
             ->where('canManageEvents', false)
-            ->has('calendarEvents', 0)
             ->has('upcomingEvents', 1)
             ->where('upcomingEvents.0.id', $pub1->id)
         );
 
     // 3. Leader Wilayah 1: own Wilayah Published/Done only (no Draft, no Wilayah 2), birthdays only when filtering 1 Rayon
     $this->actingAs($leaderWil1)
-        ->get(route('events.index', ['calendar_month' => '2026-02']))
+        ->get(route('calendar.index', ['calendar_month' => '2026-02']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Events/Index')
+            ->component('Calendar/Index')
             ->where('viewerScope', 'wilayah')
-            ->where('showCalendar', true)
             ->where('canShowBirthdays', false)
-            ->where('canManageEvents', false)
-            ->has('upcomingEvents', 2) // pub1 + pub1b
             ->has('calendarEvents', 2)
         );
 
     // Leader Wilayah 1 filters to Rayon 1A -> birthdays appear
     $this->actingAs($leaderWil1)
-        ->get(route('events.index', ['calendar_month' => '2026-02', 'family_care_id' => $fc1->id]))
+        ->get(route('calendar.index', ['calendar_month' => '2026-02', 'family_care_id' => $fc1->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('canShowBirthdays', true)
-            ->has('upcomingEvents', 1)
             ->has('calendarEvents', 2) // pub1 + leader1 birthday
         );
 
@@ -207,22 +203,21 @@ it('serves unified dynamic calendar on /events for Head, Leader Wilayah, and Lea
     $this->actingAs($leaderWil1)->get(route('events.show', $draft1))->assertForbidden();
     $this->actingAs($leaderWil1)->get(route('events.show', $pub2))->assertNotFound();
 
-    // 4. Head Depart FC: sees all Wilayahs' Published/Done events, read-only detail access
+    // 4. Head Depart FC: sees all Wilayahs' Published/Done events on /calendar AND inline on /events Home
     $this->actingAs($head)
         ->get(route('events.index', ['calendar_month' => '2026-02']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Events/Index')
             ->where('viewerScope', 'head')
-            ->where('showCalendar', true)
+            ->where('showHomeCalendar', true)
             ->where('canShowBirthdays', false)
-            ->has('upcomingEvents', 3) // pub1 + pub1b + pub2
             ->has('calendarEvents', 3)
         );
 
-    // Head filters by Wilayah 2 -> only Rayon 2A
+    // Head filters by Wilayah 2 on /events/all -> only Rayon 2A
     $this->actingAs($head)
-        ->get(route('events.index', ['calendar_month' => '2026-02', 'wilayah_id' => $wil2->id]))
+        ->get(route('events.all', ['wilayah_id' => $wil2->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('upcomingEvents', 1)

@@ -8,6 +8,7 @@ use App\Actions\Events\GenerateEventPinAction;
 use App\Actions\Media\CompressEventImageAction;
 use App\Enums\AppRole;
 use App\Enums\AttendanceStatus;
+use App\Enums\EventRsvpResponse;
 use App\Enums\EventStatus;
 use App\Enums\MembershipChangeReason;
 use App\Http\Controllers\Controller;
@@ -18,9 +19,12 @@ use App\Models\EventType;
 use App\Models\FamilyCare;
 use App\Models\FamilyCareMembershipHistory;
 use App\Models\Feedback;
+use App\Models\HomeBanner;
+use App\Models\InternalMeeting;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\FamilyCare\CalendarFeedService;
+use App\Services\FamilyCare\InternalMeetingAudienceService;
 use App\Support\MemberCodeGenerator;
 use App\Support\PhoneNormalizer;
 use Carbon\Carbon;
@@ -69,10 +73,323 @@ class EventController extends Controller
         );
     }
 
-    public function index(Request $request, CalendarFeedService $calendarService): Response
+    /**
+     * Mobile-first Home shelf layout (`/events`).
+     */
+    public function index(
+        Request $request,
+        CalendarFeedService $calendarService,
+        InternalMeetingAudienceService $internalMeetingService
+    ): Response {
+        $user = $request->user();
+        abort_unless($user !== null && $user->canAccessEvents(), 403);
+        $user->loadMissing(['roles', 'wilayah', 'familyCare.wilayah']);
+
+        $isHead = $user->isHeadDepartFc();
+        $isWilayahLeader = ! $isHead && $user->canManageOwnWilayah();
+        $canManageEvents = $user->canManageOwnRayon();
+        $managedFamilyCareId = $canManageEvents ? (string) $user->family_care_id : null;
+        $canViewInternalMeetings = $internalMeetingService->canAccessInternalMeetings($user);
+        $canCreateInternalMeetings = $user->isHeadDepartFc() || $user->canManageOwnWilayah();
+        $showHomeCalendar = $isHead;
+
+        $viewerScope = $isHead
+            ? 'head'
+            : ($isWilayahLeader
+                ? 'wilayah'
+                : ($canManageEvents ? 'rayon' : 'member'));
+
+        $wilayahId = $isWilayahLeader ? (string) $user->wilayah_id : null;
+        $rayonId = ($viewerScope === 'rayon' || $viewerScope === 'member')
+            ? (string) $user->family_care_id
+            : null;
+
+        // 1. Active Home Banners (max 4, scheduled window)
+        $banners = HomeBanner::query()
+            ->activeNow()
+            ->limit(4)
+            ->get()
+            ->map(static fn (HomeBanner $b): array => [
+                'id' => $b->id,
+                'title' => $b->title,
+                'image_url' => $b->imageUrl(),
+                'link_url' => $b->link_url,
+            ])
+            ->values()
+            ->all();
+
+        $mapEvent = $this->eventSummaryMapper($managedFamilyCareId);
+
+        // 2. Base scoped events query
+        $scopedEventsBase = Event::query()
+            ->with([
+                'eventType',
+                'familyCare.wilayah',
+                'photos' => static fn ($q) => $q->orderBy('sort_order')->limit(1),
+            ])
+            ->withCount([
+                'attendances as present_count' => static fn ($q) => $q->where('status', AttendanceStatus::Present->value),
+                'photos',
+                'feedbacks',
+            ]);
+
+        if ($rayonId !== null) {
+            $scopedEventsBase->forFamilyCare($rayonId);
+        } elseif ($wilayahId !== null) {
+            $scopedEventsBase->whereHas('familyCare', static fn ($q) => $q->where('wilayah_id', $wilayahId));
+        }
+
+        // 3. Shelf: Acara Published (closest upcoming first, max 8)
+        $publishedEvents = (clone $scopedEventsBase)
+            ->where('status', EventStatus::Published->value)
+            ->orderByRaw('CASE WHEN scheduled_at >= ? THEN 0 ELSE 1 END ASC', [now()->toDateTimeString()])
+            ->orderBy('scheduled_at')
+            ->limit(8)
+            ->get()
+            ->map($mapEvent)
+            ->values()
+            ->all();
+
+        // 4. Shelf: Acara Done (latest first, max 8)
+        $doneEvents = (clone $scopedEventsBase)
+            ->where('status', EventStatus::Done->value)
+            ->orderByDesc('scheduled_at')
+            ->limit(8)
+            ->get()
+            ->map($mapEvent)
+            ->values()
+            ->all();
+
+        // 5. Shelf: Meet Internal Published upcoming (1 shelf, hidden for Member FC)
+        $publishedInternalMeetings = [];
+        if ($canViewInternalMeetings) {
+            $publishedInternalMeetings = $internalMeetingService
+                ->visibleMeetingsQuery($user)
+                ->with('wilayah')
+                ->withCount([
+                    'attendances as present_count' => static fn ($q) => $q->where('status', AttendanceStatus::Present->value),
+                ])
+                ->where('status', EventStatus::Published->value)
+                ->where('scheduled_at', '>=', now()->startOfDay())
+                ->orderBy('scheduled_at')
+                ->limit(8)
+                ->get()
+                ->map(static fn (InternalMeeting $meeting): array => [
+                    'id' => $meeting->id,
+                    'title' => $meeting->title,
+                    'scope' => $meeting->scope->value,
+                    'scope_label' => $meeting->scope->shortLabel(),
+                    'scope_description' => $meeting->scope->label(),
+                    'wilayah_name' => $meeting->wilayah?->name,
+                    'status' => $meeting->status->value,
+                    'status_label' => $meeting->status->label(),
+                    'meeting_mode' => $meeting->meeting_mode->value,
+                    'meeting_mode_label' => $meeting->meeting_mode->label(),
+                    'is_locked' => $meeting->isDone(),
+                    'scheduled_at' => $meeting->scheduled_at->toIso8601String(),
+                    'event_date_formatted' => $meeting->scheduled_at->translatedFormat('d M Y · H:i').' WIB',
+                    'location_or_link' => $meeting->location_or_link,
+                    'agenda_notes' => $meeting->agenda_notes,
+                    'present_count' => (int) $meeting->present_count,
+                    'can_manage' => $meeting->canBeManagedBy($user),
+                ])
+                ->values()
+                ->all();
+        }
+
+        // 6. Compact Draft Strip (strict RBAC: Rayon Leader -> own Rayon events; Wilayah Leader -> own Wilayah InternalMeeting; Head -> Head InternalMeetings + own Rayon if multi-role)
+        $draftItems = [];
+
+        if ($canManageEvents && $managedFamilyCareId !== null) {
+            $eventDrafts = Event::query()
+                ->forFamilyCare($managedFamilyCareId)
+                ->where('status', EventStatus::Draft->value)
+                ->with(['eventType', 'familyCare'])
+                ->orderBy('scheduled_at')
+                ->get();
+
+            foreach ($eventDrafts as $ev) {
+                $draftItems[] = [
+                    'id' => $ev->id,
+                    'kind' => 'event',
+                    'title' => $ev->title,
+                    'meta_label' => $ev->eventTypeName(),
+                    'scheduled_at' => $ev->scheduled_at->toIso8601String(),
+                    'date_formatted' => $ev->scheduled_at->translatedFormat('d M Y · H:i').' WIB',
+                    'detail_url' => route('events.show', $ev->id),
+                    'publish_url' => route('events.status.update', $ev->id),
+                ];
+            }
+        }
+
+        if ($canCreateInternalMeetings) {
+            $meetingDraftsQuery = InternalMeeting::query()
+                ->where('status', EventStatus::Draft->value)
+                ->with('wilayah')
+                ->orderBy('scheduled_at');
+
+            $meetingDrafts = $meetingDraftsQuery->get()
+                ->filter(static fn (InternalMeeting $m): bool => $m->canBeManagedBy($user));
+
+            foreach ($meetingDrafts as $m) {
+                $draftItems[] = [
+                    'id' => $m->id,
+                    'kind' => 'internal_meeting',
+                    'title' => $m->title,
+                    'meta_label' => 'Meet Internal · '.$m->scope->shortLabel(),
+                    'scheduled_at' => $m->scheduled_at->toIso8601String(),
+                    'date_formatted' => $m->scheduled_at->translatedFormat('d M Y · H:i').' WIB',
+                    'detail_url' => route('internal-meetings.show', $m->id),
+                    'publish_url' => route('internal-meetings.status', $m->id),
+                ];
+            }
+        }
+
+        usort($draftItems, static fn (array $a, array $b): int => strcmp($a['scheduled_at'], $b['scheduled_at']));
+
+        // 7. Inline EditorialCalendar strictly for Head Depart FC
+        $wilayahOptions = collect();
+        $availableRayons = collect();
+        $selectedWilayahId = null;
+        $selectedRayon = null;
+        $calendarMonth = now()->format('Y-m');
+        $showParticipantBirthdays = false;
+        $canShowBirthdays = false;
+        $calendarEvents = [];
+
+        if ($showHomeCalendar) {
+            $wilayahOptions = Wilayah::query()->orderByDesc('is_active')->orderBy('code')->get();
+            $requestedWilayahParam = (string) $request->query('wilayah_id', 'all');
+            if ($requestedWilayahParam !== 'all' && Str::isUuid($requestedWilayahParam)) {
+                if ($wilayahOptions->firstWhere('id', $requestedWilayahParam) !== null) {
+                    $selectedWilayahId = $requestedWilayahParam;
+                }
+            }
+
+            $rayonQuery = FamilyCare::query()
+                ->with('wilayah')
+                ->orderByDesc('is_active')
+                ->orderBy('code');
+            if ($selectedWilayahId !== null) {
+                $rayonQuery->forWilayah($selectedWilayahId);
+            }
+            $availableRayons = $rayonQuery->get();
+
+            $requestedRayonParam = (string) $request->query('family_care_id', 'all');
+            if ($requestedRayonParam !== 'all' && Str::isUuid($requestedRayonParam)) {
+                $selectedRayon = $availableRayons->firstWhere('id', $requestedRayonParam);
+            }
+
+            $calendarMonthParam = (string) $request->query('calendar_month', now()->format('Y-m'));
+            $calendarMonth = $calendarService->parseMonth($calendarMonthParam)->format('Y-m');
+            $showParticipantBirthdays = $request->boolean('show_participant_birthdays', false);
+            $canShowBirthdays = $selectedRayon !== null;
+
+            $calendarEvents = $calendarService->getEventsForMonth(
+                yearMonth: $calendarMonth,
+                familyCareId: $selectedRayon?->id,
+                wilayahId: $selectedRayon === null ? $selectedWilayahId : null,
+                includeDrafts: false,
+                includeEventLink: true,
+                includeDraftsForFamilyCareId: $managedFamilyCareId
+            );
+
+            if ($selectedRayon !== null) {
+                $calendarEvents = [
+                    ...$calendarEvents,
+                    ...$calendarService->getBirthdaysForMonth(
+                        rayon: $selectedRayon,
+                        yearMonth: $calendarMonth,
+                        includeParticipants: $showParticipantBirthdays
+                    ),
+                ];
+            }
+
+            $calendarEvents = [
+                ...$calendarEvents,
+                ...$calendarService->getInternalMeetingsForMonth(
+                    yearMonth: $calendarMonth,
+                    viewer: $user,
+                    audienceService: $internalMeetingService,
+                    wilayahId: $selectedWilayahId
+                ),
+            ];
+        }
+
+        // 8. Creation modal metadata
+        $managedFamilyCare = $managedFamilyCareId !== null
+            ? FamilyCare::query()->find($managedFamilyCareId)
+            : null;
+        $activeEventTypes = $managedFamilyCareId !== null
+            ? EventType::query()
+                ->forFamilyCare($managedFamilyCareId)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+                ->map(static fn (EventType $t): array => [
+                    'id' => $t->id,
+                    'name' => $t->name,
+                    'is_active' => $t->is_active,
+                ])
+                ->all()
+            : [];
+        $creatableInternalScopes = $canCreateInternalMeetings
+            ? $internalMeetingService->creatableScopesFor($user)
+            : [];
+
+        $contextLabel = match ($viewerScope) {
+            'head' => 'Seluruh Wilayah & Rayon',
+            'wilayah' => $user->wilayah?->name ?? 'Wilayah FC',
+            default => $user->familyCare?->name ?? 'Rayon FC',
+        };
+
+        return Inertia::render('Events/Index', [
+            'viewerScope' => $viewerScope,
+            'roleLabel' => $user->fcTierRole()->label(),
+            'contextLabel' => $contextLabel,
+            'banners' => $banners,
+            'draftItems' => $draftItems,
+            'publishedEvents' => $publishedEvents,
+            'publishedInternalMeetings' => $publishedInternalMeetings,
+            'doneEvents' => $doneEvents,
+            'showHomeCalendar' => $showHomeCalendar,
+            'calendarMonth' => $calendarMonth,
+            'calendarEvents' => $calendarEvents,
+            'canShowBirthdays' => $canShowBirthdays,
+            'showParticipantBirthdays' => $showParticipantBirthdays,
+            'wilayahOptions' => $wilayahOptions->map(static fn (Wilayah $w): array => [
+                'id' => $w->id,
+                'code' => $w->code,
+                'name' => $w->name,
+                'region' => $w->region,
+            ])->values()->all(),
+            'rayonOptions' => $availableRayons->map(static fn (FamilyCare $fc): array => [
+                'id' => $fc->id,
+                'wilayah_id' => $fc->wilayah_id,
+                'code' => $fc->code,
+                'name' => $fc->name,
+                'wilayah_name' => $fc->wilayah?->name,
+            ])->values()->all(),
+            'selectedWilayahId' => $selectedWilayahId ?? 'all',
+            'selectedFamilyCareId' => $selectedRayon?->id ?? 'all',
+            'canManageEvents' => $canManageEvents,
+            'managedFamilyCareName' => $managedFamilyCare?->name,
+            'activeEventTypes' => $activeEventTypes,
+            'canViewInternalMeetings' => $canViewInternalMeetings,
+            'canCreateInternalMeetings' => $canCreateInternalMeetings,
+            'creatableInternalScopes' => $creatableInternalScopes,
+            'actorWilayahName' => $user->wilayah?->name,
+        ]);
+    }
+
+    /**
+     * Complete filterable, searchable, paginated Acara FC catalog & archive (`/events/all`).
+     */
+    public function all(Request $request): Response
     {
         $user = $request->user();
         abort_unless($user !== null && $user->canAccessEvents(), 403);
+        $user->loadMissing(['roles', 'wilayah', 'familyCare']);
 
         $isHead = $user->isHeadDepartFc();
         $isWilayahLeader = ! $isHead && $user->canManageOwnWilayah();
@@ -85,9 +402,6 @@ class EventController extends Controller
                 ? 'wilayah'
                 : ($canManageEvents ? 'rayon' : 'member'));
 
-        $showCalendar = $viewerScope !== 'member';
-
-        // Scope options for Head Depart FC & Leader Wilayah FC
         $wilayahOptions = $isHead
             ? Wilayah::query()->orderByDesc('is_active')->orderBy('code')->get()
             : collect();
@@ -135,37 +449,10 @@ class EventController extends Controller
                 : FamilyCare::query()->find($managedFamilyCareId);
         }
 
-        $calendarMonthParam = (string) $request->query('calendar_month', now()->format('Y-m'));
-        $calendarMonth = $calendarService->parseMonth($calendarMonthParam)->format('Y-m');
-        $showParticipantBirthdays = $request->boolean('show_participant_birthdays', false);
-        $canShowBirthdays = $showCalendar && $selectedRayon !== null;
-
-        $calendarEvents = [];
-        if ($showCalendar) {
-            $calendarEvents = $calendarService->getEventsForMonth(
-                yearMonth: $calendarMonth,
-                familyCareId: $selectedRayon?->id,
-                wilayahId: $selectedRayon === null ? $selectedWilayahId : null,
-                includeDrafts: false,
-                includeEventLink: true,
-                includeDraftsForFamilyCareId: $managedFamilyCareId
-            );
-
-            if ($selectedRayon !== null) {
-                $calendarEvents = [
-                    ...$calendarEvents,
-                    ...$calendarService->getBirthdaysForMonth(
-                        rayon: $selectedRayon,
-                        yearMonth: $calendarMonth,
-                        includeParticipants: $showParticipantBirthdays
-                    ),
-                ];
-            }
-        }
-
         $eventTypeFilter = (string) $request->query('event_type_id', 'all');
         $eventTypeNameFilter = trim((string) $request->query('event_type_name', 'all'));
         $searchFilter = trim((string) $request->query('search', ''));
+        $initialTab = $request->query('tab') === 'done' ? 'done' : 'upcoming';
 
         $eventsQuery = Event::query()
             ->with([
@@ -185,7 +472,6 @@ class EventController extends Controller
             $eventsQuery->whereHas('familyCare', static fn ($q) => $q->where('wilayah_id', $selectedWilayahId));
         }
 
-        // Draft visibility: strictly own managed Rayon only
         if ($managedFamilyCareId !== null) {
             $eventsQuery->where(static function ($q) use ($managedFamilyCareId): void {
                 $q->whereIn('status', [
@@ -216,44 +502,7 @@ class EventController extends Controller
             });
         }
 
-        $mapEvent = static function (Event $event) use ($managedFamilyCareId): array {
-            $canManageThis = $managedFamilyCareId !== null && $event->family_care_id === $managedFamilyCareId;
-            $rawExcerpt = $event->description ?: $event->devotion_content;
-            $firstPhoto = $event->photos->first();
-
-            return [
-                'id' => $event->id,
-                'family_care_id' => $event->family_care_id,
-                'family_care_code' => $event->familyCare?->code ?? 'FC',
-                'family_care_name' => $event->familyCare?->name ?? 'Rayon FC',
-                'wilayah_name' => $event->familyCare?->wilayah?->name,
-                'color_token' => $event->familyCare?->color_token ?? 'violet',
-                'title' => $event->title,
-                'event_type_id' => $event->event_type_id,
-                'event_type_name' => $event->eventTypeName(),
-                'status' => $event->status->value,
-                'status_label' => $event->status->label(),
-                'scheduled_at' => $event->scheduled_at->toIso8601String(),
-                'event_date_input' => $event->scheduled_at->format('Y-m-d\TH:i'),
-                'event_date_formatted' => $event->scheduled_at->translatedFormat('d M Y · H:i').' WIB',
-                'duration_minutes' => $event->duration_minutes,
-                'location' => $event->location,
-                'description' => $event->description,
-                'excerpt' => $rawExcerpt ? Str::limit(trim(strip_tags($rawExcerpt)), 170) : null,
-                'devotion_title' => $event->devotion_title,
-                'devotion_verses' => array_values($event->devotion_verses ?? []),
-                'devotion_content' => $event->devotion_content,
-                'poster_url' => $event->posterUrl(),
-                'highlight_preview_url' => $firstPhoto?->photoUrl(),
-                'gdrive_archive_url' => $event->gdrive_archive_url,
-                'present_count' => (int) $event->present_count,
-                'photos_count' => (int) $event->photos_count,
-                'feedbacks_count' => $canManageThis ? (int) $event->feedbacks_count : 0,
-                'is_pin_active' => $canManageThis ? $event->isPinActive() : false,
-                'feedback_pin' => $canManageThis ? $event->feedback_pin : null,
-                'can_manage_event' => $canManageThis,
-            ];
-        };
+        $mapEvent = $this->eventSummaryMapper($managedFamilyCareId);
 
         $upcomingEvents = (clone $eventsQuery)
             ->where('status', '!=', EventStatus::Done->value)
@@ -274,7 +523,6 @@ class EventController extends Controller
             ->values()
             ->all();
 
-        // Managed Rayon Event Types (for Create & Manage Event Types modals)
         $allEventTypes = $managedFamilyCareId !== null
             ? EventType::query()
                 ->forFamilyCare($managedFamilyCareId)
@@ -296,7 +544,6 @@ class EventController extends Controller
             static fn (array $t): bool => $t['is_active'] === true
         ));
 
-        // Filter dropdown options match the currently viewed scope
         if ($selectedRayon !== null) {
             $filterEventTypes = EventType::query()
                 ->forFamilyCare($selectedRayon->id)
@@ -332,13 +579,9 @@ class EventController extends Controller
             default => $selectedRayon?->name ?? 'Rayon FC',
         };
 
-        return Inertia::render('Events/Index', [
+        return Inertia::render('Events/All', [
             'viewerScope' => $viewerScope,
-            'showCalendar' => $showCalendar,
-            'canShowBirthdays' => $canShowBirthdays,
-            'showParticipantBirthdays' => $showParticipantBirthdays,
-            'calendarMonth' => $calendarMonth,
-            'calendarEvents' => $calendarEvents,
+            'initialTab' => $initialTab,
             'wilayahOptions' => $wilayahOptions->map(static fn (Wilayah $w): array => [
                 'id' => $w->id,
                 'code' => $w->code,
@@ -379,6 +622,51 @@ class EventController extends Controller
                 'search' => $searchFilter,
             ],
         ]);
+    }
+
+    /**
+     * @return \Closure(Event): array<string, mixed>
+     */
+    private function eventSummaryMapper(?string $managedFamilyCareId): \Closure
+    {
+        return static function (Event $event) use ($managedFamilyCareId): array {
+            $canManageThis = $managedFamilyCareId !== null && $event->family_care_id === $managedFamilyCareId;
+            $rawExcerpt = $event->description ?: $event->devotion_content;
+            $firstPhoto = $event->photos->first();
+
+            return [
+                'id' => $event->id,
+                'family_care_id' => $event->family_care_id,
+                'family_care_code' => $event->familyCare?->code ?? 'FC',
+                'family_care_name' => $event->familyCare?->name ?? 'Rayon FC',
+                'wilayah_name' => $event->familyCare?->wilayah?->name,
+                'color_token' => $event->familyCare?->color_token ?? 'violet',
+                'title' => $event->title,
+                'event_type_id' => $event->event_type_id,
+                'event_type_name' => $event->eventTypeName(),
+                'status' => $event->status->value,
+                'status_label' => $event->status->label(),
+                'scheduled_at' => $event->scheduled_at->toIso8601String(),
+                'event_date_input' => $event->scheduled_at->format('Y-m-d\TH:i'),
+                'event_date_formatted' => $event->scheduled_at->translatedFormat('d M Y · H:i').' WIB',
+                'duration_minutes' => $event->duration_minutes,
+                'location' => $event->location,
+                'description' => $event->description,
+                'excerpt' => $rawExcerpt ? Str::limit(trim(strip_tags($rawExcerpt)), 170) : null,
+                'devotion_title' => $event->devotion_title,
+                'devotion_verses' => array_values($event->devotion_verses ?? []),
+                'devotion_content' => $event->devotion_content,
+                'poster_url' => $event->posterUrl(),
+                'highlight_preview_url' => $firstPhoto?->photoUrl(),
+                'gdrive_archive_url' => $event->gdrive_archive_url,
+                'present_count' => (int) $event->present_count,
+                'photos_count' => (int) $event->photos_count,
+                'feedbacks_count' => $canManageThis ? (int) $event->feedbacks_count : 0,
+                'is_pin_active' => $canManageThis ? $event->isPinActive() : false,
+                'feedback_pin' => $canManageThis ? $event->feedback_pin : null,
+                'can_manage_event' => $canManageThis,
+            ];
+        };
     }
 
     public function store(
@@ -474,10 +762,25 @@ class EventController extends Controller
             'url' => route('events.show', ['event' => $event->id]),
         ]);
 
+        $canRsvp = $user->is_active
+            && $user->family_care_id !== null
+            && $user->family_care_id === $event->family_care_id;
+        $myRsvpRecord = $canRsvp
+            ? $event->rsvps()->where('user_id', $user->id)->first()
+            : null;
+        $myRsvp = $myRsvpRecord?->response?->value;
+        $myRsvpDeclineReason = $myRsvpRecord?->decline_reason;
+
         $attendanceMembers = [];
         $attendanceSummary = ['present' => 0, 'absent' => 0, 'excused' => 0, 'unmarked' => 0];
+        $rsvpSummary = null;
         if ($canManage) {
             $existingAttendances = $event->attendances()->get()->keyBy('user_id');
+            $rsvpsByUserId = $event->rsvps()->get()->keyBy('user_id');
+            $rsvpSummary = ['going' => 0, 'declined' => 0, 'pending' => 0];
+            $eventDateFormatted = $event->scheduled_at->translatedFormat('d M Y · H:i').' WIB';
+            $fcName = $fc?->name ?? 'Rayon FC';
+            $eventShareUrl = route('events.show', ['event' => $event->id]);
 
             $fcUsers = User::query()
                 ->forFamilyCare($event->family_care_id)
@@ -495,6 +798,29 @@ class EventController extends Controller
             foreach ($fcUsers as $member) {
                 $record = $existingAttendances->get($member->id);
                 $statusVal = $record?->status?->value;
+                $rsvpRecord = $rsvpsByUserId->get($member->id);
+                $rsvpVal = $rsvpRecord?->response?->value;
+                $rsvpReason = $rsvpRecord?->decline_reason;
+                $canMemberRsvp = $member->isHeadDepartFc()
+                    || $member->isLeaderWilayahFc()
+                    || $member->isLeaderRayonFc()
+                    || $member->isMemberFc()
+                    || $member->isFuTeam();
+
+                $rsvpWhatsappUrl = null;
+                if ($canMemberRsvp && $member->phone !== null) {
+                    if ($rsvpVal === null) {
+                        $rsvpWhatsappUrl = PhoneNormalizer::toWhatsAppUrl(
+                            $member->phone,
+                            "Shalom {$member->name}! Jangan lupa konfirmasi kehadiran untuk acara *{$event->title}* ({$eventDateFormatted}) di {$fcName} ya. Detail & RSVP: {$eventShareUrl}"
+                        );
+                    } elseif ($rsvpVal === EventRsvpResponse::Declined->value) {
+                        $rsvpWhatsappUrl = PhoneNormalizer::toWhatsAppUrl(
+                            $member->phone,
+                            "Shalom {$member->name}, terima kasih sudah mengabari bahwa kamu berhalangan hadir di *{$event->title}* ({$eventDateFormatted}). Kami doakan semuanya dilancarkan ya!"
+                        );
+                    }
+                }
 
                 if ($statusVal === 'present') {
                     $attendanceSummary['present']++;
@@ -504,6 +830,16 @@ class EventController extends Controller
                     $attendanceSummary['excused']++;
                 } else {
                     $attendanceSummary['unmarked']++;
+                }
+
+                if ($canMemberRsvp) {
+                    if ($rsvpVal === 'going') {
+                        $rsvpSummary['going']++;
+                    } elseif ($rsvpVal === 'declined') {
+                        $rsvpSummary['declined']++;
+                    } else {
+                        $rsvpSummary['pending']++;
+                    }
                 }
 
                 $tierRole = $member->fcTierRole();
@@ -517,6 +853,10 @@ class EventController extends Controller
                     'role_label' => $tierRole->label(),
                     'status' => $statusVal,
                     'checked_in_at_formatted' => $record?->checked_in_at?->format('H:i') ? $record->checked_in_at->format('H:i').' WIB' : null,
+                    'rsvp_response' => $rsvpVal,
+                    'rsvp_decline_reason' => $rsvpReason,
+                    'rsvp_whatsapp_url' => $rsvpWhatsappUrl,
+                    'can_rsvp' => $canMemberRsvp,
                 ];
             }
         }
@@ -612,6 +952,10 @@ class EventController extends Controller
             ],
             'activeTab' => $activeTab,
             'canManageEvents' => $canManage,
+            'canRsvp' => $canRsvp,
+            'myRsvp' => $myRsvp,
+            'myRsvpDeclineReason' => $myRsvpDeclineReason,
+            'rsvpSummary' => $rsvpSummary,
             'attendanceMembers' => $attendanceMembers,
             'attendanceSummary' => $attendanceSummary,
             'feedbackData' => $feedbackPayload,

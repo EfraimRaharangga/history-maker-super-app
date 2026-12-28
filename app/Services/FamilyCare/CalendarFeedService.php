@@ -7,6 +7,7 @@ namespace App\Services\FamilyCare;
 use App\Enums\AttendanceStatus;
 use App\Models\Event;
 use App\Models\FamilyCare;
+use App\Models\InternalMeeting;
 use App\Models\User;
 use App\Support\PhoneNormalizer;
 use Carbon\Carbon;
@@ -81,6 +82,63 @@ class CalendarFeedService
                 'can_manage' => $includeDraftsForFamilyCareId !== null && $ev->family_care_id === $includeDraftsForFamilyCareId,
             ];
         })->all();
+    }
+
+    /**
+     * Build internal meeting calendar items visible to the viewer for a padded YYYY-MM month window.
+     * Never returns items for Member FC or FU Team.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function getInternalMeetingsForMonth(
+        string $yearMonth,
+        User $viewer,
+        InternalMeetingAudienceService $audienceService,
+        ?string $wilayahId = null
+    ): array {
+        if (! $audienceService->canAccessInternalMeetings($viewer)) {
+            return [];
+        }
+
+        $monthStart = $this->parseMonth($yearMonth);
+        $rangeStart = $monthStart->copy()->subDays(7)->startOfDay();
+        $rangeEnd = $monthStart->copy()->endOfMonth()->addDays(7)->endOfDay();
+
+        return $audienceService->visibleMeetingsQuery($viewer, $wilayahId)
+            ->with('wilayah')
+            ->withCount([
+                'attendances as present_count' => static fn ($q) => $q->where('status', AttendanceStatus::Present->value),
+            ])
+            ->whereBetween('scheduled_at', [$rangeStart, $rangeEnd])
+            ->orderBy('scheduled_at')
+            ->get()
+            ->map(static function (InternalMeeting $meeting) use ($viewer): array {
+                return [
+                    'id' => 'im-'.$meeting->id,
+                    'kind' => 'internal_meeting',
+                    'title' => $meeting->title,
+                    'date' => $meeting->scheduled_at->format('Y-m-d'),
+                    'time_label' => $meeting->scheduled_at->format('H:i').' WIB',
+                    'end_time_label' => null,
+                    'wilayah_code' => $meeting->wilayah?->code,
+                    'wilayah_name' => $meeting->wilayah?->name,
+                    'family_care_id' => null,
+                    'family_care_code' => 'INT',
+                    'family_care_name' => $meeting->wilayah?->name ?? 'Departemen FC',
+                    'color_token' => 'violet',
+                    'status' => $meeting->status->value,
+                    'status_label' => $meeting->status->label(),
+                    'meeting_mode' => $meeting->meeting_mode->value,
+                    'meeting_mode_label' => $meeting->meeting_mode->label(),
+                    'location' => $meeting->location_or_link,
+                    'event_type_name' => 'Meet Internal',
+                    'scope_label' => $meeting->scope->shortLabel(),
+                    'present_count' => (int) $meeting->present_count,
+                    'event_url' => route('internal-meetings.show', $meeting->id),
+                    'can_manage' => $meeting->canBeManagedBy($viewer),
+                ];
+            })
+            ->all();
     }
 
     /**

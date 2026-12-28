@@ -15,6 +15,7 @@ import {
 import { id as idLocale } from 'date-fns/locale';
 import {
     ArrowUpRight,
+    Briefcase,
     Cake,
     ChevronLeft,
     ChevronRight,
@@ -22,6 +23,7 @@ import {
     MapPin,
     MessageCircle,
     Users,
+    Video,
 } from 'lucide-react';
 import * as React from 'react';
 
@@ -212,6 +214,11 @@ export function EditorialCalendar({
                                                     key={item.id}
                                                     className="h-1.5 w-1.5 rounded-full bg-amber-500"
                                                 />
+                                            ) : item.kind === 'internal_meeting' ? (
+                                                <span
+                                                    key={item.id}
+                                                    className="h-1.5 w-1.5 rounded-full bg-ink"
+                                                />
                                             ) : (
                                                 <span
                                                     key={item.id}
@@ -239,6 +246,26 @@ export function EditorialCalendar({
                                                     <Cake className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                                                     <span className="truncate">
                                                         {item.title.replace(/^Ulang Tahun:\s*/, '')}
+                                                    </span>
+                                                </button>
+                                            );
+                                        }
+
+                                        if (item.kind === 'internal_meeting') {
+                                            return (
+                                                <button
+                                                    key={item.id}
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setActiveItem(item);
+                                                    }}
+                                                    className="flex w-full items-center gap-1.5 truncate rounded-md border-l-2 border-primary bg-accent/80 px-1.5 py-0.5 text-left text-xs font-medium text-ink hover:bg-accent"
+                                                >
+                                                    <Briefcase className="h-3 w-3 shrink-0 text-primary" />
+                                                    <span className="truncate">
+                                                        {item.time_label ? `${item.time_label.slice(0, 5)} ` : ''}
+                                                        {item.title}
                                                     </span>
                                                 </button>
                                             );
@@ -293,6 +320,7 @@ export function EditorialCalendar({
                     <div className="divide-y divide-border/70 rounded-lg bg-card">
                         {selectedDayItems.map((item) => {
                             const isBirthday = item.kind === 'birthday';
+                            const isInternal = item.kind === 'internal_meeting';
                             const color = getFcColor(item.color_token);
 
                             return (
@@ -305,6 +333,8 @@ export function EditorialCalendar({
                                     <div className="flex min-w-0 items-start gap-2.5">
                                         {isBirthday ? (
                                             <Cake className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                                        ) : isInternal ? (
+                                            <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                                         ) : (
                                             <span
                                                 className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${color.dot}`}
@@ -317,7 +347,9 @@ export function EditorialCalendar({
                                             <div className="text-xs text-muted-foreground">
                                                 {isBirthday
                                                     ? `${item.role_label ?? 'Anggota'}${item.age ? ` · Ulang tahun ke-${item.age}` : ''}`
-                                                    : `${showFcPrefix ? `${item.family_care_code} · ` : ''}${item.time_label ?? ''}${item.location ? ` · ${item.location}` : ''}`}
+                                                    : isInternal
+                                                      ? `Meet Internal · ${item.meeting_mode_label ?? 'Offline'} · ${item.scope_label ?? 'Rapat Leader'}${item.time_label ? ` · ${item.time_label}` : ''}${item.location ? ` · ${item.location}` : ''}`
+                                                      : `${showFcPrefix ? `${item.family_care_code} · ` : ''}${item.time_label ?? ''}${item.location ? ` · ${item.location}` : ''}`}
                                             </div>
                                         </div>
                                     </div>
@@ -372,10 +404,16 @@ export function EditorialCalendar({
                     ) : activeItem ? (
                         <>
                             <DialogHeader>
-                                <DialogTitle>{activeItem.title}</DialogTitle>
+                                <DialogTitle className="flex items-center gap-2">
+                                    {activeItem.kind === 'internal_meeting' && (
+                                        <Briefcase className="h-5 w-5 shrink-0 text-primary" />
+                                    )}
+                                    <span>{activeItem.title}</span>
+                                </DialogTitle>
                                 <DialogDescription>
-                                    {activeItem.family_care_name} · {activeItem.event_type_name} ·{' '}
-                                    {activeItem.status_label}
+                                    {activeItem.kind === 'internal_meeting'
+                                        ? `Meet Internal · ${activeItem.meeting_mode_label ?? 'Offline'} · ${activeItem.scope_label ?? 'Rapat Leader'}${activeItem.wilayah_name ? ` (${activeItem.wilayah_name})` : ''} · ${activeItem.status_label}`
+                                        : `${activeItem.family_care_name} · ${activeItem.event_type_name} · ${activeItem.status_label}`}
                                 </DialogDescription>
                             </DialogHeader>
 
@@ -394,8 +432,12 @@ export function EditorialCalendar({
                                 </div>
                                 {activeItem.location && (
                                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                        <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                        <span>{activeItem.location}</span>
+                                        {activeItem.meeting_mode === 'online' ? (
+                                            <Video className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                        ) : (
+                                            <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                        )}
+                                        <span className="break-all">{activeItem.location}</span>
                                     </div>
                                 )}
 
@@ -414,9 +456,13 @@ export function EditorialCalendar({
                                         >
                                             <Link href={activeItem.event_url}>
                                                 <span>
-                                                    {activeItem.can_manage
-                                                        ? 'Buka Detail & Kelola Acara'
-                                                        : 'Lihat Detail Acara'}
+                                                    {activeItem.kind === 'internal_meeting'
+                                                        ? activeItem.can_manage
+                                                            ? 'Buka Detail & Kelola Meet'
+                                                            : 'Buka Detail Meet'
+                                                        : activeItem.can_manage
+                                                          ? 'Buka Detail & Kelola Acara'
+                                                          : 'Lihat Detail Acara'}
                                                 </span>
                                                 <ArrowUpRight className="h-4 w-4" />
                                             </Link>

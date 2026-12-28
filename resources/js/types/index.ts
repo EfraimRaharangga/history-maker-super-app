@@ -160,21 +160,24 @@ export interface CandidateLeaderOption {
 
 export interface CalendarEventItem {
     id: string;
-    kind: 'event' | 'birthday';
+    kind: 'event' | 'birthday' | 'internal_meeting';
     title: string;
     date: string;
     time_label: string | null;
     end_time_label?: string | null;
     wilayah_code?: string | null;
     wilayah_name?: string | null;
-    family_care_id: string;
+    family_care_id: string | null;
     family_care_code: string;
     family_care_name: string;
     color_token: FcColorToken;
     status?: EventStatusValue;
     status_label?: string;
+    meeting_mode?: MeetingModeValue;
+    meeting_mode_label?: string;
     location?: string | null;
     event_type_name?: string | null;
+    scope_label?: string;
     present_count?: number;
     event_url?: string | null;
     can_manage?: boolean;
@@ -183,6 +186,116 @@ export interface CalendarEventItem {
     whatsapp_url?: string | null;
     is_participant?: boolean;
     age?: number | null;
+}
+
+export type EventRsvpResponseValue = 'going' | 'declined';
+
+export interface EventRsvpSummary {
+    going: number;
+    declined: number;
+    pending: number;
+}
+
+export type MeetingModeValue = 'offline' | 'online';
+
+export interface HomeBannerItem {
+    id: string;
+    title: string | null;
+    image_url: string;
+    link_url: string | null;
+}
+
+export interface HomeBannerAdminItem {
+    id: string;
+    title: string | null;
+    image_url: string;
+    link_url: string | null;
+    sort_order: number;
+    is_active: boolean;
+    starts_at: string | null;
+    ends_at: string | null;
+    starts_at_input: string;
+    ends_at_input: string;
+    schedule_label: string;
+    is_currently_visible: boolean;
+}
+
+export interface HomeDraftItem {
+    id: string;
+    kind: 'event' | 'internal_meeting';
+    title: string;
+    meta_label: string;
+    scheduled_at: string;
+    date_formatted: string;
+    detail_url: string;
+    publish_url: string;
+}
+
+export type InternalMeetingScopeValue = 'wilayah_rayons' | 'head_wilayah' | 'head_all_leaders';
+
+export interface InternalMeetingScopeOption {
+    value: InternalMeetingScopeValue;
+    label: string;
+    description: string;
+}
+
+export interface InternalMeetingSummaryItem {
+    id: string;
+    title: string;
+    scope: InternalMeetingScopeValue;
+    scope_label: string;
+    scope_description: string;
+    wilayah_name: string | null;
+    status: EventStatusValue;
+    status_label: string;
+    meeting_mode: MeetingModeValue;
+    meeting_mode_label: string;
+    is_locked: boolean;
+    scheduled_at: string;
+    event_date_formatted: string;
+    location_or_link: string | null;
+    agenda_notes: string | null;
+    present_count: number;
+    can_manage: boolean;
+}
+
+export interface InternalMeetingDetailData {
+    id: string;
+    title: string;
+    scope: InternalMeetingScopeValue;
+    scope_label: string;
+    scope_description: string;
+    wilayah_name: string | null;
+    status: EventStatusValue;
+    status_label: string;
+    meeting_mode: MeetingModeValue;
+    meeting_mode_label: string;
+    is_locked: boolean;
+    scheduled_at: string;
+    scheduled_at_input: string;
+    event_date_formatted: string;
+    location_or_link: string | null;
+    agenda_notes: string | null;
+    creator_name: string | null;
+}
+
+export interface InternalMeetingAttendeeItem {
+    user_id: string;
+    member_code: string;
+    name: string;
+    phone: string | null;
+    role_label: string;
+    context_label: string;
+    status: AttendanceStatusValue | null;
+    checked_in_at_formatted: string | null;
+}
+
+export interface InternalMeetingAttendanceSummary {
+    total_invited: number;
+    present: number;
+    excused: number;
+    absent: number;
+    unmarked: number;
 }
 
 export interface EventTypeItem {
@@ -268,6 +381,10 @@ export interface AttendanceMemberItem {
     role_label: string;
     status: AttendanceStatusValue | null;
     checked_in_at_formatted: string | null;
+    rsvp_response: EventRsvpResponseValue | null;
+    rsvp_decline_reason: string | null;
+    rsvp_whatsapp_url: string | null;
+    can_rsvp: boolean;
 }
 
 export interface AttendanceSummaryCounts {

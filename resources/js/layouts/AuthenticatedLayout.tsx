@@ -9,6 +9,7 @@ import {
     Compass,
     ExternalLink,
     Home,
+    Image as ImageIcon,
     LayoutDashboard,
     LogOut,
     Map,
@@ -82,7 +83,7 @@ export default function AuthenticatedLayout({
     const page = usePage<SharedData>();
     const user = page.props.auth?.user;
     const unreviewedFeedbackCount = page.props.auth?.unreviewedFeedbackCount ?? 0;
-    const appVersion = page.props.appVersion ?? '0.4.0';
+    const appVersion = page.props.appVersion ?? '0.5.0';
     const abilities = user?.abilities;
     const currentUrl = page.url;
 
@@ -155,6 +156,14 @@ export default function AuthenticatedLayout({
                         matchPrefix: '/lead',
                         icon: LayoutDashboard,
                     },
+                    {
+                        key: 'banners',
+                        label: 'Kelola Banner',
+                        description: 'Atur banner carousel di halaman Home',
+                        href: route('head.banners.index'),
+                        matchPrefix: '/head/banners',
+                        icon: ImageIcon,
+                    },
                 ],
             });
         } else if (abilities?.can_view_wilayah_dashboard) {
@@ -182,6 +191,14 @@ export default function AuthenticatedLayout({
                         href: route('lead.dashboard'),
                         matchPrefix: '/lead',
                         icon: LayoutDashboard,
+                    },
+                    {
+                        key: 'banners',
+                        label: 'Kelola Banner',
+                        description: 'Atur banner carousel di halaman Home',
+                        href: route('head.banners.index'),
+                        matchPrefix: '/head/banners',
+                        icon: ImageIcon,
                     },
                 ],
             });
