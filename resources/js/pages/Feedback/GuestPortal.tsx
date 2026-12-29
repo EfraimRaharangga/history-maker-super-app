@@ -106,8 +106,8 @@ export default function GuestPortal({
                 </header>
 
                 {submitted ? (
-                    <div className="space-y-4 rounded-xl bg-emerald-50/80 p-6 text-center">
-                        <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-700" />
+                    <div className="space-y-4 rounded-xl bg-emerald-50/80 p-6 text-center dark:bg-emerald-950/60">
+                        <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-700 dark:text-emerald-400" />
                         <h1 className="font-heading text-lg font-semibold text-ink">
                             Terima Kasih atas Masukanmu
                         </h1>
@@ -154,7 +154,7 @@ export default function GuestPortal({
                         <Button
                             type="submit"
                             disabled={pinForm.processing}
-                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             <KeyRound className="h-4 w-4" />
                             <span>Verifikasi PIN</span>
@@ -394,7 +394,7 @@ export default function GuestPortal({
                         <Button
                             type="submit"
                             disabled={fbForm.processing}
-                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             {fbForm.processing ? 'Mengirim...' : 'Kirim Feedback Anonim'}
                         </Button>

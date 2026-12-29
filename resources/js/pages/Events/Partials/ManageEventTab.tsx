@@ -247,7 +247,7 @@ export function ManageEventTab({
                         <Button
                             type="submit"
                             disabled={form.processing}
-                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 sm:h-10 sm:w-auto"
                         >
                             <Save className="h-4 w-4" />
                             <span>
@@ -259,7 +259,7 @@ export function ManageEventTab({
                             type="button"
                             variant="ghost"
                             onClick={handleDeleteEvent}
-                            className="h-11 w-full rounded-lg text-rose-600 hover:bg-rose-50 sm:h-10 sm:w-auto"
+                            className="h-11 w-full rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 sm:h-10 sm:w-auto"
                         >
                             <Trash2 className="h-4 w-4" />
                             <span>Hapus Acara</span>

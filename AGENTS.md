@@ -36,6 +36,13 @@ This document defines mandatory architectural invariants, security boundaries, U
   - Fixed full-width (`w-full`) mobile bottom sheets (`DialogContent mobileSheet` & `SheetContent side="bottom"`) with `useVisualViewportInset` soft-keyboard handling and focus auto-scroll across all bottom-sheet forms/editors.
   - Standardized multi-filter pages (`/events`, `/internal-meetings`, `/members`, `/feedback-data`, `/head/feedback`, `/wilayah/feedback`, `/attendance`, `/calendar`, inline calendar on `/home`) on `<FilterSheetModal>`, `<FilterTriggerButton>`, and `<ActiveFilterChips>`.
   - Replaced native `<datalist>` Kecamatan/Kelurahan fields with inline cascading `<AreaCombobox>` (`Profile/Index.tsx`, `Members/Index.tsx`) with Title-Case custom entry fallback, cleaned redundant technical parentheticals (`(PIN 4-Digit)`, `(Participant)`), and renamed `"Family Care Hub"` to **`History Maker Super App`**.
+- **v0.6.0 (Completed — Dark Mode, Home Shortcuts Max 8 Slots & Display Preferences):**
+  - Added Warm Plum-Charcoal Tailwind CSS v4 Dark Mode (`@custom-variant dark`, `.dark` CSS tokens, `color-scheme`, dynamic `--chart-1..5`, anti-FOUC inline `<script>` & dynamic `<meta name="theme-color">` in `app.blade.php`), and audited Recharts + hardcoded light-mode colors across `resources/js/`.
+  - Moved `Kalender` into the `/home` shortcut icon grid for `Leader Rayon FC` (5 icons) and enforced the Max 8 Shortcut Slots rule (`7 + Lainnya` bottom-sheet) via `resources/js/lib/shortcuts.ts`.
+  - Added zero-migration `localStorage` Display Preferences (`resources/js/lib/preferences.ts`, `resources/js/hooks/use-app-preferences.ts`, key `hm_app_preferences`, default `theme: 'system'`) with `/profile#pengaturan-tampilan` inline UI, `/home` visibility toggles, and quick links in `AuthenticatedLayout.tsx`.
+- **v0.7.0 (Completed — Public Landing Page, PWA Install Flow & Privacy-Safe Event Shelf):**
+  - Replaced guest `/` redirect to `/login` with `App\Http\Controllers\Public\LandingPageController` rendering `resources/js/pages/Landing/Index.tsx` (authenticated users still redirect to `defaultHomeRouteName()`).
+  - Added 5 editorial mobile-first sections (Hero synced with `HomeBanner::activeNow()` + fallback, Apa itu History Maker, reused `VisionMissionContent`, Tema Tahun Ini `Culture Shapers` / Matius 5:16 & Roma 12:2, and privacy-safe `Published`/`Done` event shelf max 8 using `poster_url` only) plus `Download App` PWA install hook (`use-pwa-install.ts`, standalone auto-hide, iOS Safari 2-step sheet, optional `APP_ANDROID_APK_URL`).
 - **Next Major Milestone (Planned — Thrive & FU Team Module):**
   - Monthly **Thrive** service events, check-in, and Follow-Up (`FU Team`) workflows converting Thrive newcomers into Rayon FC `Participant` records using the existing `users` table as the Single Person Directory. Do not create duplicate person tables when designing Thrive.
 
@@ -98,6 +105,7 @@ Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimu
 - **No "Co-Leader" / "Wakil Leader" Labels:** Always use equal leadership titles (`Leader Wilayah FC`, `Leader Rayon FC`).
 - **Zero-Emoji Rule:** NEVER place Unicode emojis in `app/`, `resources/js/`, `database/`, or `tests/`. Use `lucide-react` icons exclusively.
 - **Indonesian User-Facing Copy (Strict English Status Labels):** User-facing UI labels, headings, validation messages, and empty states use warm Indonesian. Brand the app as **`History Maker Super App`** (never `"Family Care Hub"`). Avoid redundant technical parentheticals like `(PIN 4-Digit)` or `(Participant)` in buttons/titles. Event statuses are strictly `Draft`, `Published`, `Done` (no parenthetical descriptions). Keep code identifiers, comments, tests, and technical docs in English.
+- **Max 8 Shortcut Slots Rule:** Shortcut icon grids/strips (such as on `/home`) MUST display at most **8 slots** (`grid-cols-4`). If a role has `<= 8` items, show all of them; if **`> 8`**, show the first **7 priority icons** and make the **8th slot a mandatory `Lainnya` trigger** (`LayoutGrid` or `MoreHorizontal` from `lucide-react`) that opens a full-width (`w-full`) mobile-first bottom sheet (`>= 44px` touch targets) for the remaining items via `partitionShortcutTiles()` in `resources/js/lib/shortcuts.ts`.
 
 ---
 
@@ -111,7 +119,7 @@ Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimu
 | `app/Services/FamilyCare/` | `HeadFcAnalyticsService`, `HeadFeedbackAnalyticsService`, `WilayahAnalyticsService`, `LeadFcAnalyticsService`, `CalendarFeedService`, `ShepherdRadarService` |
 | `app/Http/Middleware/` | `SecurityHeaders`, `EnsureWhitelistedActiveUser`, `EnsureHeadDepartFc`, `EnsureLeaderWilayahOrHead`, `EnsureLeaderFc`, `EnsureCanAccessEvents`, `EnsureCanManageMembers`, `HandleInertiaRequests` |
 | `app/Http/Controllers/` | `Auth/`, `Head/`, `Wilayah/`, `Lead/`, `Events/`, `Attendance/`, `Feedback/`, `Members/`, `Profile/` |
-| `config/` | `app.php` (version `0.5.3`), `ziggy.php` (`public` unauthenticated route group) |
+| `config/` | `app.php` (version `0.7.1`, optional `android_apk_url`), `ziggy.php` (`public` unauthenticated route group) |
 | `resources/js/layouts/` | `AuthenticatedLayout.tsx` (Header w/ context + unread Feedback dot + Radix Account Dropdown, Mobile Bottom Nav, Footer w/ `v{appVersion}`) |
 | `resources/js/components/calendar/` | `EditorialCalendar.tsx` (Mobile-First Google-Calendar-style component) |
 | `resources/js/lib/fc-colors.ts` | 8 muted editorial color tokens for Wilayah & Rayon FC |

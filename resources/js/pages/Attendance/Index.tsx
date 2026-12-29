@@ -169,7 +169,7 @@ export default function AttendanceIndex({
     const renderStatusText = (status: AttendanceStatusValue | null | undefined): React.ReactElement => {
         if (status === 'present') {
             return (
-                <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700">
+                <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     Hadir
                 </span>
@@ -177,7 +177,7 @@ export default function AttendanceIndex({
         }
         if (status === 'excused') {
             return (
-                <span className="inline-flex items-center gap-1.5 text-xs text-amber-700">
+                <span className="inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                     Izin
                 </span>
@@ -185,7 +185,7 @@ export default function AttendanceIndex({
         }
         if (status === 'absent') {
             return (
-                <span className="inline-flex items-center gap-1.5 text-xs text-rose-600">
+                <span className="inline-flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
                     Absen
                 </span>
@@ -205,7 +205,7 @@ export default function AttendanceIndex({
         <div>
             <div className="mb-3 flex items-baseline justify-between gap-2">
                 <h3 className="font-heading text-base font-semibold text-ink">{title}</h3>
-                <span className={`shrink-0 text-xs ${showWa ? 'text-amber-700' : 'text-muted-foreground'}`}>
+                <span className={`shrink-0 text-xs ${showWa ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}>
                     {subtitle}
                 </span>
             </div>
@@ -237,7 +237,7 @@ export default function AttendanceIndex({
                                         href={item.whatsapp_url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-[#EFE4D6] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none sm:min-h-9"
+                                        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none sm:min-h-9"
                                     >
                                         <MessageCircle className="h-4 w-4" />
                                         <span>Sapa WA</span>
@@ -313,7 +313,7 @@ export default function AttendanceIndex({
                                     </div>
 
                                     <div className="flex items-center justify-between gap-4 sm:justify-end">
-                                        <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-emerald-700">
+                                        <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                                             <Users className="h-4 w-4" />
                                             {ev.present_count} hadir
                                         </span>
@@ -518,7 +518,7 @@ export default function AttendanceIndex({
                             <table className="w-full border-collapse text-left text-sm">
                                 <thead>
                                     <tr className="border-b border-border">
-                                        <th className="sticky left-0 z-10 border-r border-border/60 bg-[#FFFBF5] px-3 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                        <th className="sticky left-0 z-10 border-r border-border/60 bg-background px-3 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground">
                                             Anggota
                                         </th>
                                         {matrixEvents.map((ev) => (
@@ -547,7 +547,7 @@ export default function AttendanceIndex({
                                 <tbody className="divide-y divide-border/70">
                                     {filteredMatrixRows.map((row) => (
                                         <tr key={row.user_id} className="group hover:bg-secondary/60">
-                                            <td className="sticky left-0 z-10 border-r border-border/60 bg-[#FFFBF5] px-3 py-3 whitespace-nowrap group-hover:bg-[#F7EFE5]">
+                                            <td className="sticky left-0 z-10 border-r border-border/60 bg-background px-3 py-3 whitespace-nowrap group-hover:bg-secondary">
                                                 <div className="min-w-36">
                                                     <div className="font-medium text-ink">
                                                         {row.name}

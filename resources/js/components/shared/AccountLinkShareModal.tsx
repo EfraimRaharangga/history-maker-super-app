@@ -92,7 +92,7 @@ export function AccountLinkShareModal({
 
                 {invite && (
                     <div className="space-y-4">
-                        <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+                        <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
                             <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
                             <span>
                                 Berlaku <strong>{validityLabel}</strong> (hingga{' '}
@@ -121,7 +121,7 @@ export function AccountLinkShareModal({
                             <Button
                                 type="button"
                                 onClick={handleCopy}
-                                className="h-11 flex-1 rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-[#6534C4]"
+                                className="h-11 flex-1 rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
                             >
                                 {copied ? (
                                     <>

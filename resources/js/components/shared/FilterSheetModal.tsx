@@ -149,7 +149,7 @@ export function FilterSheetModal({
                     <Button
                         type="button"
                         onClick={onApply}
-                        className="h-11 flex-1 rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
+                        className="h-11 flex-1 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 sm:h-10"
                     >
                         {applyLabel}
                     </Button>

@@ -38,7 +38,7 @@ export function CreateActionFab({
                     type="button"
                     onClick={() => setOpen(true)}
                     aria-label={ariaLabel}
-                    className="fixed right-4 bottom-20 z-40 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-white shadow-md transition-colors duration-150 hover:bg-[#6534C4] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none md:right-6 md:bottom-6"
+                    className="fixed right-4 bottom-20 z-40 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md transition-colors duration-150 hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none md:right-6 md:bottom-6"
                 >
                     <Plus className="h-6 w-6" aria-hidden="true" />
                 </button>
@@ -94,7 +94,7 @@ export function CreateActionFab({
         <Link
             href={href}
             aria-label={ariaLabel}
-            className="fixed right-4 bottom-20 z-40 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-white shadow-md transition-colors duration-150 hover:bg-[#6534C4] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none md:right-6 md:bottom-6"
+            className="fixed right-4 bottom-20 z-40 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md transition-colors duration-150 hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none md:right-6 md:bottom-6"
         >
             <Plus className="h-6 w-6" aria-hidden="true" />
         </Link>

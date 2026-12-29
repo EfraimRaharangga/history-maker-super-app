@@ -188,7 +188,7 @@ export default function InternalMeetingsIndex({
                         <Button
                             asChild
                             size="sm"
-                            className="hidden h-10 shrink-0 rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] md:inline-flex"
+                            className="hidden h-10 shrink-0 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 md:inline-flex"
                         >
                             <Link href={route('internal-meetings.create')}>
                                 <Briefcase className="h-4 w-4" />

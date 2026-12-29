@@ -19,6 +19,7 @@ use App\Http\Controllers\InternalMeetings\InternalMeetingController;
 use App\Http\Controllers\Lead\LeadDashboardController;
 use App\Http\Controllers\Members\MemberManagementController;
 use App\Http\Controllers\Profile\UserProfileController;
+use App\Http\Controllers\Public\LandingPageController;
 use App\Http\Controllers\Wilayah\RayonManagementController;
 use App\Http\Controllers\Wilayah\WilayahDashboardController;
 use App\Http\Controllers\Wilayah\WilayahFeedbackAnalyticsController;
@@ -31,17 +32,8 @@ use App\Http\Middleware\EnsureWhitelistedActiveUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// 1. Root entrypoint redirects based on authenticated role priority
-Route::get('/', static function (Request $request) {
-    $user = $request->user();
-    if ($user !== null) {
-        $user->loadMissing('roles');
-
-        return redirect()->route($user->defaultHomeRouteName());
-    }
-
-    return redirect()->route('login');
-})->name('home');
+// 1. Root entrypoint: Public Landing Page for guests; role default redirect for authenticated users
+Route::get('/', LandingPageController::class)->name('home');
 
 // 2. Public 100% Anonymous Feedback Portal
 Route::prefix('feedback')->name('feedback.')->group(function (): void {

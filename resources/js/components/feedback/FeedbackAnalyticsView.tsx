@@ -520,7 +520,7 @@ export function FeedbackAnalyticsView({
 
                     <div className="lg:px-5">
                         <div className="text-xs text-muted-foreground">Belum Dibahas</div>
-                        <div className="mt-1 font-heading text-3xl font-semibold tabular-nums text-amber-700">
+                        <div className="mt-1 font-heading text-3xl font-semibold tabular-nums text-amber-700 dark:text-amber-400">
                             {kpis?.unreviewed_count ?? 0}
                         </div>
                         <div className="mt-1 text-xs text-muted-foreground">
@@ -556,7 +556,7 @@ export function FeedbackAnalyticsView({
                                                 {item.count} ({pct}%)
                                             </span>
                                         </div>
-                                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5D9CC]/75">
+                                        <div className="h-2 w-full overflow-hidden rounded-full bg-border/75">
                                             <div
                                                 className="h-full rounded-full bg-primary transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                                 style={{ width: `${pct}%` }}
@@ -583,7 +583,7 @@ export function FeedbackAnalyticsView({
                                                 {item.count} ({pct}%)
                                             </span>
                                         </div>
-                                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5D9CC]/75">
+                                        <div className="h-2 w-full overflow-hidden rounded-full bg-border/75">
                                             <div
                                                 className="h-full rounded-full bg-emerald-600 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                                 style={{ width: `${pct}%` }}
@@ -674,7 +674,7 @@ export function FeedbackAnalyticsView({
                                                         {r.total_feedbacks} masukan
                                                     </span>
                                                     {r.unreviewed_count > 0 && (
-                                                        <span className="font-mono tabular-nums text-amber-700">
+                                                        <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400">
                                                             {' '}
                                                             · {r.unreviewed_count} belum dibahas
                                                         </span>
@@ -683,7 +683,7 @@ export function FeedbackAnalyticsView({
                                             </div>
                                             <div className="shrink-0 text-right font-mono text-xs tabular-nums">
                                                 {r.needs_attention_count > 0 ? (
-                                                    <span className="font-semibold text-amber-700">
+                                                    <span className="font-semibold text-amber-700 dark:text-amber-400">
                                                         {r.needs_attention_count} perhatian
                                                     </span>
                                                 ) : (

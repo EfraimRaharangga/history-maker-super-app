@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @plugin 'tailwindcss-animate';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -36,11 +38,11 @@
     --color-lavender: var(--lavender);
     --color-sand: var(--sand);
 
-    --color-chart-1: #3d236b;
-    --color-chart-2: #7743db;
-    --color-chart-3: #c3acd0;
-    --color-chart-4: #685b75;
-    --color-chart-5: #047857;
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
 }
 
 @layer base {
@@ -54,6 +56,7 @@
 }
 
 :root {
+    color-scheme: light;
     --background: #fffbf5;
     --foreground: #42354f;
     --ink: #23192d;
@@ -76,8 +79,44 @@
     --border: #e5d9cc;
     --input: #ddd0c3;
     --ring: #7743db;
+    --chart-1: #3d236b;
+    --chart-2: #7743db;
+    --chart-3: #c3acd0;
+    --chart-4: #685b75;
+    --chart-5: #047857;
     --radius: 0.5rem;
     --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+    color-scheme: dark;
+    --background: #16121c;
+    --foreground: #dbd3e6;
+    --ink: #f4effa;
+    --sand: #282233;
+    --lavender: #7a5ea3;
+    --card: #1f1a27;
+    --card-foreground: #f4effa;
+    --popover: #1f1a27;
+    --popover-foreground: #f4effa;
+    --primary: #a47bf5;
+    --primary-foreground: #140e1d;
+    --secondary: #282233;
+    --secondary-foreground: #dbd3e6;
+    --muted: #282233;
+    --muted-foreground: #a89bb9;
+    --accent: #2c2140;
+    --accent-foreground: #dccdf8;
+    --destructive: #f43f5e;
+    --destructive-foreground: #ffffff;
+    --border: #342c42;
+    --input: #423854;
+    --ring: #a47bf5;
+    --chart-1: #7c4ddb;
+    --chart-2: #a47bf5;
+    --chart-3: #d5c1e8;
+    --chart-4: #a89bb9;
+    --chart-5: #34d399;
 }
 
 @layer base {

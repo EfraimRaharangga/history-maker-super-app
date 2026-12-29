@@ -57,7 +57,7 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                 </div>
 
                 {status && (
-                    <div role="status" className="mb-5 rounded-xl bg-emerald-50/90 px-4 py-3 text-sm font-medium text-emerald-800">
+                    <div role="status" className="mb-5 rounded-xl bg-emerald-50/90 px-4 py-3 text-sm font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
                         {status}
                     </div>
                 )}
@@ -126,7 +126,7 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                     <Button
                         type="submit"
                         disabled={form.processing}
-                        className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-[#6534C4]"
+                        className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
                     >
                         <KeyRound className="h-4 w-4" />
                         <span>{form.processing ? 'Memverifikasi...' : 'Masuk ke Aplikasi'}</span>
@@ -140,7 +140,7 @@ export default function Login({ status }: LoginProps): React.ReactElement {
 
                     <Link
                         href={route('feedback.index')}
-                        className="flex min-h-12 items-center justify-between rounded-xl bg-secondary px-4 py-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-[#EFE4D6]"
+                        className="flex min-h-12 items-center justify-between rounded-xl bg-secondary px-4 py-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-accent/70"
                     >
                         <span className="inline-flex items-center gap-2.5">
                             <MessageSquareHeart className="h-4 w-4 shrink-0 text-primary" />

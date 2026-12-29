@@ -203,7 +203,7 @@ export default function EventShow({
                             <Button
                                 type="button"
                                 onClick={() => setPendingStatusAction('published')}
-                                className="h-11 w-full shrink-0 rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
+                                className="h-11 w-full shrink-0 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 sm:h-10 sm:w-auto"
                             >
                                 <Send className="h-4 w-4" aria-hidden="true" />
                                 <span>Publish</span>
@@ -361,7 +361,7 @@ export default function EventShow({
                                                         }
                                                         className={`h-11 rounded-lg sm:h-10 sm:px-5 ${
                                                             myRsvp === 'going' && !showDeclineForm
-                                                                ? 'border-primary bg-primary text-primary-foreground hover:bg-[#6534C4]'
+                                                                ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'
                                                                 : 'bg-card text-foreground hover:bg-secondary'
                                                         }`}
                                                     >

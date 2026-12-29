@@ -216,7 +216,7 @@ export default function InternalMeetingShow({
                             <Button
                                 type="button"
                                 onClick={() => setPendingStatusAction('published')}
-                                className="h-11 w-full shrink-0 rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
+                                className="h-11 w-full shrink-0 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 sm:h-10 sm:w-auto"
                             >
                                 <Send className="h-4 w-4" aria-hidden="true" />
                                 <span>Publish</span>
@@ -415,7 +415,7 @@ export default function InternalMeetingShow({
                                             type="button"
                                             variant="ghost"
                                             onClick={() => setDeleteConfirmOpen(true)}
-                                            className="h-11 text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:h-10"
+                                            className="h-11 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 sm:h-10"
                                         >
                                             <Trash2 className="h-4 w-4" />
                                             <span>Hapus Meet Internal</span>
@@ -423,7 +423,7 @@ export default function InternalMeetingShow({
                                         <Button
                                             type="submit"
                                             disabled={form.processing}
-                                            className="h-11 rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
+                                            className="h-11 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 sm:h-10"
                                         >
                                             {form.processing ? 'Menyimpan...' : 'Simpan Perubahan'}
                                         </Button>
@@ -444,21 +444,21 @@ export default function InternalMeetingShow({
                                     <span aria-hidden="true">·</span>
                                     <span>
                                         Hadir:{' '}
-                                        <strong className="font-mono font-semibold text-emerald-700">
+                                        <strong className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                                             {attendanceSummary.present}
                                         </strong>
                                     </span>
                                     <span aria-hidden="true">·</span>
                                     <span>
                                         Izin:{' '}
-                                        <strong className="font-mono font-semibold text-amber-700">
+                                        <strong className="font-mono font-semibold text-amber-700 dark:text-amber-400">
                                             {attendanceSummary.excused}
                                         </strong>
                                     </span>
                                     <span aria-hidden="true">·</span>
                                     <span>
                                         Alpa:{' '}
-                                        <strong className="font-mono font-semibold text-rose-700">
+                                        <strong className="font-mono font-semibold text-rose-700 dark:text-rose-400">
                                             {attendanceSummary.absent}
                                         </strong>
                                     </span>

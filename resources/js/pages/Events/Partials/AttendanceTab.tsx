@@ -275,7 +275,7 @@ export function AttendanceTab({
 
                                             {isPresent ? (
                                                 <div className="flex items-center gap-2">
-                                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                                                         <Check className="h-4 w-4" />
                                                         Hadir
                                                     </span>
@@ -297,7 +297,7 @@ export function AttendanceTab({
                                                     size="sm"
                                                     disabled={isBusy}
                                                     onClick={() => handleMarkPresent(member.user_id)}
-                                                    className="h-11 rounded-lg bg-primary px-4 text-primary-foreground hover:bg-[#6534C4] sm:h-9"
+                                                    className="h-11 rounded-lg bg-primary px-4 text-primary-foreground hover:bg-primary/90 sm:h-9"
                                                 >
                                                     <Check className="h-4 w-4" />
                                                     <span>{isBusy ? '...' : 'Hadir'}</span>
@@ -321,7 +321,7 @@ export function AttendanceTab({
                             Daftar Hadir &amp; RSVP
                         </h4>
                     </div>
-                    <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700">
+                    <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                         {summary.present} Hadir
                     </span>
                 </div>
@@ -407,7 +407,7 @@ export function AttendanceTab({
                                                         rel="noopener noreferrer"
                                                         aria-label={`Chat WhatsApp ${member.name}`}
                                                     >
-                                                        <MessageCircle className="h-4 w-4 text-emerald-700" />
+                                                        <MessageCircle className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                                                         <span>Chat WA</span>
                                                     </a>
                                                 </Button>
@@ -416,7 +416,7 @@ export function AttendanceTab({
                                             {!isReadOnly &&
                                                 (isPresent ? (
                                                     <div className="flex shrink-0 items-center gap-1.5">
-                                                        <span className="hidden items-center gap-1 text-xs font-medium text-emerald-700 sm:inline-flex">
+                                                        <span className="hidden items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 sm:inline-flex">
                                                             <Check className="h-3.5 w-3.5" />
                                                             Hadir
                                                         </span>
@@ -428,7 +428,7 @@ export function AttendanceTab({
                                                             onClick={() =>
                                                                 handleCancel(member.user_id)
                                                             }
-                                                            className="h-10 shrink-0 rounded-lg text-xs text-muted-foreground hover:bg-rose-50 hover:text-rose-600 sm:h-9"
+                                                            className="h-10 shrink-0 rounded-lg text-xs text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 sm:h-9"
                                                         >
                                                             <X className="h-4 w-4" />
                                                             <span>Batalkan</span>
@@ -442,7 +442,7 @@ export function AttendanceTab({
                                                         onClick={() =>
                                                             handleMarkPresent(member.user_id)
                                                         }
-                                                        className="h-11 shrink-0 rounded-lg bg-primary px-3.5 text-primary-foreground hover:bg-[#6534C4] sm:h-9"
+                                                        className="h-11 shrink-0 rounded-lg bg-primary px-3.5 text-primary-foreground hover:bg-primary/90 sm:h-9"
                                                     >
                                                         <Check className="h-4 w-4" />
                                                         <span>{isBusy ? '...' : 'Hadir'}</span>

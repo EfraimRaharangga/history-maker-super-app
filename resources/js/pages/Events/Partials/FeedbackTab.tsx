@@ -123,7 +123,7 @@ export function FeedbackTab({
                                     className="rounded-lg bg-card"
                                 >
                                     {copied ? (
-                                        <Check className="h-4 w-4 text-emerald-700" />
+                                        <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                                     ) : (
                                         <Copy className="h-4 w-4" />
                                     )}
@@ -160,7 +160,7 @@ export function FeedbackTab({
                                         size="sm"
                                         disabled={busy}
                                         onClick={handleExpire}
-                                        className="rounded-lg text-rose-600 hover:bg-rose-50"
+                                        className="rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
                                     >
                                         <Ban className="h-4 w-4" />
                                         <span>Matikan</span>
@@ -181,7 +181,7 @@ export function FeedbackTab({
                 </div>
                 <div className="md:px-5">
                     <div className="text-xs text-muted-foreground">Belum Dibahas</div>
-                    <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-amber-700">
+                    <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-amber-700 dark:text-amber-400">
                         {feedbackData.summary.unreviewed_count}
                     </div>
                 </div>

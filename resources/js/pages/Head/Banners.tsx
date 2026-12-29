@@ -128,7 +128,7 @@ export default function HeadBanners({
                         <Button
                             type="button"
                             onClick={openCreate}
-                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 sm:h-10 sm:w-auto"
                         >
                             <Plus className="h-4 w-4" />
                             <span>Tambah Banner</span>
@@ -143,7 +143,7 @@ export default function HeadBanners({
                     <span aria-hidden="true">·</span>
                     <span>
                         Tayang Saat Ini:{' '}
-                        <strong className="font-mono text-emerald-700">{activeCount}</strong>
+                        <strong className="font-mono text-emerald-700 dark:text-emerald-400">{activeCount}</strong>
                     </span>
                 </div>
 
@@ -224,7 +224,7 @@ export default function HeadBanners({
                                             variant="ghost"
                                             size="sm"
                                             onClick={() => setDeletingBanner(banner)}
-                                            className="h-10 rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:h-9"
+                                            className="h-10 rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 sm:h-9"
                                         >
                                             <Trash2 className="h-4 w-4" />
                                             <span>Hapus</span>

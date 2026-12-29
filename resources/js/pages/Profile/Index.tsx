@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
     AtSign,
     Briefcase,
@@ -8,9 +8,13 @@ import {
     KeyRound,
     Mail,
     MapPin,
+    Monitor,
+    Moon,
     Pencil,
     Phone,
+    RotateCcw,
     ShieldCheck,
+    Sun,
     Trash2,
     User as UserIcon,
 } from 'lucide-react';
@@ -28,13 +32,15 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import { useAppPreferences } from '@/hooks/use-app-preferences';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import {
     DISTRICT_NAMES,
     getSubDistrictSuggestions,
     isKnownDistrict,
 } from '@/data/semarang-areas';
-import type { FormattedRole } from '@/types';
+import type { ThemePreference } from '@/lib/preferences';
+import type { FormattedRole, SharedData } from '@/types';
 
 interface ProfilePayload {
     id: string;
@@ -85,6 +91,19 @@ function getInitials(name: string): string {
 }
 
 export default function ProfileIndex({ profile }: ProfileIndexProps): React.ReactElement {
+    const page = usePage<SharedData>();
+    const abilities = page.props.auth?.user?.abilities;
+    const {
+        preferences,
+        setTheme,
+        setShowHomeCalendar,
+        setShowHomeBanner,
+        resetPreferences,
+        isDefault,
+    } = useAppPreferences();
+    const [resetNotice, setResetNotice] = React.useState(false);
+    const resetNoticeTimerRef = React.useRef<number | null>(null);
+
     const [activeSheet, setActiveSheet] = React.useState<ActiveSheet>(null);
     const [avatarPreviewUrl, setAvatarPreviewUrl] = React.useState<string | null>(null);
     const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -117,6 +136,35 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
             }
         };
     }, [avatarPreviewUrl]);
+
+    React.useEffect(() => {
+        return () => {
+            if (resetNoticeTimerRef.current !== null) {
+                window.clearTimeout(resetNoticeTimerRef.current);
+            }
+        };
+    }, []);
+
+    const handleResetPreferences = (): void => {
+        resetPreferences();
+        setResetNotice(true);
+        if (resetNoticeTimerRef.current !== null) {
+            window.clearTimeout(resetNoticeTimerRef.current);
+        }
+        resetNoticeTimerRef.current = window.setTimeout(() => {
+            setResetNotice(false);
+        }, 3000);
+    };
+
+    const themeOptions: Array<{
+        value: ThemePreference;
+        label: string;
+        icon: React.ComponentType<{ className?: string }>;
+    }> = [
+        { value: 'light', label: 'Terang', icon: Sun },
+        { value: 'dark', label: 'Gelap', icon: Moon },
+        { value: 'system', label: 'Ikuti Perangkat', icon: Monitor },
+    ];
 
     const openSheet = (sheet: ActiveSheet): void => {
         if (sheet === 'name') {
@@ -272,7 +320,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                             type="button"
                             onClick={() => openSheet('avatar')}
                             aria-label="Unggah foto profil"
-                            className="absolute right-0 bottom-0 inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-colors duration-150 hover:bg-[#6534C4] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            className="absolute right-0 bottom-0 inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-colors duration-150 hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                             <Camera className="h-4 w-4" />
                         </button>
@@ -466,6 +514,162 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                         </div>
                     </div>
                 </section>
+
+                {/* Inline Display Preferences (localStorage only) */}
+                <section
+                    id="pengaturan-tampilan"
+                    aria-labelledby="pengaturan-tampilan-heading"
+                    className="space-y-5 border-t border-border/70 pt-6"
+                >
+                    <div className="space-y-1 px-2">
+                        <h2
+                            id="pengaturan-tampilan-heading"
+                            className="font-heading text-base font-semibold text-ink"
+                        >
+                            Pengaturan Tampilan
+                        </h2>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                            Preferensi ini disimpan khusus di perangkat ini.
+                        </p>
+                    </div>
+
+                    {/* Theme Segmented Control */}
+                    <div className="space-y-2 px-2">
+                        <span className="block text-xs font-medium text-foreground">
+                            Tema Tampilan
+                        </span>
+                        <div
+                            role="radiogroup"
+                            aria-label="Tema tampilan"
+                            className="grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1"
+                        >
+                            {themeOptions.map((option) => {
+                                const selected = preferences.theme === option.value;
+                                return (
+                                    <button
+                                        key={option.value}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={selected}
+                                        onClick={() => setTheme(option.value)}
+                                        className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-10 sm:flex-row sm:gap-1.5 ${
+                                            selected
+                                                ? 'bg-card text-ink shadow-xs'
+                                                : 'text-muted-foreground hover:text-ink'
+                                        }`}
+                                    >
+                                        <option.icon className="h-4 w-4 shrink-0" />
+                                        <span className="text-center leading-tight">
+                                            {option.label}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Home Display Toggles */}
+                    {(abilities?.is_head_depart_fc || abilities?.can_view_events) && (
+                        <div className="divide-y divide-border/70 border-y border-border/70">
+                            {abilities?.is_head_depart_fc && (
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={preferences.showHomeCalendar}
+                                    onClick={() =>
+                                        setShowHomeCalendar(!preferences.showHomeCalendar)
+                                    }
+                                    className="flex min-h-14 w-full items-center justify-between gap-4 px-2 py-3 text-left transition-colors duration-150 hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-sm font-medium text-ink">
+                                            Kalender di Beranda
+                                        </p>
+                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                            {preferences.showHomeCalendar
+                                                ? 'Ditampilkan'
+                                                : 'Disembunyikan'}
+                                            {' · '}Ikon Kalender tetap tersedia di pintasan cepat
+                                            Beranda.
+                                        </p>
+                                    </div>
+                                    <span
+                                        aria-hidden="true"
+                                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 ${
+                                            preferences.showHomeCalendar
+                                                ? 'bg-primary'
+                                                : 'bg-input'
+                                        }`}
+                                    >
+                                        <span
+                                            className={`inline-block h-4 w-4 rounded-full bg-card shadow-xs transition-transform duration-150 ${
+                                                preferences.showHomeCalendar
+                                                    ? 'translate-x-6'
+                                                    : 'translate-x-1'
+                                            }`}
+                                        />
+                                    </span>
+                                </button>
+                            )}
+
+                            {abilities?.can_view_events && (
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={preferences.showHomeBanner}
+                                    onClick={() => setShowHomeBanner(!preferences.showHomeBanner)}
+                                    className="flex min-h-14 w-full items-center justify-between gap-4 px-2 py-3 text-left transition-colors duration-150 hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-sm font-medium text-ink">
+                                            Banner Beranda
+                                        </p>
+                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                            {preferences.showHomeBanner
+                                                ? 'Ditampilkan'
+                                                : 'Disembunyikan'}
+                                            {' · '}Tampilkan informasi banner di bagian atas
+                                            Beranda.
+                                        </p>
+                                    </div>
+                                    <span
+                                        aria-hidden="true"
+                                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 ${
+                                            preferences.showHomeBanner ? 'bg-primary' : 'bg-input'
+                                        }`}
+                                    >
+                                        <span
+                                            className={`inline-block h-4 w-4 rounded-full bg-card shadow-xs transition-transform duration-150 ${
+                                                preferences.showHomeBanner
+                                                    ? 'translate-x-6'
+                                                    : 'translate-x-1'
+                                            }`}
+                                        />
+                                    </span>
+                                </button>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Reset Preferences Button */}
+                    <div className="flex flex-col items-start gap-2 px-2 sm:flex-row sm:items-center sm:justify-between">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleResetPreferences}
+                            disabled={isDefault}
+                            className="h-11 w-full rounded-lg sm:h-10 sm:w-auto"
+                        >
+                            <RotateCcw className="h-4 w-4" />
+                            <span>Reset Pengaturan Tampilan</span>
+                        </Button>
+                        {resetNotice && (
+                            <p role="status" className="text-xs text-emerald-700 dark:text-emerald-400">
+                                Pengaturan tampilan dikembalikan ke bawaan.
+                            </p>
+                        )}
+                    </div>
+                </section>
             </div>
 
             {/* Bottom Sheet: Avatar Upload */}
@@ -523,7 +727,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                             <Button
                                 type="submit"
                                 disabled={!avatarForm.data.avatar || avatarForm.processing}
-                                className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                                className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
                             >
                                 {avatarForm.processing ? 'Mengompres & Menyimpan...' : 'Simpan Foto'}
                             </Button>
@@ -533,7 +737,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                                     type="button"
                                     variant="ghost"
                                     onClick={handleAvatarDelete}
-                                    className="h-11 w-full rounded-full text-rose-700 hover:bg-rose-50 hover:text-rose-700"
+                                    className="h-11 w-full rounded-full text-rose-700 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
                                 >
                                     <Trash2 className="h-4 w-4" />
                                     <span>Hapus Foto Profil</span>
@@ -580,7 +784,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                         <Button
                             type="submit"
                             disabled={nameForm.processing}
-                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             {nameForm.processing ? 'Menyimpan...' : 'Simpan'}
                         </Button>
@@ -619,7 +823,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                         <Button
                             type="submit"
                             disabled={emailForm.processing}
-                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             {emailForm.processing ? 'Menyimpan...' : 'Simpan'}
                         </Button>
@@ -665,7 +869,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                         <Button
                             type="submit"
                             disabled={instagramForm.processing}
-                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             {instagramForm.processing ? 'Menyimpan...' : 'Simpan'}
                         </Button>
@@ -746,7 +950,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                         <Button
                             type="submit"
                             disabled={addressForm.processing}
-                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             {addressForm.processing ? 'Menyimpan...' : 'Simpan Alamat'}
                         </Button>
@@ -787,7 +991,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                         <Button
                             type="submit"
                             disabled={birthDateForm.processing}
-                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             {birthDateForm.processing ? 'Menyimpan...' : 'Simpan'}
                         </Button>
@@ -861,7 +1065,7 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                         <Button
                             type="submit"
                             disabled={passwordForm.processing}
-                            className="mt-2 h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                            className="mt-2 h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             {passwordForm.processing ? 'Memperbarui...' : 'Simpan Kata Sandi'}
                         </Button>

@@ -19,6 +19,7 @@ import {
     Map,
     MessageSquareText,
     MoreVertical,
+    SunMoon,
     UserCircle,
     Users,
 } from 'lucide-react';
@@ -89,7 +90,7 @@ export default function AuthenticatedLayout({
     const page = usePage<SharedData>();
     const user = page.props.auth?.user;
     const unreviewedFeedbackCount = page.props.auth?.unreviewedFeedbackCount ?? 0;
-    const appVersion = page.props.appVersion ?? '0.5.3';
+    const appVersion = page.props.appVersion ?? '0.7.1';
     const abilities = user?.abilities;
     const currentUrl = page.url;
 
@@ -614,7 +615,7 @@ export default function AuthenticatedLayout({
                                                                     <span>{child.label}</span>
                                                                 </span>
                                                                 {child.badgeCount && (
-                                                                    <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800">
+                                                                    <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800 dark:bg-amber-950/70 dark:text-amber-200">
                                                                         {child.badgeCount}
                                                                     </span>
                                                                 )}
@@ -637,7 +638,7 @@ export default function AuthenticatedLayout({
                                     <DropdownMenuTrigger asChild>
                                         <button
                                             type="button"
-                                            className="inline-flex h-10 items-center gap-2 rounded-lg bg-secondary px-2.5 text-xs text-foreground transition-colors duration-150 hover:bg-[#EFE4D6] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+                                            className="inline-flex h-10 items-center gap-2 rounded-lg bg-secondary px-2.5 text-xs text-foreground transition-colors duration-150 hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                                         >
                                             {user.avatar_url ? (
                                                 <img
@@ -680,6 +681,15 @@ export default function AuthenticatedLayout({
                                         </DropdownMenuItem>
                                         <DropdownMenuItem asChild>
                                             <Link
+                                                href={`${route('profile.show')}#pengaturan-tampilan`}
+                                                className="cursor-pointer"
+                                            >
+                                                <SunMoon className="h-4 w-4 text-muted-foreground" />
+                                                <span>Pengaturan Tampilan</span>
+                                            </Link>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem asChild>
+                                            <Link
                                                 href={route('vision-mission.show')}
                                                 className="cursor-pointer"
                                             >
@@ -701,7 +711,7 @@ export default function AuthenticatedLayout({
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem
                                             onClick={handleLogout}
-                                            className="cursor-pointer text-rose-700 focus:bg-rose-50 focus:text-rose-700"
+                                            className="cursor-pointer text-rose-700 focus:bg-rose-50 focus:text-rose-700 dark:text-rose-400 dark:focus:bg-rose-950/50 dark:focus:text-rose-300"
                                         >
                                             <LogOut className="h-4 w-4" />
                                             <span>Keluar</span>
@@ -739,6 +749,15 @@ export default function AuthenticatedLayout({
                                         </DropdownMenuItem>
                                         <DropdownMenuItem asChild>
                                             <Link
+                                                href={`${route('profile.show')}#pengaturan-tampilan`}
+                                                className="min-h-11 cursor-pointer text-sm"
+                                            >
+                                                <SunMoon className="h-4 w-4 text-muted-foreground" />
+                                                <span>Pengaturan Tampilan</span>
+                                            </Link>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem asChild>
+                                            <Link
                                                 href={route('vision-mission.show')}
                                                 className="min-h-11 cursor-pointer text-sm"
                                             >
@@ -749,7 +768,7 @@ export default function AuthenticatedLayout({
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem
                                             onClick={handleLogout}
-                                            className="min-h-11 cursor-pointer text-sm text-rose-700 focus:bg-rose-50 focus:text-rose-700"
+                                            className="min-h-11 cursor-pointer text-sm text-rose-700 focus:bg-rose-50 focus:text-rose-700 dark:text-rose-400 dark:focus:bg-rose-950/50 dark:focus:text-rose-300"
                                         >
                                             <LogOut className="h-4 w-4" />
                                             <span>Keluar</span>
@@ -771,7 +790,7 @@ export default function AuthenticatedLayout({
                 {page.props.flash?.status && (
                     <div
                         role="status"
-                        className="mb-6 flex items-center gap-2.5 rounded-lg bg-emerald-50/90 px-4 py-3 text-sm text-emerald-800"
+                        className="mb-6 flex items-center gap-2.5 rounded-lg bg-emerald-50/90 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
                     >
                         <CheckCircle2 className="h-4 w-4 shrink-0" />
                         <span className="font-medium">{page.props.flash.status}</span>
@@ -781,7 +800,7 @@ export default function AuthenticatedLayout({
                 {page.props.flash?.error && (
                     <div
                         role="alert"
-                        className="mb-6 rounded-lg bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+                        className="mb-6 rounded-lg bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
                     >
                         {page.props.flash.error}
                     </div>
@@ -966,7 +985,7 @@ export default function AuthenticatedLayout({
                                                                                 {child.label}
                                                                             </span>
                                                                             {child.badgeCount && (
-                                                                                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800">
+                                                                                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800 dark:bg-amber-950/70 dark:text-amber-200">
                                                                                     {child.badgeCount} baru
                                                                                 </span>
                                                                             )}
@@ -1016,7 +1035,7 @@ export default function AuthenticatedLayout({
                                                                 {child.label}
                                                             </span>
                                                             {child.badgeCount && (
-                                                                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800">
+                                                                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800 dark:bg-amber-950/70 dark:text-amber-200">
                                                                     {child.badgeCount} baru
                                                                 </span>
                                                             )}

@@ -303,7 +303,7 @@ export default function EventCreate({
                     <Button
                         type="submit"
                         disabled={!canSubmit}
-                        className="h-12 w-full rounded-xl bg-primary text-sm font-medium text-primary-foreground hover:bg-[#6534C4] disabled:opacity-50"
+                        className="h-12 w-full rounded-xl bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                     >
                         {form.processing ? 'Menyimpan...' : 'Simpan sebagai Draft'}
                     </Button>
@@ -337,7 +337,7 @@ export default function EventCreate({
                         <Button
                             type="button"
                             onClick={() => setActiveEditor(null)}
-                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             Selesai
                         </Button>
@@ -403,7 +403,7 @@ export default function EventCreate({
                         <Button
                             type="button"
                             onClick={() => setActiveEditor(null)}
-                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                             Selesai
                         </Button>

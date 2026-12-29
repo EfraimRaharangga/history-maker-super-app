@@ -261,7 +261,7 @@ export default function HeadDashboard({
                                                         +{item.added_count}
                                                     </span>
                                                 </div>
-                                                <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5D9CC]/70">
+                                                <div className="h-2 w-full overflow-hidden rounded-full bg-border/75">
                                                     <div
                                                         className="h-full rounded-full bg-primary transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                                         style={{ width: `${pct}%` }}

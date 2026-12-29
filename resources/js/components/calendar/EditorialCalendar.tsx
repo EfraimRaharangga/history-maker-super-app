@@ -124,7 +124,7 @@ export function EditorialCalendar({
                         <button
                             type="button"
                             onClick={handleToday}
-                            className="h-11 rounded-lg bg-secondary px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-[#EFE4D6] sm:h-10"
+                            className="h-11 rounded-lg bg-secondary px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-accent/70 sm:h-10"
                         >
                             Hari Ini
                         </button>
@@ -241,9 +241,9 @@ export function EditorialCalendar({
                                                         e.stopPropagation();
                                                         setActiveItem(item);
                                                     }}
-                                                    className="flex w-full items-center gap-1.5 truncate rounded-md border-l-2 border-amber-500 bg-amber-50 px-1.5 py-0.5 text-left text-xs font-medium text-amber-900 hover:bg-amber-100/80"
+                                                    className="flex w-full items-center gap-1.5 truncate rounded-md border-l-2 border-amber-500 bg-amber-50 px-1.5 py-0.5 text-left text-xs font-medium text-amber-900 hover:bg-amber-100/80 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/60"
                                                 >
-                                                    <Cake className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                                                    <Cake className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                                                     <span className="truncate">
                                                         {item.title.replace(/^Ulang Tahun:\s*/, '')}
                                                     </span>
@@ -332,7 +332,7 @@ export function EditorialCalendar({
                                 >
                                     <div className="flex min-w-0 items-start gap-2.5">
                                         {isBirthday ? (
-                                            <Cake className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                                            <Cake className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                                         ) : isInternal ? (
                                             <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                                         ) : (
@@ -368,7 +368,7 @@ export function EditorialCalendar({
                         <>
                             <DialogHeader>
                                 <DialogTitle className="flex items-center gap-2">
-                                    <Cake className="h-5 w-5 text-amber-600" />
+                                    <Cake className="h-5 w-5 text-amber-600 dark:text-amber-400" />
                                     <span>{activeItem.title}</span>
                                 </DialogTitle>
                                 <DialogDescription>
@@ -383,7 +383,7 @@ export function EditorialCalendar({
                                 {activeItem.whatsapp_url ? (
                                     <Button
                                         asChild
-                                        className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
+                                        className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 sm:h-10"
                                     >
                                         <a
                                             href={activeItem.whatsapp_url}
@@ -452,7 +452,7 @@ export function EditorialCalendar({
                                     <div className="pt-2">
                                         <Button
                                             asChild
-                                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10"
+                                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 sm:h-10"
                                         >
                                             <Link href={activeItem.event_url}>
                                                 <span>

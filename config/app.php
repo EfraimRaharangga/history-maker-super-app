@@ -15,7 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
-    'version' => env('APP_VERSION', '0.5.3'),
+    'version' => env('APP_VERSION', '0.7.1'),
+
+    'android_apk_url' => env('APP_ANDROID_APK_URL'),
 
     /*
     |--------------------------------------------------------------------------

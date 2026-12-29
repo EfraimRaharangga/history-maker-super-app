@@ -545,3 +545,18 @@ export interface PaginationMeta {
     prev_page_url: string | null;
     next_page_url: string | null;
 }
+
+export interface PublicEventItem {
+    id: string;
+    title: string;
+    status: 'published' | 'done';
+    status_label: string;
+    event_type_name: string;
+    scheduled_at: string;
+    event_date_formatted: string;
+    poster_url: string | null;
+    family_care_name: string;
+    family_care_code: string;
+    wilayah_name: string | null;
+    color_token: FcColorToken;
+}

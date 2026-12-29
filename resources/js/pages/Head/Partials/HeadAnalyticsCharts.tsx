@@ -21,35 +21,38 @@ export function HeadMembersBarChart({
         <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5D9CC" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis
                         dataKey="code"
-                        tick={{ fill: '#685B75', fontSize: 12 }}
-                        axisLine={{ stroke: '#E5D9CC' }}
+                        tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
+                        axisLine={{ stroke: 'var(--border)' }}
                         tickLine={false}
                     />
                     <YAxis
                         allowDecimals={false}
-                        tick={{ fill: '#685B75', fontSize: 12 }}
+                        tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
                         axisLine={false}
                         tickLine={false}
                     />
                     <Tooltip
+                        cursor={{ fill: 'var(--secondary)', opacity: 0.45 }}
                         contentStyle={{
-                            backgroundColor: '#FFFFFF',
-                            borderColor: '#E5D9CC',
+                            backgroundColor: 'var(--popover)',
+                            borderColor: 'var(--border)',
                             borderRadius: '8px',
                             fontSize: '12px',
-                            color: '#23192D',
+                            color: 'var(--ink)',
                         }}
+                        itemStyle={{ color: 'var(--foreground)' }}
+                        labelStyle={{ color: 'var(--ink)' }}
                     />
-                    <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Bar dataKey="leaders" name="Leader" stackId="m" fill="#3D236B" />
+                    <Legend wrapperStyle={{ fontSize: '12px', color: 'var(--foreground)' }} />
+                    <Bar dataKey="leaders" name="Leader" stackId="m" fill="var(--chart-1)" />
                     <Bar
                         dataKey="members"
                         name="Member FC"
                         stackId="m"
-                        fill="#7743DB"
+                        fill="var(--chart-2)"
                         radius={[4, 4, 0, 0]}
                     />
                 </BarChart>
@@ -67,29 +70,32 @@ export function HeadMonthlyMeetsBarChart({
         <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data} margin={{ top: 10, right: 8, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5D9CC" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis
                         dataKey="code"
-                        tick={{ fill: '#685B75', fontSize: 12 }}
-                        axisLine={{ stroke: '#E5D9CC' }}
+                        tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
+                        axisLine={{ stroke: 'var(--border)' }}
                         tickLine={false}
                     />
                     <YAxis
                         allowDecimals={false}
-                        tick={{ fill: '#685B75', fontSize: 12 }}
+                        tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
                         axisLine={false}
                         tickLine={false}
                     />
                     <Tooltip
+                        cursor={{ fill: 'var(--secondary)', opacity: 0.45 }}
                         contentStyle={{
-                            backgroundColor: '#FFFFFF',
-                            borderColor: '#E5D9CC',
+                            backgroundColor: 'var(--popover)',
+                            borderColor: 'var(--border)',
                             borderRadius: '8px',
                             fontSize: '12px',
-                            color: '#23192D',
+                            color: 'var(--ink)',
                         }}
+                        itemStyle={{ color: 'var(--foreground)' }}
+                        labelStyle={{ color: 'var(--ink)' }}
                     />
-                    <Bar dataKey="meets_count" name="Jumlah Meet" fill="#3D236B" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="meets_count" name="Jumlah Meet" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
                 </BarChart>
             </ResponsiveContainer>
         </div>
@@ -105,34 +111,36 @@ export function HeadYearlyMeetsAreaChart({
         <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5D9CC" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis
                         dataKey="month_label"
-                        tick={{ fill: '#685B75', fontSize: 12 }}
-                        axisLine={{ stroke: '#E5D9CC' }}
+                        tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
+                        axisLine={{ stroke: 'var(--border)' }}
                         tickLine={false}
                     />
                     <YAxis
                         allowDecimals={false}
-                        tick={{ fill: '#685B75', fontSize: 12 }}
+                        tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
                         axisLine={false}
                         tickLine={false}
                     />
                     <Tooltip
                         contentStyle={{
-                            backgroundColor: '#FFFFFF',
-                            borderColor: '#E5D9CC',
+                            backgroundColor: 'var(--popover)',
+                            borderColor: 'var(--border)',
                             borderRadius: '8px',
                             fontSize: '12px',
-                            color: '#23192D',
+                            color: 'var(--ink)',
                         }}
+                        itemStyle={{ color: 'var(--foreground)' }}
+                        labelStyle={{ color: 'var(--ink)' }}
                     />
                     <Area
                         type="monotone"
                         dataKey="meets_count"
                         name="Jumlah Meet"
-                        stroke="#7743DB"
-                        fill="#C3ACD0"
+                        stroke="var(--chart-2)"
+                        fill="var(--chart-3)"
                         fillOpacity={0.35}
                         strokeWidth={2}
                     />

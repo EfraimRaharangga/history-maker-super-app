@@ -458,7 +458,7 @@ export default function MembersIndex({
                         <Button
                             type="button"
                             onClick={openCreate}
-                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
+                            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 sm:h-10 sm:w-auto"
                         >
                             <UserPlus className="h-4 w-4" />
                             <span>Tambah Anggota</span>
@@ -500,7 +500,7 @@ export default function MembersIndex({
                     </div>
                     <div className="lg:pl-4">
                         <div className="text-xs text-muted-foreground">Aktif</div>
-                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-emerald-700">
+                        <div className="mt-1 font-heading text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                             {summary?.active ?? 0}
                         </div>
                     </div>
@@ -543,7 +543,7 @@ export default function MembersIndex({
                                         value={searchInput}
                                         onChange={(e) => setSearchInput(e.target.value)}
                                         placeholder="Cari nama, HP, atau ID"
-                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:bg-[#EFE4D6]/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                     />
                                 </div>
                             </form>
@@ -772,7 +772,7 @@ export default function MembersIndex({
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => setDeleteTarget(m)}
-                                                className="min-h-11 rounded-lg text-xs text-rose-600 hover:bg-rose-50"
+                                                className="min-h-11 rounded-lg text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                                 <span>Hapus</span>
@@ -886,7 +886,7 @@ export default function MembersIndex({
                                                                     handleRegenerateInvite(m)
                                                                 }
                                                                 title={`Buat Ulang Link Aktivasi untuk ${m.name}`}
-                                                                className="h-9 w-9 rounded-lg p-0 text-amber-700 hover:bg-amber-50 hover:text-amber-800"
+                                                                className="h-9 w-9 rounded-lg p-0 text-amber-700 hover:bg-amber-50 hover:text-amber-800 dark:text-amber-400 dark:hover:bg-amber-950/50 dark:hover:text-amber-300"
                                                             >
                                                                 <Link2 className="h-4 w-4" />
                                                             </Button>
@@ -920,7 +920,7 @@ export default function MembersIndex({
                                                             size="sm"
                                                             onClick={() => setDeleteTarget(m)}
                                                             title={`Hapus / nonaktifkan ${m.name}`}
-                                                            className="h-9 w-9 rounded-lg p-0 text-muted-foreground hover:bg-rose-50 hover:text-rose-600"
+                                                            className="h-9 w-9 rounded-lg p-0 text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
                                                         >
                                                             <Trash2 className="h-4 w-4" />
                                                         </Button>
@@ -1386,7 +1386,7 @@ export default function MembersIndex({
                                             href={detailTarget.whatsapp_url}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink hover:bg-[#EFE4D6] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+                                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
                                         >
                                             <MessageCircle className="h-4 w-4 text-primary" />
                                             <span>Chat WA</span>
@@ -1433,7 +1433,7 @@ export default function MembersIndex({
                                             href={detailTarget.google_maps_url}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink hover:bg-[#EFE4D6] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+                                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
                                         >
                                             <MapPin className="h-4 w-4 text-primary" />
                                             <span>Cari di Maps</span>

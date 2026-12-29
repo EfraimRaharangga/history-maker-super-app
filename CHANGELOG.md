@@ -10,6 +10,70 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.7.1] - 2026-12-29 — Landing Page Theme Toggle
+
+### Added
+- **Landing Page Dark/Light Mode Toggle (`resources/js/pages/Landing/Index.tsx`):** Added an accessible theme toggle button (`Sun`/`Moon`, `h-11 w-11 sm:h-9 sm:w-9`) in the public header backed by `useAppPreferences()` and `resolveIsDark()`, syncing with `localStorage` (`hm_app_preferences`) and OS `prefers-color-scheme: dark` when set to `system`.
+
+### Changed
+- **Release Version Bump (`0.7.1`):** Updated default app version from `0.7.0` to `0.7.1` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `resources/js/layouts/AuthenticatedLayout.tsx`, `resources/js/pages/Landing/Index.tsx`, `AGENTS.md`, and `README.md`.
+
+---
+
+## [0.7.0] - 2026-12-29 — Public Landing Page, PWA Install Flow & Privacy-Safe Event Shelf
+
+### Added
+- **Public Landing Page Controller & Route (`app/Http/Controllers/Public/LandingPageController.php`, `routes/web.php`):**
+  - Replaced guest redirect on `/` with a dedicated public Landing Page (`Landing/Index`) while keeping authenticated users redirecting to `defaultHomeRouteName()` (`/home`, or `/profile` for `FU Team`).
+  - Synced active scheduled `HomeBanner` items (max 4) with strict `link_url` sanitization (external `http(s)://` and public `/feedback`, `/login` only; internal auth paths sanitized to `null`).
+  - Exposed at most 8 `Published` (upcoming first) and recent `Done` events using an allow-list of public-safe fields only (`id`, `title`, `status`, `status_label`, `event_type_name`, `scheduled_at`, `event_date_formatted`, `poster_url`, `family_care_name`, `family_care_code`, `wilayah_name`, `color_token`). Strictly excludes `Draft` events, `internal_meetings`, highlight photos, locations, descriptions, devotions, RSVP, attendance counts, PINs, and personal member data.
+  - Added optional `APP_ANDROID_APK_URL` (`config/app.php` `'android_apk_url'`, `.env.example`) passed to the Landing Page install dialog when configured.
+- **Public Landing UI (`resources/js/pages/Landing/Index.tsx`, `resources/js/data/landing-content.ts`, `resources/js/types/index.ts`):**
+  - Added sticky public header with `History Maker Super App` branding, `Download App` button (auto-hidden in `standalone` mode), and `Login` primary button (`>= 44px` mobile touch targets).
+  - Implemented 5 editorial mobile-first sections (Light & Dark Mode): Hero (banner carousel 16:9 or warm editorial fallback), **Apa itu History Maker**, reused **Visi & Misi History Maker**, **Tema Tahun Ini (`Culture Shapers`, Matius 5:16 & Roma 12:2)**, and horizontal **Acara FC Terbaru** shelf with lightweight preview dialog and `Login untuk Detail Lengkap` CTA.
+  - Added public footer with `Isi Feedback Anonim`, `Login`, and monospace `v{appVersion}`.
+- **Reusable Vision & Mission Component (`resources/js/components/shared/VisionMissionContent.tsx`):**
+  - Extracted interactive Vision tooltips and 3 Mission Pillars from `VisionMission/Index.tsx` so `/` and `/visi-misi` share one source of truth with zero duplication.
+- **PWA Install Hook (`resources/js/hooks/use-pwa-install.ts`):**
+  - Detects `standalone` mode, iOS Safari (2-step Add to Home Screen guide dialog), Android/desktop `beforeinstallprompt` native install trigger, and optional APK download link without modifying deployment PWA assets in `public/`.
+- **Feature Tests (`tests/Feature/PublicLandingPageTest.php`):**
+  - Covered guest `200` Landing render, authenticated role redirects, strict public event allow-list privacy (no `draft`, `internal_meetings`, `feedback_pin`, `location`, `description`, attendance, RSVP, or member data), banner sync & link sanitization, empty-banner fallback, and `android_apk_url` config passthrough.
+
+### Changed
+- **Release Version Bump (`0.7.0`):** Updated default app version from `0.6.0` to `0.7.0` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `resources/js/layouts/AuthenticatedLayout.tsx`, `AGENTS.md`, and `README.md`.
+- **Refactored Vision & Mission Page (`resources/js/pages/VisionMission/Index.tsx`):** Reused `<VisionMissionContent />`.
+
+---
+
+## [0.6.0] - 2026-12-29 — Dark Mode, Home Shortcuts (Max 8 Slots) & Display Preferences
+
+### Added
+- **Warm Plum-Charcoal Dark Mode (`resources/css/app.css`, `resources/views/app.blade.php`):**
+  - Added `@custom-variant dark (&:where(.dark, .dark *));`, `color-scheme: light` / `dark`, dynamic `--chart-1..5` CSS variables, and a WCAG AA `.dark` palette (`#16121C` canvas, `#1F1A27` card/popover, `#282233` secondary/sand, `#A47BF5` primary with `#140E1D` primary-foreground) active globally across authenticated and public pages.
+  - Added an inline anti-FOUC `<script>` inside `<head>` of `resources/views/app.blade.php` reading `localStorage` key `hm_app_preferences` (default `'system'`) to apply `.dark` and update `<meta name="theme-color">` (`#16121C` / `#FFFBF5`) before CSS/React mount.
+- **Zero-Migration Device Display Preferences (`resources/js/lib/preferences.ts`, `resources/js/hooks/use-app-preferences.ts`):**
+  - Added typed `localStorage` preference store (`theme`, `showHomeCalendar`, `showHomeBanner`) with SSR-safe `try/catch`, strict JSON sanitization, `resetAppPreferences()`, cross-tab `storage` sync, in-tab custom event sync, and OS `prefers-color-scheme: dark` listener initialized in `resources/js/app.tsx`.
+- **Max 8 Shortcut Slots Helper (`resources/js/lib/shortcuts.ts`):**
+  - Added `MAX_SHORTCUT_SLOTS = 8` and `partitionShortcutTiles()` enforcing at most 8 shortcut slots (`7` priority icons + mandatory 8th `Lainnya` trigger opening a full-width mobile bottom sheet when items `> 8`).
+- **Display Preferences UI (`resources/js/pages/Profile/Index.tsx`):**
+  - Added inline `#pengaturan-tampilan` section with a 3-option theme segmented control (`Terang`, `Gelap`, `Ikuti Perangkat`), Home visibility switches (`Kalender di Beranda` for `Head Depart FC`, `Banner Beranda` for roles with `/home`), and a direct `Reset Pengaturan Tampilan` button with brief status feedback.
+
+### Changed
+- **Release Version Bump (`0.6.0`):** Updated default app version from `0.5.3` to `0.6.0` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `resources/js/layouts/AuthenticatedLayout.tsx`, `AGENTS.md`, and `README.md`.
+- **Home `Kalender` Shortcut & Display Preferences Integration (`resources/js/pages/Home/Index.tsx`):**
+  - Removed the separate `Kalender` button from the `/home` context bar for `Leader Rayon FC` and moved `Kalender` (`CalendarDays`) into the shortcut icon grid (5 icons: `Acara`, `Meet Internal`, `Kalender`, `Absensi`, `Feedback`).
+  - Applied `partitionShortcutTiles(shortcuts)` with a `Lainnya` (`LayoutGrid`) mobile bottom-sheet overflow drawer.
+  - Wired `useAppPreferences()` so `showHomeBanner` and `showHomeCalendar` cleanly collapse Home sections without leaving empty spacing while keeping the `Kalender` shortcut tile accessible.
+- **Header Quick Link (`resources/js/layouts/AuthenticatedLayout.tsx`):**
+  - Added `Pengaturan Tampilan` (`SunMoon`) quick links pointing to `/profile#pengaturan-tampilan` in both desktop account dropdown and mobile 3-dot menu.
+- **Recharts & Hardcoded Light-Mode Color Audit (`resources/js/`):**
+  - Migrated all 5 Recharts components (`AttendanceTrendChart.tsx`, `LeadAttendanceChart.tsx`, `HeadFeedbackChart.tsx`, `HeadAnalyticsCharts.tsx`, `WilayahAnalyticsCharts.tsx`) to semantic CSS variables (`var(--border)`, `var(--muted-foreground)`, `var(--popover)`, `var(--ink)`, `var(--foreground)`, `var(--secondary)`, `var(--chart-1..3)`).
+  - Updated `fc-colors.ts` (all 8 chips), `EditorialCalendar.tsx`, `CreateActionFab.tsx`, `dialog.tsx`, `AccountLinkShareModal.tsx`, `FilterSheetModal.tsx`, `ErrorBoundary.tsx`, `AuthenticatedLayout.tsx`, `Attendance/Index.tsx` (sticky opaque matrix column), `Home/Index.tsx`, `Events/*`, `InternalMeetings/*`, `Members/Index.tsx`, `Profile/Index.tsx`, `FeedbackData/Index.tsx`, `FeedbackAnalyticsView.tsx`, `Head/*`, `Wilayah/*`, `login.tsx`, `GuestPortal.tsx`, `ActivateAccount.tsx`, and `ResetPasswordLink.tsx` with semantic tokens and WCAG AA `dark:` utilities.
+- **Guardrail Documentation (`AGENTS.md`, `docs/DESIGN.md`):**
+  - Documented the **Max 8 Shortcut Slots** rule (`7 + Lainnya` mobile bottom-sheet) in `AGENTS.md` and `docs/DESIGN.md`, and recorded `v0.6.0` in `AGENTS.md`.
+
+---
+
 ## [0.5.3] - 2026-12-29 — Keyboard-Safe Bottom Sheets, Uniform Filter Modals, Searchable Area Combobox & Minimalist Copy
 
 ### Added

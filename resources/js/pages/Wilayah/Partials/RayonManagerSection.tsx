@@ -212,7 +212,7 @@ export function RayonManagerSection({
                         createForm.clearErrors();
                         setCreateOpen(true);
                     }}
-                    className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
+                    className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 sm:h-10 sm:w-auto"
                 >
                     <Plus className="h-4 w-4" />
                     <span>Buat Rayon Baru</span>
@@ -263,7 +263,7 @@ export function RayonManagerSection({
 
                                 <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
                                     {r.leaders.length === 0 ? (
-                                        <span className="text-xs text-amber-700">
+                                        <span className="text-xs text-amber-700 dark:text-amber-400">
                                             Belum ada Leader Rayon terhubung
                                         </span>
                                     ) : (
@@ -288,7 +288,7 @@ export function RayonManagerSection({
                                                         }}
                                                         title={`Reset kata sandi ${leader.name}`}
                                                         aria-label={`Reset kata sandi ${leader.name}`}
-                                                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-[#E7DAC9] hover:text-ink sm:h-8 sm:w-8"
+                                                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-accent/70 hover:text-ink sm:h-8 sm:w-8"
                                                     >
                                                         <KeyRound className="h-4 w-4" />
                                                     </button>
@@ -297,7 +297,7 @@ export function RayonManagerSection({
                                                         onClick={() => handleRevokeLeader(r, leader)}
                                                         title={`Cabut peran Leader Rayon ${leader.name}`}
                                                         aria-label={`Cabut peran Leader Rayon ${leader.name}`}
-                                                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-rose-100 hover:text-rose-700 sm:h-8 sm:w-8"
+                                                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 sm:h-8 sm:w-8"
                                                     >
                                                         <UserMinus className="h-4 w-4" />
                                                     </button>

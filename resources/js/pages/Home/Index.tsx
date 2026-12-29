@@ -10,6 +10,7 @@ import {
     Clock,
     Compass,
     LayoutDashboard,
+    LayoutGrid,
     Lock,
     MapPin,
     MessageSquareText,
@@ -35,8 +36,17 @@ import {
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
+import { useAppPreferences } from '@/hooks/use-app-preferences';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import { getFcColor } from '@/lib/fc-colors';
+import { partitionShortcutTiles } from '@/lib/shortcuts';
 import type {
     CalendarEventItem,
     EventSummaryItem,
@@ -108,7 +118,7 @@ function ShelfEventCover({ event }: { event: EventSummaryItem }): React.ReactEle
     }
 
     return (
-        <div className="flex aspect-16/10 w-full flex-col justify-between bg-gradient-to-br from-[#F7EFE5] via-[#F4ECF8] to-[#EDE2F2] p-3.5">
+        <div className="flex aspect-16/10 w-full flex-col justify-between bg-gradient-to-br from-secondary via-accent to-secondary/90 p-3.5">
             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-ink">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${fcColor.dot}`} />
@@ -208,8 +218,10 @@ export default function HomeIndex({
     canViewInternalMeetings,
     canCreateInternalMeetings,
 }: HomePageProps): React.ReactElement {
+    const { preferences } = useAppPreferences();
     const [pendingDraft, setPendingDraft] = React.useState<HomeDraftItem | null>(null);
     const [publishingDraft, setPublishingDraft] = React.useState(false);
+    const [moreShortcutsOpen, setMoreShortcutsOpen] = React.useState(false);
     const [calendarFilterOpen, setCalendarFilterOpen] = React.useState(false);
     const [draftCalWilayah, setDraftCalWilayah] = React.useState(selectedWilayahId);
     const [draftCalRayon, setDraftCalRayon] = React.useState(selectedFamilyCareId);
@@ -340,6 +352,12 @@ export default function HomeIndex({
                     href: route('internal-meetings.index'),
                 },
                 {
+                    key: 'calendar',
+                    label: 'Kalender',
+                    icon: CalendarDays,
+                    href: route('calendar.index'),
+                },
+                {
                     key: 'attendance',
                     label: 'Absensi',
                     icon: ClipboardCheck,
@@ -381,6 +399,11 @@ export default function HomeIndex({
             },
         ];
     }, [viewerScope]);
+
+    const partitionedShortcuts = React.useMemo(
+        () => partitionShortcutTiles(shortcuts),
+        [shortcuts],
+    );
 
     const fabChooserOptions = React.useMemo<CreateFabOption[] | undefined>(() => {
         if (canManageEvents && canCreateInternalMeetings) {
@@ -472,26 +495,16 @@ export default function HomeIndex({
                             <span>{contextLabel}</span>
                         </span>
                     </div>
-
-                    {viewerScope === 'rayon' && (
-                        <div className="flex shrink-0 items-center gap-3">
-                            <Link
-                                href={route('calendar.index')}
-                                className="inline-flex min-h-8 items-center gap-1 font-medium text-primary hover:underline"
-                            >
-                                <CalendarDays className="h-3.5 w-3.5" />
-                                <span>Kalender</span>
-                            </Link>
-                        </div>
-                    )}
                 </div>
 
-                {/* 2. Banner Carousel (auto-collapses if no active banners) */}
-                <HomeBannerCarousel banners={banners} />
+                {/* 2. Banner Carousel (auto-collapses if disabled or no active banners) */}
+                {preferences.showHomeBanner && banners.length > 0 && (
+                    <HomeBannerCarousel banners={banners} />
+                )}
 
-                {/* 3. 4-Icon Shortcut Strip */}
+                {/* 3. Shortcut Icon Grid (Max 8 Slots: 7 + Lainnya if > 8) */}
                 <nav aria-label="Pintasan cepat" className="grid grid-cols-4 gap-2 sm:gap-4">
-                    {shortcuts.map((tile) => (
+                    {partitionedShortcuts.visible.map((tile) => (
                         <Link
                             key={tile.key}
                             href={tile.href}
@@ -505,10 +518,26 @@ export default function HomeIndex({
                             </span>
                         </Link>
                     ))}
+                    {partitionedShortcuts.hasOverflow && (
+                        <button
+                            type="button"
+                            onClick={() => setMoreShortcutsOpen(true)}
+                            aria-haspopup="dialog"
+                            aria-expanded={moreShortcutsOpen}
+                            className="group flex min-h-11 flex-col items-center justify-start gap-1.5 rounded-xl py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                            <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-secondary text-primary transition-colors duration-150 group-hover:bg-accent/70 sm:h-13 sm:w-13">
+                                <LayoutGrid className="h-5 w-5" />
+                            </span>
+                            <span className="line-clamp-1 text-center text-xs font-medium text-ink">
+                                Lainnya
+                            </span>
+                        </button>
+                    )}
                 </nav>
 
                 {/* 4. Head Depart FC Inline Calendar */}
-                {showHomeCalendar && (
+                {showHomeCalendar && preferences.showHomeCalendar && (
                     <section className="space-y-3 border-t border-border/80 pt-6">
                         <ActiveFilterChips
                             chips={calendarFilterChips}
@@ -600,7 +629,7 @@ export default function HomeIndex({
                                             setDraftCalBirthdays(Boolean(checked))
                                         }
                                     />
-                                    <Cake className="h-4 w-4 shrink-0 text-amber-600" />
+                                    <Cake className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                                     <span>Ulang tahun Participant</span>
                                 </label>
                             )}
@@ -612,7 +641,7 @@ export default function HomeIndex({
                 {draftItems.length > 0 && (
                     <section
                         aria-label="Daftar Draft"
-                        className="rounded-xl border border-amber-200/80 bg-secondary/75 p-4"
+                        className="rounded-xl border border-amber-200/80 bg-secondary/75 p-4 dark:border-amber-700/50"
                     >
                         <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-ink">
                             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
@@ -641,7 +670,7 @@ export default function HomeIndex({
                                         type="button"
                                         size="sm"
                                         onClick={() => setPendingDraft(draft)}
-                                        className="h-10 shrink-0 rounded-lg bg-primary px-3 text-xs text-primary-foreground hover:bg-[#6534C4] sm:h-8"
+                                        className="h-10 shrink-0 rounded-lg bg-primary px-3 text-xs text-primary-foreground hover:bg-primary/90 sm:h-8"
                                     >
                                         <Send className="h-3.5 w-3.5" aria-hidden="true" />
                                         <span>Publish</span>
@@ -754,6 +783,34 @@ export default function HomeIndex({
                     ariaLabel={fabChooserOptions ? 'Buat Acara atau Meet Internal' : directFabLabel}
                     chooserOptions={fabChooserOptions}
                 />
+            )}
+
+            {partitionedShortcuts.hasOverflow && (
+                <Sheet open={moreShortcutsOpen} onOpenChange={setMoreShortcutsOpen}>
+                    <SheetContent side="bottom" className="px-5 pt-5 pb-6 sm:mx-auto sm:max-w-lg sm:rounded-t-2xl">
+                        <SheetHeader className="text-left">
+                            <SheetTitle>Pintasan Lainnya</SheetTitle>
+                            <SheetDescription>
+                                Akses cepat ke menu tambahan sesuai peran Anda.
+                            </SheetDescription>
+                        </SheetHeader>
+                        <div className="mt-4 divide-y divide-border/70 border-y border-border/70">
+                            {partitionedShortcuts.overflow.map((tile) => (
+                                <Link
+                                    key={tile.key}
+                                    href={tile.href}
+                                    onClick={() => setMoreShortcutsOpen(false)}
+                                    className="flex min-h-12 w-full items-center gap-3 px-2 py-3 text-sm font-medium text-ink transition-colors duration-150 hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+                                        <tile.icon className="h-4 w-4" />
+                                    </span>
+                                    <span className="truncate">{tile.label}</span>
+                                </Link>
+                            ))}
+                        </div>
+                    </SheetContent>
+                </Sheet>
             )}
 
             <ConfirmDialog

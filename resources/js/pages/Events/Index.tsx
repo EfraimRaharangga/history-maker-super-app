@@ -101,9 +101,9 @@ function statusDotClass(status: EventSummaryItem['status']): string {
 function rsvpBadge(event: EventSummaryItem): React.ReactElement | null {
     if (event.status !== 'published' || !event.my_rsvp_response) return null;
     if (event.my_rsvp_response === 'going') {
-        return <span className="font-medium text-emerald-700">Hadir</span>;
+        return <span className="font-medium text-emerald-700 dark:text-emerald-400">Hadir</span>;
     }
-    return <span className="font-medium text-amber-700">Berhalangan</span>;
+    return <span className="font-medium text-amber-700 dark:text-amber-400">Berhalangan</span>;
 }
 
 export default function EventsIndex({
@@ -320,7 +320,7 @@ export default function EventsIndex({
                             <Button
                                 asChild
                                 size="sm"
-                                className="h-10 rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                                className="h-10 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
                             >
                                 <Link href={route('events.create')}>
                                     <CalendarPlus className="h-4 w-4" />
@@ -544,7 +544,7 @@ export default function EventsIndex({
                                                 />
                                             </div>
                                         ) : (
-                                            <div className="flex aspect-16/10 w-full flex-col justify-between bg-gradient-to-br from-[#F7EFE5] via-[#F4ECF8] to-[#EDE2F2] p-4">
+                                            <div className="flex aspect-16/10 w-full flex-col justify-between bg-gradient-to-br from-secondary via-accent to-secondary/90 p-4">
                                                 <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                                                     <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-ink">
                                                         <span

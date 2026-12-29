@@ -119,7 +119,7 @@ export default function ResetPasswordLink({
                             <Button
                                 type="button"
                                 onClick={handleLogoutToContinue}
-                                className="h-11 flex-1 rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-[#6534C4]"
+                                className="h-11 flex-1 rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
                             >
                                 <LogOut className="h-4 w-4" aria-hidden="true" />
                                 <span>Keluar &amp; Lanjutkan Reset</span>
@@ -151,7 +151,7 @@ export default function ResetPasswordLink({
                             </div>
                         </div>
 
-                        <Button asChild className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-[#6534C4]">
+                        <Button asChild className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
                             <Link href={route('login')}>
                                 <span>Ke Halaman Masuk</span>
                                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -256,7 +256,7 @@ export default function ResetPasswordLink({
                             <Button
                                 type="submit"
                                 disabled={form.processing}
-                                className="mt-2 h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-[#6534C4]"
+                                className="mt-2 h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
                             >
                                 <KeyRound className="h-4 w-4" aria-hidden="true" />
                                 <span>

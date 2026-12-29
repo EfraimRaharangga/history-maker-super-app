@@ -7,10 +7,13 @@ import { createRoot } from 'react-dom/client';
 import { route as routeFn } from 'ziggy-js';
 
 import { ErrorBoundary } from '@/components/shared/ErrorBoundary';
+import { initAppPreferencesSync } from '@/lib/preferences';
 
 declare global {
     const route: typeof routeFn;
 }
+
+initAppPreferencesSync();
 
 const appName = import.meta.env.VITE_APP_NAME || 'History Maker Super App';
 
