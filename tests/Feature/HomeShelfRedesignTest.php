@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use App\Enums\AppRole;
+use App\Enums\EventRsvpResponse;
 use App\Enums\EventStatus;
 use App\Enums\InternalMeetingScope;
+use App\Enums\MeetingMode;
 use App\Models\Event;
+use App\Models\EventRsvp;
 use App\Models\EventType;
 use App\Models\FamilyCare;
 use App\Models\InternalMeeting;
@@ -18,7 +21,7 @@ beforeEach(function (): void {
     $this->seed(RoleSeeder::class);
 });
 
-it('serves role-scoped shelves, draft strip, and Head-only inline calendar on Home (/events)', function (): void {
+it('serves role-scoped shelves, draft strip, and Head-only inline calendar on Home (/home)', function (): void {
     $wil1 = Wilayah::query()->create(['code' => 'WIL-1', 'name' => 'Wilayah 1', 'slug' => 'wilayah-1']);
     $wil2 = Wilayah::query()->create(['code' => 'WIL-2', 'name' => 'Wilayah 2', 'slug' => 'wilayah-2']);
     $fc1 = FamilyCare::query()->create(['wilayah_id' => $wil1->id, 'code' => 'FC-1A', 'name' => 'Rayon 1A', 'slug' => 'rayon-1a']);
@@ -38,7 +41,6 @@ it('serves role-scoped shelves, draft strip, and Head-only inline calendar on Ho
     $member1 = User::factory()->create(['wilayah_id' => $wil1->id, 'family_care_id' => $fc1->id]);
     $member1->assignRole(AppRole::MemberFc->value);
 
-    // Events
     $evDraftR1 = Event::query()->create([
         'family_care_id' => $fc1->id,
         'event_type_id' => $t1->id,
@@ -68,7 +70,6 @@ it('serves role-scoped shelves, draft strip, and Head-only inline calendar on Ho
         'scheduled_at' => now()->subDays(2),
     ]);
 
-    // Internal Meetings
     $imDraftWil1 = InternalMeeting::query()->create([
         'scope' => InternalMeetingScope::WilayahRayons,
         'wilayah_id' => $wil1->id,
@@ -98,12 +99,12 @@ it('serves role-scoped shelves, draft strip, and Head-only inline calendar on Ho
         'scheduled_at' => now()->subDays(3),
     ]);
 
-    // 1. Member FC: NO drafts, NO internal meetings, NO calendar, only own Rayon published/done
+    // 1. Member FC
     $this->actingAs($member1)
-        ->get(route('events.index'))
+        ->get(route('home.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Events/Index')
+            ->component('Home/Index')
             ->where('viewerScope', 'member')
             ->where('showHomeCalendar', false)
             ->where('canViewInternalMeetings', false)
@@ -113,11 +114,12 @@ it('serves role-scoped shelves, draft strip, and Head-only inline calendar on Ho
             ->has('doneEvents', 1)
         );
 
-    // 2. Leader Rayon FC: own Rayon Draft only, own Rayon Published/Done, upcoming Published Meet Internal (not Done), NO inline calendar
+    // 2. Leader Rayon FC
     $this->actingAs($rayon1Leader)
-        ->get(route('events.index'))
+        ->get(route('home.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
+            ->component('Home/Index')
             ->where('viewerScope', 'rayon')
             ->where('showHomeCalendar', false)
             ->where('canViewInternalMeetings', true)
@@ -129,11 +131,12 @@ it('serves role-scoped shelves, draft strip, and Head-only inline calendar on Ho
             ->has('doneEvents', 1)
         );
 
-    // 3. Pure Leader Wilayah FC: Draft strip shows ONLY own InternalMeeting draft (NOT Rayon event draft), NO inline calendar
+    // 3. Pure Leader Wilayah FC
     $this->actingAs($wil1Leader)
-        ->get(route('events.index'))
+        ->get(route('home.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
+            ->component('Home/Index')
             ->where('viewerScope', 'wilayah')
             ->where('showHomeCalendar', false)
             ->has('draftItems', 1)
@@ -142,11 +145,12 @@ it('serves role-scoped shelves, draft strip, and Head-only inline calendar on Ho
             ->has('publishedInternalMeetings', 1)
         );
 
-    // 4. Head Depart FC: inline calendar TRUE, sees ALL Published/Done events across Wilayahs, ONLY Head draft in draft strip
+    // 4. Head Depart FC
     $this->actingAs($head)
-        ->get(route('events.index'))
+        ->get(route('home.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
+            ->component('Home/Index')
             ->where('viewerScope', 'head')
             ->where('showHomeCalendar', true)
             ->has('draftItems', 1)
@@ -157,18 +161,51 @@ it('serves role-scoped shelves, draft strip, and Head-only inline calendar on Ho
         );
 });
 
-it('protects /calendar and /internal-meetings from Member FC and FU Team and keeps /events/all filterable', function (): void {
+it('separates /events and /internal-meetings with tabs, filters, pagination, RSVP tags, and protected /create pages', function (): void {
     $wil = Wilayah::query()->create(['code' => 'WIL-1', 'name' => 'Wilayah 1', 'slug' => 'wilayah-1']);
     $fc = FamilyCare::query()->create(['wilayah_id' => $wil->id, 'code' => 'FC-1A', 'name' => 'Rayon 1A', 'slug' => 'rayon-1a']);
     $t = EventType::query()->create(['family_care_id' => $fc->id, 'name' => 'Regular FC']);
 
-    Event::query()->create([
+    $pubEvent = Event::query()->create([
         'family_care_id' => $fc->id,
         'event_type_id' => $t->id,
         'title' => 'Ibadah Spesial Paskah',
         'status' => EventStatus::Published,
         'scheduled_at' => now()->addDays(3),
     ]);
+    Event::query()->create([
+        'family_care_id' => $fc->id,
+        'event_type_id' => $t->id,
+        'title' => 'Draft Rahasia Rayon',
+        'status' => EventStatus::Draft,
+        'scheduled_at' => now()->addDays(4),
+    ]);
+
+    InternalMeeting::query()->create([
+        'scope' => InternalMeetingScope::HeadAllLeaders,
+        'wilayah_id' => null,
+        'title' => 'Rapat Online Nasional',
+        'status' => EventStatus::Published,
+        'meeting_mode' => MeetingMode::Online,
+        'scheduled_at' => now()->addDays(2),
+    ]);
+    InternalMeeting::query()->create([
+        'scope' => InternalMeetingScope::WilayahRayons,
+        'wilayah_id' => $wil->id,
+        'title' => 'Rapat Offline Wilayah',
+        'status' => EventStatus::Published,
+        'meeting_mode' => MeetingMode::Offline,
+        'scheduled_at' => now()->addDays(3),
+    ]);
+
+    $head = User::factory()->create(['wilayah_id' => null, 'family_care_id' => null]);
+    $head->assignRole(AppRole::HeadDepartFc->value);
+
+    $wilLeader = User::factory()->create(['wilayah_id' => $wil->id, 'family_care_id' => null, 'has_served_as_rayon_leader' => true]);
+    $wilLeader->assignRole(AppRole::LeaderWilayahFc->value);
+
+    $rayonLeader = User::factory()->create(['wilayah_id' => $wil->id, 'family_care_id' => $fc->id]);
+    $rayonLeader->assignRole(AppRole::LeaderRayonFc->value);
 
     $member = User::factory()->create(['wilayah_id' => $wil->id, 'family_care_id' => $fc->id]);
     $member->assignRole(AppRole::MemberFc->value);
@@ -176,33 +213,76 @@ it('protects /calendar and /internal-meetings from Member FC and FU Team and kee
     $fuTeam = User::factory()->create(['wilayah_id' => null, 'family_care_id' => null]);
     $fuTeam->assignRole(AppRole::FuTeam->value);
 
-    $leader = User::factory()->create(['wilayah_id' => $wil->id, 'family_care_id' => $fc->id]);
-    $leader->assignRole(AppRole::LeaderRayonFc->value);
+    EventRsvp::query()->create([
+        'event_id' => $pubEvent->id,
+        'user_id' => $member->id,
+        'response' => EventRsvpResponse::Going,
+        'responded_at' => now(),
+    ]);
+
+    // /events/all redirects to /events
+    $this->actingAs($member)->get(route('events.all'))->assertRedirect(route('events.index'));
+
+    // /events shows my_rsvp_response & forces tab=draft back to published for Member FC
+    $this->actingAs($member)
+        ->get(route('events.index', ['tab' => 'draft', 'search' => 'Paskah']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Events/Index')
+            ->where('activeTab', 'published')
+            ->where('tabCounts.draft', 0)
+            ->where('pagination.per_page', 25)
+            ->has('events', 1)
+            ->where('events.0.title', 'Ibadah Spesial Paskah')
+            ->where('events.0.my_rsvp_response', 'going')
+        );
+
+    // Leader Rayon FC CAN see tab=draft
+    $this->actingAs($rayonLeader)
+        ->get(route('events.index', ['tab' => 'draft']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('activeTab', 'draft')
+            ->where('tabCounts.draft', 1)
+            ->has('events', 1)
+            ->where('events.0.title', 'Draft Rahasia Rayon')
+        );
+
+    // /events/create RBAC
+    $this->actingAs($rayonLeader)
+        ->get(route('events.create'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Events/Create'));
+    foreach ([$head, $wilLeader, $member, $fuTeam] as $denied) {
+        $this->actingAs($denied)->get(route('events.create'))->assertForbidden();
+    }
+
+    // /internal-meetings/create RBAC
+    $this->actingAs($head)
+        ->get(route('internal-meetings.create'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('InternalMeetings/Create'));
+    $this->actingAs($wilLeader)
+        ->get(route('internal-meetings.create'))
+        ->assertOk();
+    foreach ([$rayonLeader, $member, $fuTeam] as $denied) {
+        $this->actingAs($denied)->get(route('internal-meetings.create'))->assertForbidden();
+    }
+
+    // /internal-meetings filter by meeting_mode & scope
+    $this->actingAs($rayonLeader)
+        ->get(route('internal-meetings.index', ['meeting_mode' => 'online']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('InternalMeetings/Index')
+            ->where('pagination.per_page', 25)
+            ->has('meetings', 1)
+            ->where('meetings.0.title', 'Rapat Online Nasional')
+        );
 
     // Blocked on /calendar & /internal-meetings
     foreach ([$member, $fuTeam] as $blocked) {
         $this->actingAs($blocked)->get(route('calendar.index'))->assertForbidden();
         $this->actingAs($blocked)->get(route('internal-meetings.index'))->assertForbidden();
     }
-
-    // Leader accesses /calendar & /internal-meetings
-    $this->actingAs($leader)
-        ->get(route('calendar.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Calendar/Index'));
-
-    $this->actingAs($leader)
-        ->get(route('internal-meetings.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('InternalMeetings/Index'));
-
-    // /events/all supports search and tab=done
-    $this->actingAs($member)
-        ->get(route('events.all', ['search' => 'Paskah']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Events/All')
-            ->has('upcomingEvents', 1)
-            ->where('upcomingEvents.0.title', 'Ibadah Spesial Paskah')
-        );
 });

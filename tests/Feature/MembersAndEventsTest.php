@@ -452,13 +452,13 @@ it('clears feedback PIN on Done, restricts gdrive URL schemes, rejects duplicate
     expect($pastDraft->fresh()->status)->toBe(EventStatus::Published)
         ->and($pastDraft->fresh()->isPinActive())->toBeTrue();
 
-    // /events exposes donePagination
+    // /events exposes pagination (25/page)
     $this->actingAs($leader)
-        ->get(route('events.all'))
+        ->get(route('events.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Events/All')
-            ->has('donePagination')
-            ->where('donePagination.per_page', 25)
+            ->component('Events/Index')
+            ->has('pagination')
+            ->where('pagination.per_page', 25)
         );
 });

@@ -9,7 +9,14 @@ import {
 import * as React from 'react';
 
 import { EmptyState } from '@/components/shared/EmptyState';
+import {
+    ActiveFilterChips,
+    type FilterChip,
+    FilterSheetModal,
+    FilterTriggerButton,
+} from '@/components/shared/FilterSheetModal';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import type { AttendanceStatusValue, EventTypeItem, ReadyAttendanceEvent } from '@/types';
@@ -92,6 +99,49 @@ export default function AttendanceIndex({
     filters,
 }: AttendanceIndexProps): React.ReactElement {
     const [matrixSearch, setMatrixSearch] = React.useState('');
+    const [filterOpen, setFilterOpen] = React.useState(false);
+    const [draftPeriod, setDraftPeriod] = React.useState(filters?.period ?? '90d');
+    const [draftEventTypeId, setDraftEventTypeId] = React.useState(
+        filters?.event_type_id ?? 'all',
+    );
+
+    const periodLabels: Record<string, string> = {
+        '30d': '30 Hari Terakhir',
+        '90d': '3 Bulan Terakhir',
+        '180d': '6 Bulan Terakhir',
+        all: 'Semua Riwayat',
+    };
+
+    const openFilterSheet = (): void => {
+        setDraftPeriod(filters?.period ?? '90d');
+        setDraftEventTypeId(filters?.event_type_id ?? 'all');
+        setFilterOpen(true);
+    };
+
+    const filterChips = React.useMemo<FilterChip[]>(() => {
+        const chips: FilterChip[] = [];
+        if ((filters?.period ?? '90d') !== '90d') {
+            chips.push({
+                key: 'period',
+                label: periodLabels[filters?.period ?? '90d'] ?? filters.period,
+                onRemove: () => applyFilters({ period: '90d' }),
+            });
+        }
+        if (filters?.event_type_id && filters.event_type_id !== 'all') {
+            const et = eventTypes.find((item) => item.id === filters.event_type_id);
+            chips.push({
+                key: 'event_type_id',
+                label: et?.name ?? 'Jenis acara',
+                onRemove: () => applyFilters({ event_type_id: 'all' }),
+            });
+        }
+        return chips;
+    }, [filters, eventTypes]);
+
+    const resetFilters = (): void => {
+        setFilterOpen(false);
+        applyFilters({ period: '90d', event_type_id: 'all' });
+    };
 
     const applyFilters = (overrides: Partial<AttendanceIndexProps['filters']>): void => {
         const next = {
@@ -278,34 +328,67 @@ export default function AttendanceIndex({
                     )}
                 </section>
 
-                {/* Inline Filter Row */}
-                <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
-                    <select
-                        aria-label="Rentang waktu"
-                        value={filters?.period ?? '90d'}
-                        onChange={(e) => applyFilters({ period: e.target.value })}
-                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
-                    >
-                        <option value="30d">30 Hari Terakhir</option>
-                        <option value="90d">3 Bulan Terakhir (90 Hari)</option>
-                        <option value="180d">6 Bulan Terakhir (180 Hari)</option>
-                        <option value="all">Semua Riwayat</option>
-                    </select>
-
-                    <select
-                        aria-label="Jenis acara"
-                        value={filters?.event_type_id ?? 'all'}
-                        onChange={(e) => applyFilters({ event_type_id: e.target.value })}
-                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
-                    >
-                        <option value="all">Semua Jenis Acara</option>
-                        {eventTypes.map((t) => (
-                            <option key={t.id} value={t.id}>
-                                {t.name}
-                            </option>
-                        ))}
-                    </select>
+                {/* Uniform Filter Sheet Trigger & Active Period Summary */}
+                <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-muted-foreground">
+                            Periode:{' '}
+                            <span className="font-medium text-ink">
+                                {periodLabels[filters?.period ?? '90d'] ?? '3 Bulan Terakhir'}
+                            </span>
+                        </p>
+                        <FilterTriggerButton
+                            activeCount={filterChips.length}
+                            onClick={openFilterSheet}
+                            ariaLabel="Buka filter absensi"
+                        />
+                    </div>
+                    <ActiveFilterChips chips={filterChips} onResetAll={resetFilters} />
                 </div>
+
+                <FilterSheetModal
+                    open={filterOpen}
+                    onOpenChange={setFilterOpen}
+                    title="Filter Absensi"
+                    description="Pilih rentang waktu dan jenis acara yang ingin dianalisis."
+                    onReset={resetFilters}
+                    onApply={() => {
+                        setFilterOpen(false);
+                        applyFilters({ period: draftPeriod, event_type_id: draftEventTypeId });
+                    }}
+                >
+                    <div className="space-y-1.5">
+                        <Label htmlFor="att-filter-period">Rentang Waktu</Label>
+                        <select
+                            id="att-filter-period"
+                            value={draftPeriod}
+                            onChange={(e) => setDraftPeriod(e.target.value)}
+                            className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                        >
+                            <option value="30d">30 Hari Terakhir</option>
+                            <option value="90d">3 Bulan Terakhir</option>
+                            <option value="180d">6 Bulan Terakhir</option>
+                            <option value="all">Semua Riwayat</option>
+                        </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="att-filter-type">Jenis Acara</Label>
+                        <select
+                            id="att-filter-type"
+                            value={draftEventTypeId}
+                            onChange={(e) => setDraftEventTypeId(e.target.value)}
+                            className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                        >
+                            <option value="all">Semua Jenis Acara</option>
+                            {eventTypes.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                    {t.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                </FilterSheetModal>
 
                 {/* Unboxed KPI Strip */}
                 <section className="grid grid-cols-1 gap-x-4 gap-y-5 border-y border-border/80 py-6 sm:grid-cols-3 sm:gap-x-0 sm:gap-y-0 sm:divide-x sm:divide-border/80">

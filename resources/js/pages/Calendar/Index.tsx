@@ -3,8 +3,15 @@ import { ArrowLeft, Cake } from 'lucide-react';
 import * as React from 'react';
 
 import { EditorialCalendar } from '@/components/calendar/EditorialCalendar';
+import {
+    ActiveFilterChips,
+    type FilterChip,
+    FilterSheetModal,
+    FilterTriggerButton,
+} from '@/components/shared/FilterSheetModal';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import type { CalendarEventItem } from '@/types';
 
@@ -47,6 +54,18 @@ export default function CalendarIndex({
     const isMultiRayonView =
         selectedFamilyCareId === 'all' && (viewerScope === 'head' || viewerScope === 'wilayah');
 
+    const [filterOpen, setFilterOpen] = React.useState(false);
+    const [draftWilayah, setDraftWilayah] = React.useState(selectedWilayahId);
+    const [draftRayon, setDraftRayon] = React.useState(selectedFamilyCareId);
+    const [draftShowBirthdays, setDraftShowBirthdays] = React.useState(showParticipantBirthdays);
+
+    const openFilterSheet = (): void => {
+        setDraftWilayah(selectedWilayahId);
+        setDraftRayon(selectedFamilyCareId);
+        setDraftShowBirthdays(showParticipantBirthdays);
+        setFilterOpen(true);
+    };
+
     const navigateQuery = (overrides: {
         calendar_month?: string;
         wilayah_id?: string;
@@ -79,13 +98,62 @@ export default function CalendarIndex({
         );
     };
 
+    const filterChips = React.useMemo<FilterChip[]>(() => {
+        const chips: FilterChip[] = [];
+        if (viewerScope === 'head' && selectedWilayahId !== 'all') {
+            const w = wilayahOptions.find((item) => item.id === selectedWilayahId);
+            chips.push({
+                key: 'wilayah_id',
+                label: w ? `${w.code} · ${w.region ?? w.name}` : 'Wilayah terpilih',
+                onRemove: () => navigateQuery({ wilayah_id: 'all', family_care_id: 'all' }),
+            });
+        }
+        if ((viewerScope === 'head' || viewerScope === 'wilayah') && selectedFamilyCareId !== 'all') {
+            const r = rayonOptions.find((item) => item.id === selectedFamilyCareId);
+            chips.push({
+                key: 'family_care_id',
+                label: r ? `${r.code} · ${r.name}` : 'Rayon terpilih',
+                onRemove: () =>
+                    navigateQuery({ family_care_id: 'all', show_participant_birthdays: false }),
+            });
+        }
+        if (canShowBirthdays && showParticipantBirthdays) {
+            chips.push({
+                key: 'birthdays',
+                label: 'Ulang tahun Participant',
+                onRemove: () => navigateQuery({ show_participant_birthdays: false }),
+            });
+        }
+        return chips;
+    }, [
+        viewerScope,
+        selectedWilayahId,
+        selectedFamilyCareId,
+        wilayahOptions,
+        rayonOptions,
+        canShowBirthdays,
+        showParticipantBirthdays,
+    ]);
+
+    const resetFilters = (): void => {
+        setFilterOpen(false);
+        navigateQuery({
+            wilayah_id: 'all',
+            family_care_id: 'all',
+            show_participant_birthdays: false,
+        });
+    };
+
+    const showFilterButton =
+        viewerScope === 'head' || viewerScope === 'wilayah' || canShowBirthdays;
+
     return (
         <AuthenticatedLayout contextLabel={contextLabel}>
             <Head title="Kalender Bulanan" />
 
             <div className="space-y-6">
                 <Link
-                    href={route('events.index')}
+                    href={route('home.index')}
                     className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary sm:text-xs"
                 >
                     <ArrowLeft className="h-4 w-4" />
@@ -98,19 +166,51 @@ export default function CalendarIndex({
                     description="Pantau jadwal Acara FC, Meet Internal, dan ulang tahun sesuai cakupan peran Anda."
                 />
 
+                <ActiveFilterChips chips={filterChips} onResetAll={resetFilters} />
+
                 <EditorialCalendar
                     month={calendarMonth}
                     items={calendarEvents}
                     showFcPrefix={isMultiRayonView}
                     onMonthChange={(nextMonth) => navigateQuery({ calendar_month: nextMonth })}
                     headerExtra={
-                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                            {viewerScope === 'head' && (
+                        showFilterButton ? (
+                            <FilterTriggerButton
+                                activeCount={filterChips.length}
+                                onClick={openFilterSheet}
+                                ariaLabel="Buka filter kalender"
+                            />
+                        ) : undefined
+                    }
+                />
+
+                {showFilterButton && (
+                    <FilterSheetModal
+                        open={filterOpen}
+                        onOpenChange={setFilterOpen}
+                        title="Filter Kalender"
+                        description="Saring tampilan kalender berdasarkan cakupan wilayah, rayon, atau ulang tahun."
+                        onReset={resetFilters}
+                        onApply={() => {
+                            setFilterOpen(false);
+                            navigateQuery({
+                                wilayah_id: draftWilayah,
+                                family_care_id: draftRayon,
+                                show_participant_birthdays: draftShowBirthdays,
+                            });
+                        }}
+                    >
+                        {viewerScope === 'head' && (
+                            <div className="space-y-1.5">
+                                <Label htmlFor="cal-filter-wilayah">Wilayah FC</Label>
                                 <select
-                                    aria-label="Filter kalender per Wilayah"
-                                    value={selectedWilayahId}
-                                    onChange={(e) => navigateQuery({ wilayah_id: e.target.value })}
-                                    className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                                    id="cal-filter-wilayah"
+                                    value={draftWilayah}
+                                    onChange={(e) => {
+                                        setDraftWilayah(e.target.value);
+                                        setDraftRayon('all');
+                                    }}
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                 >
                                     <option value="all">
                                         Semua Wilayah ({wilayahOptions.length})
@@ -121,43 +221,51 @@ export default function CalendarIndex({
                                         </option>
                                     ))}
                                 </select>
-                            )}
+                            </div>
+                        )}
 
-                            {(viewerScope === 'head' || viewerScope === 'wilayah') && (
+                        {(viewerScope === 'head' || viewerScope === 'wilayah') && (
+                            <div className="space-y-1.5">
+                                <Label htmlFor="cal-filter-rayon">Rayon FC</Label>
                                 <select
-                                    aria-label="Filter kalender per Rayon"
-                                    value={selectedFamilyCareId}
-                                    onChange={(e) =>
-                                        navigateQuery({ family_care_id: e.target.value })
-                                    }
-                                    className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                                    id="cal-filter-rayon"
+                                    value={draftRayon}
+                                    onChange={(e) => setDraftRayon(e.target.value)}
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                                 >
-                                    <option value="all">Semua Rayon ({rayonOptions.length})</option>
-                                    {rayonOptions.map((r) => (
-                                        <option key={r.id} value={r.id}>
-                                            {r.code} — {r.name}
-                                        </option>
-                                    ))}
+                                    <option value="all">
+                                        Semua Rayon ({rayonOptions.length})
+                                    </option>
+                                    {rayonOptions
+                                        .filter(
+                                            (r) =>
+                                                viewerScope !== 'head' ||
+                                                draftWilayah === 'all' ||
+                                                r.wilayah_id === draftWilayah,
+                                        )
+                                        .map((r) => (
+                                            <option key={r.id} value={r.id}>
+                                                {r.code} — {r.name}
+                                            </option>
+                                        ))}
                                 </select>
-                            )}
+                            </div>
+                        )}
 
-                            {canShowBirthdays && (
-                                <label className="inline-flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg bg-secondary px-3 py-2 text-xs text-foreground sm:min-h-10 sm:w-auto">
-                                    <Checkbox
-                                        checked={showParticipantBirthdays}
-                                        onCheckedChange={(checked) =>
-                                            navigateQuery({
-                                                show_participant_birthdays: Boolean(checked),
-                                            })
-                                        }
-                                    />
-                                    <Cake className="h-4 w-4 shrink-0 text-amber-600" />
-                                    <span>Tampilkan ulang tahun Participant</span>
-                                </label>
-                            )}
-                        </div>
-                    }
-                />
+                        {canShowBirthdays && (
+                            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg bg-secondary px-3 py-2 text-sm text-foreground">
+                                <Checkbox
+                                    checked={draftShowBirthdays}
+                                    onCheckedChange={(checked) =>
+                                        setDraftShowBirthdays(Boolean(checked))
+                                    }
+                                />
+                                <Cake className="h-4 w-4 shrink-0 text-amber-600" />
+                                <span>Tampilkan ulang tahun Participant</span>
+                            </label>
+                        )}
+                    </FilterSheetModal>
+                )}
             </div>
         </AuthenticatedLayout>
     );

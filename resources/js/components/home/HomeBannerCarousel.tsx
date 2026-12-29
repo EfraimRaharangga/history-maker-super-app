@@ -74,7 +74,7 @@ export function HomeBannerCarousel({
                     const isExternal =
                         banner.link_url !== null && /^https?:\/\//i.test(banner.link_url);
                     const slideInner = (
-                        <div className="relative aspect-[16/7] w-full overflow-hidden sm:aspect-[16/6]">
+                        <div className="relative aspect-video w-full overflow-hidden">
                             <img
                                 src={banner.image_url}
                                 alt={banner.title ?? `Banner ${idx + 1}`}

@@ -26,6 +26,16 @@ This document defines mandatory architectural invariants, security boundaries, U
 - **v0.5.0 (Completed — Mobile-First Home Shelf Redesign, Banner Carousel, Meet Internal & Authenticated RSVP):**
   - Redesigned `/events` into a lightweight mobile-first Home shelf layout (compact role/scope context bar, optional scheduled banner carousel with `Head Depart FC` CRUD at `/head/banners`, role-adaptive 4-icon shortcut strip, inline `EditorialCalendar` strictly for `Head Depart FC`, compact `Draft` strip with direct `Publish`, and horizontal shelves for `Acara Published`, `Meet Internal`, and `Acara Done`), while moving full filtered/paginated listings to `/events/all`, `/internal-meetings`, and `/calendar`.
   - Added separate **Meet Internal** (`internal_meetings`, `internal_meeting_attendances`, `Offline`/`Online` mode, 100% isolated from `Event::scopeHeldMeets()`) and authenticated **Event RSVP** (`event_rsvps` with mandatory `decline_reason` and direct `Chat WA` links on `Belum Jawab` / `Berhalangan`).
+- **v0.5.1 (Completed — Separated Home/Events, FAB, Add-Details Create Pages, 16:9 Banners, Instagram & Domicile Address):**
+  - Separated `/home` browsing shelf from dedicated `/events`, `/events/create`, `/internal-meetings`, and `/internal-meetings/create` pages with WhatsApp-style `CreateActionFab`, YouTube Shorts-style create forms, and calm 1-line RSVP confirmation UI with `Ubah` toggle.
+  - Changed Home banners to `16:9` (`aspect-video`) and removed the `Kelola Banner` link from `/home` (still accessible via Head's `Dashboard` submenu at `/head/banners`).
+  - Added 4 nullable `users` columns (`instagram_handle`, `district`, `sub_district`, `address`), `App\Support\InstagramHandleNormalizer`, static Semarang/buffer/Grobogan area suggestions (`resources/js/data/semarang-areas.ts`), `/profile` bottom-sheet editors, and `/members` Detail modal with direct Instagram & Google Maps links (strictly hidden from peer `Member FC`).
+- **v0.5.2 (Completed — Navigation Submenu Layanan & Home Shortcuts Alignment):**
+  - Integrated `Acara FC` (`/events`), `Meet Internal` (`/internal-meetings`), and `Kalender` (`/calendar`) into the grouped **`Layanan`** submenu (`Layers` icon, desktop divider, mobile bottom-sheet sections `Jadwal & Kegiatan` and `Evaluasi & Operasional`) across pure and multi-role Leaders, added a direct `Acara` nav link for `Member FC`, removed the stray `Kelola Banner` item from `Leader Wilayah FC`'s `Dashboard` submenu, and aligned the 4-icon shortcut strip on `/home`.
+- **v0.5.3 (Completed — Keyboard-Safe Bottom Sheets, Uniform Filter Modals, Searchable Area Combobox & Minimalist Copy):**
+  - Fixed full-width (`w-full`) mobile bottom sheets (`DialogContent mobileSheet` & `SheetContent side="bottom"`) with `useVisualViewportInset` soft-keyboard handling and focus auto-scroll across all bottom-sheet forms/editors.
+  - Standardized multi-filter pages (`/events`, `/internal-meetings`, `/members`, `/feedback-data`, `/head/feedback`, `/wilayah/feedback`, `/attendance`, `/calendar`, inline calendar on `/home`) on `<FilterSheetModal>`, `<FilterTriggerButton>`, and `<ActiveFilterChips>`.
+  - Replaced native `<datalist>` Kecamatan/Kelurahan fields with inline cascading `<AreaCombobox>` (`Profile/Index.tsx`, `Members/Index.tsx`) with Title-Case custom entry fallback, cleaned redundant technical parentheticals (`(PIN 4-Digit)`, `(Participant)`), and renamed `"Family Care Hub"` to **`History Maker Super App`**.
 - **Next Major Milestone (Planned — Thrive & FU Team Module):**
   - Monthly **Thrive** service events, check-in, and Follow-Up (`FU Team`) workflows converting Thrive newcomers into Rayon FC `Participant` records using the existing `users` table as the Single Person Directory. Do not create duplicate person tables when designing Thrive.
 
@@ -82,12 +92,12 @@ Never violate the following rules when modifying or adding features:
 ## 3. UI, Mobile-First & Anti-AI-Slop Guardrails
 
 Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimum:
-- **Mobile-First (Figma Methodology):** Design every view for `375px` mobile screens first (`>= 44px` touch targets, bottom nav `< md`, `text-base sm:text-sm` inputs, mobile card list on `/members`, sticky opaque first column on `/attendance` matrix, horizontal scroll `border-b-2` tabs, 1-column stacked modals with `max-h-[90dvh]`, and full-width mobile filters).
+- **Mobile-First (Figma Methodology):** Design every view for `375px` mobile screens first (`>= 44px` touch targets, bottom nav `< md`, `text-base sm:text-sm` inputs, mobile card list on `/members`, sticky opaque first column on `/attendance` matrix, horizontal scroll `border-b-2` tabs, 1-column stacked modals with `max-h-[90dvh]`, full-width `w-full` keyboard-safe bottom sheets via `useVisualViewportInset`, uniform `FilterSheetModal` + `ActiveFilterChips` on multi-filter pages, and inline searchable `AreaCombobox` instead of native `<datalist>`).
 - **Balanced Editorial Violet Palette (3 WCAG AA Text Roles):** `#FFFBF5` warm cream canvas, `#F7EFE5` warm sand surfaces, `#E5D9CC` hairline dividers, `#C3ACD0` soft lavender accents, `#7743DB` royal violet primary, and 3 text roles (`#23192D` headings, `#42354F` body, `#685B75` muted/meta).
 - **Anti-AI-Slop (`/unslop` Craft Contract):** Avoid nested bordered card grids, neon gradients, glassmorphism, rainbow badge spam, `UPPERCASE` wide-tracked labels, `< 12px` text, `font-bold` on PINs, `transition-all`, and twin 50/50 bar charts. Prefer unboxed horizontal KPI strips with `tabular-nums`, `6px` status dots, nested radii (`rounded-xl` / `rounded-lg` / `rounded-md`), sentence-case labels, uniform `16px`/`20px` `lucide-react` icons, borderless editorial tables, `focus-visible:ring-2` rings, and `<ConfirmDialog>` instead of native `window.confirm()`.
 - **No "Co-Leader" / "Wakil Leader" Labels:** Always use equal leadership titles (`Leader Wilayah FC`, `Leader Rayon FC`).
 - **Zero-Emoji Rule:** NEVER place Unicode emojis in `app/`, `resources/js/`, `database/`, or `tests/`. Use `lucide-react` icons exclusively.
-- **Indonesian User-Facing Copy (Strict English Status Labels):** User-facing UI labels, headings, validation messages, and empty states use warm Indonesian. Event statuses are strictly `Draft`, `Published`, `Done` (no parenthetical descriptions). Keep code identifiers, comments, tests, and technical docs in English.
+- **Indonesian User-Facing Copy (Strict English Status Labels):** User-facing UI labels, headings, validation messages, and empty states use warm Indonesian. Brand the app as **`History Maker Super App`** (never `"Family Care Hub"`). Avoid redundant technical parentheticals like `(PIN 4-Digit)` or `(Participant)` in buttons/titles. Event statuses are strictly `Draft`, `Published`, `Done` (no parenthetical descriptions). Keep code identifiers, comments, tests, and technical docs in English.
 
 ---
 
@@ -101,7 +111,7 @@ Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimu
 | `app/Services/FamilyCare/` | `HeadFcAnalyticsService`, `HeadFeedbackAnalyticsService`, `WilayahAnalyticsService`, `LeadFcAnalyticsService`, `CalendarFeedService`, `ShepherdRadarService` |
 | `app/Http/Middleware/` | `SecurityHeaders`, `EnsureWhitelistedActiveUser`, `EnsureHeadDepartFc`, `EnsureLeaderWilayahOrHead`, `EnsureLeaderFc`, `EnsureCanAccessEvents`, `EnsureCanManageMembers`, `HandleInertiaRequests` |
 | `app/Http/Controllers/` | `Auth/`, `Head/`, `Wilayah/`, `Lead/`, `Events/`, `Attendance/`, `Feedback/`, `Members/`, `Profile/` |
-| `config/` | `app.php` (version `0.5.0`), `ziggy.php` (`public` unauthenticated route group) |
+| `config/` | `app.php` (version `0.5.3`), `ziggy.php` (`public` unauthenticated route group) |
 | `resources/js/layouts/` | `AuthenticatedLayout.tsx` (Header w/ context + unread Feedback dot + Radix Account Dropdown, Mobile Bottom Nav, Footer w/ `v{appVersion}`) |
 | `resources/js/components/calendar/` | `EditorialCalendar.tsx` (Mobile-First Google-Calendar-style component) |
 | `resources/js/lib/fc-colors.ts` | 8 muted editorial color tokens for Wilayah & Rayon FC |

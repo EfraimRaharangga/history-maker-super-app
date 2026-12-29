@@ -461,7 +461,7 @@ export function AttendanceTab({
             <Dialog open={guestModalOpen} onOpenChange={setGuestModalOpen}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Tambah Tamu Baru (Participant)</DialogTitle>
+                        <DialogTitle>Tambah Tamu Baru</DialogTitle>
                         <DialogDescription>
                             Tamu baru otomatis didaftarkan sebagai <strong>Participant</strong> dan langsung dicatat hadir pada pertemuan ini.
                         </DialogDescription>

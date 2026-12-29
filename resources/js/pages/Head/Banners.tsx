@@ -113,7 +113,7 @@ export default function HeadBanners({
 
             <div className="space-y-6">
                 <Link
-                    href={route('events.index')}
+                    href={route('home.index')}
                     className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary sm:text-xs"
                 >
                     <ArrowLeft className="h-4 w-4" />
@@ -172,7 +172,7 @@ export default function HeadBanners({
                                     className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between"
                                 >
                                     <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-                                        <div className="aspect-[16/7] w-full shrink-0 overflow-hidden rounded-lg border border-border bg-secondary sm:w-44">
+                                        <div className="aspect-video w-full shrink-0 overflow-hidden rounded-lg border border-border bg-secondary sm:w-44">
                                             <img
                                                 src={banner.image_url}
                                                 alt={banner.title ?? 'Banner'}
@@ -242,7 +242,7 @@ export default function HeadBanners({
                     <DialogHeader>
                         <DialogTitle>{editing ? 'Edit Banner' : 'Tambah Banner Baru'}</DialogTitle>
                         <DialogDescription>
-                            Gunakan rasio landscape (sekitar 16:7). Gambar akan dikompres otomatis di bawah 300KB.
+                            Gunakan rasio landscape 16:9. Gambar akan dikompres otomatis di bawah 300KB.
                         </DialogDescription>
                     </DialogHeader>
 

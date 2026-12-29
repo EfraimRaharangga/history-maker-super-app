@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Profile;
 use App\Actions\Media\CompressProfileAvatarAction;
 use App\Enums\AppRole;
 use App\Http\Controllers\Controller;
+use App\Support\InstagramHandleNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,13 @@ class UserProfileController extends Controller
                 'name' => $user->name,
                 'phone' => $user->phone,
                 'email' => $user->email,
+                'instagram_handle' => $user->instagram_handle,
+                'instagram_url' => $user->instagramUrl(),
+                'district' => $user->district,
+                'sub_district' => $user->sub_district,
+                'address' => $user->address,
+                'formatted_address' => $user->formattedAddress(),
+                'google_maps_url' => $user->googleMapsUrl(),
                 'avatar_url' => $user->avatarUrl(),
                 'birth_date' => $user->birth_date?->toDateString(),
                 'birth_date_formatted' => $user->birth_date?->translatedFormat('d M Y'),
@@ -80,6 +88,21 @@ class UserProfileController extends Controller
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
             'birth_date' => ['sometimes', 'nullable', 'date', 'before_or_equal:today'],
+            'instagram_handle' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:120',
+                static function (string $attribute, mixed $value, \Closure $fail): void {
+                    $normalized = InstagramHandleNormalizer::normalize(is_string($value) ? $value : null);
+                    if ($normalized !== null && ! InstagramHandleNormalizer::isValid($normalized)) {
+                        $fail('Username Instagram hanya boleh berisi huruf, angka, titik (.), atau garis bawah (_), maksimal 30 karakter.');
+                    }
+                },
+            ],
+            'district' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'sub_district' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'address' => ['sometimes', 'nullable', 'string', 'max:500'],
         ], [
             'name.required' => 'Nama lengkap tidak boleh kosong.',
             'email.email' => 'Format email tidak valid.',
@@ -96,6 +119,17 @@ class UserProfileController extends Controller
         }
         if (array_key_exists('birth_date', $validated)) {
             $updates['birth_date'] = ! empty($validated['birth_date']) ? $validated['birth_date'] : null;
+        }
+        if (array_key_exists('instagram_handle', $validated)) {
+            $updates['instagram_handle'] = InstagramHandleNormalizer::normalize(
+                is_string($validated['instagram_handle']) ? $validated['instagram_handle'] : null
+            );
+        }
+        foreach (['district', 'sub_district', 'address'] as $addrCol) {
+            if (array_key_exists($addrCol, $validated)) {
+                $cleanVal = is_string($validated[$addrCol]) ? trim($validated[$addrCol]) : '';
+                $updates[$addrCol] = $cleanVal === '' ? null : $cleanVal;
+            }
         }
 
         if ($updates !== []) {

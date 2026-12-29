@@ -236,7 +236,7 @@ it('activates account in one step, saves password/birth_date/email, auto-logs in
         'password_confirmation' => 'rahasia1234',
         'birth_date' => '2001-05-12',
         'email' => 'SITI@Example.com',
-    ])->assertRedirect(route('events.index'));
+    ])->assertRedirect(route('home.index'));
 
     $this->assertAuthenticatedAs($user);
 

@@ -15,6 +15,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventAttendance;
 use App\Models\EventPhoto;
+use App\Models\EventRsvp;
 use App\Models\EventType;
 use App\Models\FamilyCare;
 use App\Models\FamilyCareMembershipHistory;
@@ -74,9 +75,9 @@ class EventController extends Controller
     }
 
     /**
-     * Mobile-first Home shelf layout (`/events`).
+     * Mobile-first Home shelf layout (`/home`).
      */
-    public function index(
+    public function home(
         Request $request,
         CalendarFeedService $calendarService,
         InternalMeetingAudienceService $internalMeetingService
@@ -316,26 +317,10 @@ class EventController extends Controller
             ];
         }
 
-        // 8. Creation modal metadata
+        // 8. Creation context metadata (pages live at /events/create and /internal-meetings/create)
         $managedFamilyCare = $managedFamilyCareId !== null
             ? FamilyCare::query()->find($managedFamilyCareId)
             : null;
-        $activeEventTypes = $managedFamilyCareId !== null
-            ? EventType::query()
-                ->forFamilyCare($managedFamilyCareId)
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get()
-                ->map(static fn (EventType $t): array => [
-                    'id' => $t->id,
-                    'name' => $t->name,
-                    'is_active' => $t->is_active,
-                ])
-                ->all()
-            : [];
-        $creatableInternalScopes = $canCreateInternalMeetings
-            ? $internalMeetingService->creatableScopesFor($user)
-            : [];
 
         $contextLabel = match ($viewerScope) {
             'head' => 'Seluruh Wilayah & Rayon',
@@ -343,7 +328,7 @@ class EventController extends Controller
             default => $user->familyCare?->name ?? 'Rayon FC',
         };
 
-        return Inertia::render('Events/Index', [
+        return Inertia::render('Home/Index', [
             'viewerScope' => $viewerScope,
             'roleLabel' => $user->fcTierRole()->label(),
             'contextLabel' => $contextLabel,
@@ -374,18 +359,15 @@ class EventController extends Controller
             'selectedFamilyCareId' => $selectedRayon?->id ?? 'all',
             'canManageEvents' => $canManageEvents,
             'managedFamilyCareName' => $managedFamilyCare?->name,
-            'activeEventTypes' => $activeEventTypes,
             'canViewInternalMeetings' => $canViewInternalMeetings,
             'canCreateInternalMeetings' => $canCreateInternalMeetings,
-            'creatableInternalScopes' => $creatableInternalScopes,
-            'actorWilayahName' => $user->wilayah?->name,
         ]);
     }
 
     /**
-     * Complete filterable, searchable, paginated Acara FC catalog & archive (`/events/all`).
+     * Dedicated mobile-first Acara FC listing & archive (`/events`).
      */
-    public function all(Request $request): Response
+    public function index(Request $request): Response
     {
         $user = $request->user();
         abort_unless($user !== null && $user->canAccessEvents(), 403);
@@ -442,19 +424,21 @@ class EventController extends Controller
             $selectedWilayahId = $selectedRayon->wilayah_id;
         }
 
-        $managedFamilyCare = null;
-        if ($managedFamilyCareId !== null) {
-            $managedFamilyCare = $selectedRayon?->id === $managedFamilyCareId
-                ? $selectedRayon
-                : FamilyCare::query()->find($managedFamilyCareId);
-        }
-
         $eventTypeFilter = (string) $request->query('event_type_id', 'all');
         $eventTypeNameFilter = trim((string) $request->query('event_type_name', 'all'));
         $searchFilter = trim((string) $request->query('search', ''));
-        $initialTab = $request->query('tab') === 'done' ? 'done' : 'upcoming';
 
-        $eventsQuery = Event::query()
+        $requestedTab = (string) $request->query('tab', 'published');
+        if ($requestedTab === 'upcoming') {
+            $requestedTab = 'published';
+        }
+        $allowedTabs = ['published', 'done'];
+        if ($canManageEvents) {
+            $allowedTabs[] = 'draft';
+        }
+        $activeTab = in_array($requestedTab, $allowedTabs, true) ? $requestedTab : 'published';
+
+        $baseQuery = Event::query()
             ->with([
                 'eventType',
                 'familyCare.wilayah',
@@ -467,33 +451,19 @@ class EventController extends Controller
             ]);
 
         if ($selectedRayon !== null) {
-            $eventsQuery->forFamilyCare($selectedRayon->id);
+            $baseQuery->forFamilyCare($selectedRayon->id);
         } elseif ($selectedWilayahId !== null) {
-            $eventsQuery->whereHas('familyCare', static fn ($q) => $q->where('wilayah_id', $selectedWilayahId));
-        }
-
-        if ($managedFamilyCareId !== null) {
-            $eventsQuery->where(static function ($q) use ($managedFamilyCareId): void {
-                $q->whereIn('status', [
-                    EventStatus::Published->value,
-                    EventStatus::Done->value,
-                ])->orWhere('family_care_id', $managedFamilyCareId);
-            });
-        } else {
-            $eventsQuery->whereIn('status', [
-                EventStatus::Published->value,
-                EventStatus::Done->value,
-            ]);
+            $baseQuery->whereHas('familyCare', static fn ($q) => $q->where('wilayah_id', $selectedWilayahId));
         }
 
         if ($selectedRayon !== null && $eventTypeFilter !== 'all' && Str::isUuid($eventTypeFilter)) {
-            $eventsQuery->where('event_type_id', $eventTypeFilter);
+            $baseQuery->where('event_type_id', $eventTypeFilter);
         } elseif ($selectedRayon === null && $eventTypeNameFilter !== 'all' && $eventTypeNameFilter !== '') {
-            $eventsQuery->whereHas('eventType', static fn ($q) => $q->where('name', $eventTypeNameFilter));
+            $baseQuery->whereHas('eventType', static fn ($q) => $q->where('name', $eventTypeNameFilter));
         }
 
         if ($searchFilter !== '') {
-            $eventsQuery->where(static function ($q) use ($searchFilter): void {
+            $baseQuery->where(static function ($q) use ($searchFilter): void {
                 $q->where('title', 'like', "%{$searchFilter}%")
                     ->orWhere('location', 'like', "%{$searchFilter}%")
                     ->orWhere('description', 'like', "%{$searchFilter}%")
@@ -502,26 +472,50 @@ class EventController extends Controller
             });
         }
 
+        $publishedCount = (clone $baseQuery)->where('status', EventStatus::Published->value)->count();
+        $doneCount = (clone $baseQuery)->where('status', EventStatus::Done->value)->count();
+        $draftCount = 0;
+
+        if ($canManageEvents && $managedFamilyCareId !== null) {
+            $draftCount = (clone $baseQuery)
+                ->forFamilyCare($managedFamilyCareId)
+                ->where('status', EventStatus::Draft->value)
+                ->count();
+        }
+
+        $listQuery = clone $baseQuery;
+        if ($activeTab === 'draft' && $managedFamilyCareId !== null) {
+            $listQuery->forFamilyCare($managedFamilyCareId)
+                ->where('status', EventStatus::Draft->value)
+                ->orderBy('scheduled_at');
+        } elseif ($activeTab === 'done') {
+            $listQuery->where('status', EventStatus::Done->value)
+                ->orderByDesc('scheduled_at');
+        } else {
+            $listQuery->where('status', EventStatus::Published->value)
+                ->orderByRaw('CASE WHEN scheduled_at >= ? THEN 0 ELSE 1 END ASC', [now()->toDateTimeString()])
+                ->orderBy('scheduled_at');
+        }
+
+        $paginator = $listQuery->paginate(25)->withQueryString();
+        $pageItems = collect($paginator->items());
+        $eventIds = $pageItems->pluck('id')->all();
+
+        $myRsvps = $eventIds !== []
+            ? EventRsvp::query()
+                ->where('user_id', $user->id)
+                ->whereIn('event_id', $eventIds)
+                ->get()
+                ->keyBy('event_id')
+            : collect();
+
         $mapEvent = $this->eventSummaryMapper($managedFamilyCareId);
+        $events = $pageItems->map(static function (Event $event) use ($mapEvent, $myRsvps): array {
+            $mapped = $mapEvent($event);
+            $mapped['my_rsvp_response'] = $myRsvps->get($event->id)?->response?->value;
 
-        $upcomingEvents = (clone $eventsQuery)
-            ->where('status', '!=', EventStatus::Done->value)
-            ->orderBy('scheduled_at')
-            ->get()
-            ->map($mapEvent)
-            ->values()
-            ->all();
-
-        $donePaginator = (clone $eventsQuery)
-            ->where('status', EventStatus::Done->value)
-            ->orderByDesc('scheduled_at')
-            ->paginate(25, ['*'], 'done_page')
-            ->withQueryString();
-
-        $doneEvents = collect($donePaginator->items())
-            ->map($mapEvent)
-            ->values()
-            ->all();
+            return $mapped;
+        })->values()->all();
 
         $allEventTypes = $managedFamilyCareId !== null
             ? EventType::query()
@@ -538,11 +532,6 @@ class EventController extends Controller
                 ])
                 ->all()
             : [];
-
-        $activeEventTypes = array_values(array_filter(
-            $allEventTypes,
-            static fn (array $t): bool => $t['is_active'] === true
-        ));
 
         if ($selectedRayon !== null) {
             $filterEventTypes = EventType::query()
@@ -574,14 +563,30 @@ class EventController extends Controller
             : null;
 
         $contextLabel = match ($viewerScope) {
-            'head' => $selectedRayon?->name ?? $selectedWilayahModel?->name ?? 'Head Depart FC',
+            'head' => $selectedRayon?->name ?? $selectedWilayahModel?->name ?? 'Seluruh Wilayah & Rayon',
             'wilayah' => $selectedRayon?->name ?? $selectedWilayahModel?->name ?? 'Wilayah FC',
             default => $selectedRayon?->name ?? 'Rayon FC',
         };
 
-        return Inertia::render('Events/All', [
+        return Inertia::render('Events/Index', [
             'viewerScope' => $viewerScope,
-            'initialTab' => $initialTab,
+            'activeTab' => $activeTab,
+            'tabCounts' => [
+                'published' => $publishedCount,
+                'draft' => $draftCount,
+                'done' => $doneCount,
+            ],
+            'events' => $events,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'prev_page_url' => $paginator->previousPageUrl(),
+                'next_page_url' => $paginator->nextPageUrl(),
+            ],
             'wilayahOptions' => $wilayahOptions->map(static fn (Wilayah $w): array => [
                 'id' => $w->id,
                 'code' => $w->code,
@@ -598,20 +603,6 @@ class EventController extends Controller
             'selectedWilayahId' => $selectedWilayahId ?? 'all',
             'selectedFamilyCareId' => $selectedRayon?->id ?? 'all',
             'familyCareName' => $contextLabel,
-            'managedFamilyCareName' => $managedFamilyCare?->name,
-            'upcomingEvents' => $upcomingEvents,
-            'doneEvents' => $doneEvents,
-            'donePagination' => [
-                'current_page' => $donePaginator->currentPage(),
-                'last_page' => $donePaginator->lastPage(),
-                'per_page' => $donePaginator->perPage(),
-                'total' => $donePaginator->total(),
-                'from' => $donePaginator->firstItem(),
-                'to' => $donePaginator->lastItem(),
-                'prev_page_url' => $donePaginator->previousPageUrl(),
-                'next_page_url' => $donePaginator->nextPageUrl(),
-            ],
-            'activeEventTypes' => $activeEventTypes,
             'allEventTypes' => $allEventTypes,
             'filterEventTypes' => $filterEventTypes,
             'filterMode' => $selectedRayon !== null ? 'id' : 'name',
@@ -621,6 +612,34 @@ class EventController extends Controller
                 'event_type_name' => $selectedRayon === null ? $eventTypeNameFilter : 'all',
                 'search' => $searchFilter,
             ],
+        ]);
+    }
+
+    /**
+     * Full-screen YouTube Shorts "Add details"-style create form (`/events/create`).
+     */
+    public function create(Request $request): Response
+    {
+        $user = $request->user();
+        abort_unless($user !== null && $user->canManageOwnRayon(), 403);
+        $fc = FamilyCare::query()->findOrFail((string) $user->family_care_id);
+
+        $activeEventTypes = EventType::query()
+            ->forFamilyCare($fc->id)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(static fn (EventType $t): array => [
+                'id' => $t->id,
+                'name' => $t->name,
+                'is_active' => $t->is_active,
+            ])
+            ->values()
+            ->all();
+
+        return Inertia::render('Events/Create', [
+            'familyCareName' => $fc->name,
+            'activeEventTypes' => $activeEventTypes,
         ]);
     }
 

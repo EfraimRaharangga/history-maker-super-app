@@ -192,7 +192,7 @@ it('completes reset link flow, rotates remember_token, auto-logs in, rejects exp
     $this->post(route('password-reset.store', ['token' => $rawToken]), [
         'password' => 'barusekali99',
         'password_confirmation' => 'barusekali99',
-    ])->assertRedirect(route('events.index'));
+    ])->assertRedirect(route('home.index'));
 
     $this->assertAuthenticatedAs($member);
     $member->refresh();

@@ -16,6 +16,7 @@ use App\Models\FamilyCare;
 use App\Models\FamilyCareMembershipHistory;
 use App\Models\User;
 use App\Models\Wilayah;
+use App\Support\InstagramHandleNormalizer;
 use App\Support\MemberCodeGenerator;
 use App\Support\PhoneNormalizer;
 use Illuminate\Database\Eloquent\Builder;
@@ -220,7 +221,15 @@ class MemberManagementController extends Controller
                     'member_code' => $u->member_code,
                     'name' => $u->name,
                     'phone' => $u->phone,
+                    'whatsapp_url' => PhoneNormalizer::toWhatsAppUrl($u->phone),
                     'email' => $u->email,
+                    'instagram_handle' => $u->instagram_handle,
+                    'instagram_url' => $u->instagramUrl(),
+                    'district' => $u->district,
+                    'sub_district' => $u->sub_district,
+                    'address' => $u->address,
+                    'formatted_address' => $u->formattedAddress(),
+                    'google_maps_url' => $u->googleMapsUrl(),
                     'birth_date' => $u->birth_date?->toDateString(),
                     'birth_date_formatted' => $u->birth_date?->translatedFormat('d M Y'),
                     'joined_at' => $u->joined_at?->toDateString(),
@@ -364,6 +373,20 @@ class MemberManagementController extends Controller
             'member_code' => ['nullable', 'string', 'max:32', Rule::unique('users', 'member_code')],
             'phone' => [$isParticipant ? 'nullable' : 'required', 'string', 'max:24', Rule::unique('users', 'phone')],
             'email' => ['nullable', 'email', 'max:160', Rule::unique('users', 'email')],
+            'instagram_handle' => [
+                'nullable',
+                'string',
+                'max:120',
+                static function (string $attribute, mixed $value, \Closure $fail): void {
+                    $normalized = InstagramHandleNormalizer::normalize(is_string($value) ? $value : null);
+                    if ($normalized !== null && ! InstagramHandleNormalizer::isValid($normalized)) {
+                        $fail('Username Instagram hanya boleh berisi huruf, angka, titik (.), atau garis bawah (_), maksimal 30 karakter.');
+                    }
+                },
+            ],
+            'district' => ['nullable', 'string', 'max:80'],
+            'sub_district' => ['nullable', 'string', 'max:80'],
+            'address' => ['nullable', 'string', 'max:500'],
             'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
             'joined_at' => ['nullable', 'date'],
             'password' => ['nullable', Password::min(8)],
@@ -421,6 +444,10 @@ class MemberManagementController extends Controller
             'name' => trim((string) $validated['name']),
             'phone' => $validated['phone'] ?? null,
             'email' => $validated['email'] ?? null,
+            'instagram_handle' => InstagramHandleNormalizer::normalize($validated['instagram_handle'] ?? null),
+            'district' => isset($validated['district']) && trim((string) $validated['district']) !== '' ? trim((string) $validated['district']) : null,
+            'sub_district' => isset($validated['sub_district']) && trim((string) $validated['sub_district']) !== '' ? trim((string) $validated['sub_district']) : null,
+            'address' => isset($validated['address']) && trim((string) $validated['address']) !== '' ? trim((string) $validated['address']) : null,
             'birth_date' => ! empty($validated['birth_date']) ? $validated['birth_date'] : null,
             'joined_at' => $joinedAt,
             'became_member_at' => $isOfficial ? $joinedAt : null,
@@ -505,6 +532,21 @@ class MemberManagementController extends Controller
             'member_code' => ['nullable', 'string', 'max:32', Rule::unique('users', 'member_code')->ignore($member->id)],
             'phone' => [$isParticipant ? 'nullable' : 'required', 'string', 'max:24', Rule::unique('users', 'phone')->ignore($member->id)],
             'email' => ['nullable', 'email', 'max:160', Rule::unique('users', 'email')->ignore($member->id)],
+            'instagram_handle' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:120',
+                static function (string $attribute, mixed $value, \Closure $fail): void {
+                    $normalized = InstagramHandleNormalizer::normalize(is_string($value) ? $value : null);
+                    if ($normalized !== null && ! InstagramHandleNormalizer::isValid($normalized)) {
+                        $fail('Username Instagram hanya boleh berisi huruf, angka, titik (.), atau garis bawah (_), maksimal 30 karakter.');
+                    }
+                },
+            ],
+            'district' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'sub_district' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'address' => ['sometimes', 'nullable', 'string', 'max:500'],
             'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
             'joined_at' => ['nullable', 'date'],
             'password' => ['nullable', Password::min(8)],
@@ -597,6 +639,10 @@ class MemberManagementController extends Controller
             'name' => trim((string) $validated['name']),
             'phone' => $validated['phone'] ?? null,
             'email' => $validated['email'] ?? null,
+            'instagram_handle' => InstagramHandleNormalizer::normalize($validated['instagram_handle'] ?? null),
+            'district' => isset($validated['district']) && trim((string) $validated['district']) !== '' ? trim((string) $validated['district']) : null,
+            'sub_district' => isset($validated['sub_district']) && trim((string) $validated['sub_district']) !== '' ? trim((string) $validated['sub_district']) : null,
+            'address' => isset($validated['address']) && trim((string) $validated['address']) !== '' ? trim((string) $validated['address']) : null,
             'birth_date' => ! empty($validated['birth_date']) ? $validated['birth_date'] : null,
             'joined_at' => ! empty($validated['joined_at']) ? $validated['joined_at'] : $member->joined_at,
             'has_served_as_rayon_leader' => $willHaveServedColumn,
@@ -606,6 +652,18 @@ class MemberManagementController extends Controller
 
         if (! $isParticipant && $roleValue !== AppRole::FuTeam->value && $member->became_member_at === null) {
             $payload['became_member_at'] = now()->toDateString();
+        }
+
+        if (array_key_exists('instagram_handle', $validated)) {
+            $payload['instagram_handle'] = InstagramHandleNormalizer::normalize(
+                is_string($validated['instagram_handle']) ? $validated['instagram_handle'] : null
+            );
+        }
+        foreach (['district', 'sub_district', 'address'] as $addrCol) {
+            if (array_key_exists($addrCol, $validated)) {
+                $cleanVal = is_string($validated[$addrCol]) ? trim($validated[$addrCol]) : '';
+                $payload[$addrCol] = $cleanVal === '' ? null : $cleanVal;
+            }
         }
 
         if (! empty($validated['password'])) {

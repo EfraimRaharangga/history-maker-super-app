@@ -10,6 +10,78 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.5.3] - 2026-12-29 — Keyboard-Safe Bottom Sheets, Uniform Filter Modals, Searchable Area Combobox & Minimalist Copy
+
+### Added
+- **Mobile Virtual Keyboard Viewport Hook (`resources/js/hooks/use-visual-viewport-inset.ts`):** Tracks `window.visualViewport` (`resize` & `scroll`) on compact screens (`< 640px`) to lift bottom sheets above the soft keyboard, cap `maxHeight`, and auto-scroll focused inputs into view.
+- **Uniform Filter Modal/Sheet (`resources/js/components/shared/FilterSheetModal.tsx`):** Reusable `FilterTriggerButton` (`SlidersHorizontal`, active violet dot & count), removable `ActiveFilterChips`, and `FilterSheetModal` (`mobileSheet` bottom sheet on mobile, centered modal on desktop, `Reset filter` & `Terapkan`).
+- **Searchable Inline Area Combobox (`resources/js/components/shared/AreaCombobox.tsx`):** Replaces native `<datalist>` inputs with a touch-friendly inline searchable dropdown showing choices immediately on tap, cascading `Kelurahan / Desa` from selected `Kecamatan`, and offering Title-Case custom entry (`"Gunakan area lain: ..."`). Added `ALL_SUB_DISTRICT_NAMES`, `isKnownDistrict()`, `normalizeAreaName()`, and A–Z sorting in `resources/js/data/semarang-areas.ts`.
+
+### Changed
+- **Release Version Bump (`0.5.3`):** Updated default app version from `0.5.2` to `0.5.3` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `resources/js/layouts/AuthenticatedLayout.tsx`, `AGENTS.md`, and `README.md`.
+- **Uniform Filter Modal Rollout:** Applied `FilterSheetModal`, `FilterTriggerButton`, and `ActiveFilterChips` across `Events/Index.tsx`, `InternalMeetings/Index.tsx`, `Members/Index.tsx`, `FeedbackData/Index.tsx`, `FeedbackAnalyticsView.tsx` (`/head/feedback` & `/wilayah/feedback`), `Attendance/Index.tsx`, `Calendar/Index.tsx`, and the inline calendar on `Home/Index.tsx` (preserving all query parameters and single-dropdown dashboard context switchers).
+- **Area Combobox Integration:** Replaced `<datalist>` Kecamatan & Kelurahan fields with cascading `AreaCombobox` in `Profile/Index.tsx` (`Alamat Domisili` bottom sheet) and `Members/Index.tsx` (`Edit Anggota` dialog).
+- **Minimalist Copy & Brand Rename (`"History Maker Super App"`):**
+  - Renamed `"Family Care Hub"` to **`History Maker Super App`** in `login.tsx`, `AuthenticatedLayout.tsx` footer, `resources/views/app.blade.php` meta description, and `resources/js/app.tsx` fallback title.
+  - Removed redundant technical parentheticals (`(PIN 4-Digit)`, `(PIN 4-Digit · 24 Jam)`, `(Participant)`, and related PIN sub-copy) across `login.tsx`, `FeedbackTab.tsx`, `GuestPortal.tsx`, `AuthenticatedLayout.tsx`, `FeedbackData/Index.tsx`, `Events/Show.tsx`, and `AttendanceTab.tsx`.
+- **Design System & Guardrails Docs:** Documented Mobile-Safe Bottom Sheets, Uniform Filter Modals, Searchable `AreaCombobox`, and Minimalist Copy / `"History Maker Super App"` branding in `docs/DESIGN.md` and `AGENTS.md`.
+
+### Fixed
+- **Full-Width Mobile Bottom Sheets (No Left Shift / Right Gap):** Fixed `DialogContent` (`mobileSheet` prop) in `resources/js/components/ui/dialog.tsx` and `SheetContent side="bottom"` in `resources/js/components/ui/sheet.tsx` to enforce `w-full inset-x-0 bottom-0` and `visualViewport` keyboard offset, migrating all ad-hoc bottom dialogs in `InternalMeetings/Create.tsx`, `Events/Create.tsx`, `CreateActionFab.tsx`, `Events/Index.tsx`, and `InternalMeetings/Index.tsx`.
+
+---
+
+## [0.5.2] - 2026-12-28 — Navigation Submenu Layanan & Home Shortcuts Alignment
+
+### Changed
+- **Release Version Bump (`0.5.2`):** Updated default app version from `0.5.1` to `0.5.2` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `resources/js/layouts/AuthenticatedLayout.tsx`, `AGENTS.md`, and `README.md`.
+- **Submenu `Layanan` & Member `Acara` Link (`resources/js/layouts/AuthenticatedLayout.tsx`):**
+  - Kept `Home` as a direct 1-tap link to `/home` and preserved total top/bottom navbar slot counts (5 for Leaders, 3 for `Member FC`).
+  - Converted slot 3 (`Layanan`, primary icon switched to `Layers`) into a grouped dropdown/mobile sheet for all pure and multi-role Leaders containing **`Acara FC`** (`/events`), **`Meet Internal`** (`/internal-meetings`), and **`Kalender`** (`/calendar`) under **`Jadwal & Kegiatan`**, separated by a hairline divider (desktop) / sentence-case section header (mobile bottom sheet, `min-h-14` touch targets) from **`Evaluasi & Operasional`** (`Absensi`, `Feedback Rayon`/`Feedback`, `Feedback Dept`, or `Feedback Wilayah` per role). Active state now highlights `Layanan` when visiting `/events`, `/internal-meetings`, or `/calendar`.
+  - Added a direct **`Acara`** link (`/events`) alongside `Home` for `Member FC` without exposing `Meet Internal` or `Kalender`.
+- **4-Icon Shortcut Strip & Context Line (`resources/js/pages/Home/Index.tsx`):**
+  - Aligned 1-tap shortcuts (`grid-cols-4`) per role: `Head Depart FC` (`Acara`, `Meet Internal`, `Dashboard`, `Kalender`), `Leader Wilayah FC` (`Acara`, `Meet Internal`, `Dashboard`, `Kalender`), `Leader Rayon FC` (`Acara`, `Meet Internal`, `Absensi`, `Feedback`), and `Member FC` (`Acara`, `Feedback`, `Visi & Misi`, `Profil`).
+  - Removed the redundant `+ Meet Internal` link from the top context bar on `/home` while keeping the `Kalender` link for `Leader Rayon FC` and the `Buat` action on the `Meet Internal` shelf header.
+
+### Fixed
+- Removed stray `Kelola Banner` (`/head/banners`) item from `Leader Wilayah FC`'s `Dashboard` submenu in `resources/js/layouts/AuthenticatedLayout.tsx` (strictly restricted to `Head Depart FC`).
+
+---
+
+## [0.5.1] - 2026-12-28 — Separated Home/Events, FAB, Add-Details Create Pages, 16:9 Banners, Instagram & Domicile Address
+
+### Added
+- **Instagram & Domicile Address Fields (`users`):**
+  - Added migration `database/migrations/2026_12_28_000005_add_instagram_and_address_to_users_table.php` adding nullable `instagram_handle` (`string(40)`), `district` (`string(80)`), `sub_district` (`string(80)`), and `address` (`text`) to `users`.
+  - Added `App\Support\InstagramHandleNormalizer` (`normalize()`, `isValid()`, `toProfileUrl()`) converting `@username`, spaces, or `instagram.com`/`instagr.am` URLs to lowercase usernames matching `^[a-z0-9._]{1,30}$`, with no OAuth/Meta API calls.
+  - Added `instagramUrl()`, `formattedAddress()`, and `googleMapsUrl()` helpers plus automatic normalization hooks on `App\Models\User`.
+  - Added static local dataset `resources/js/data/semarang-areas.ts` (`DISTRICT_SUB_DISTRICTS`, `DISTRICT_NAMES`, `getSubDistrictSuggestions()`) covering all 16 Kecamatan of Kota Semarang, surrounding buffer kecamatan, and Kabupaten Grobogan via free-entry `<datalist>` autocomplete.
+  - Added **Instagram** and **Alamat Domisili** editable rows and WhatsApp-style bottom `<Sheet>` editors in `resources/js/pages/Profile/Index.tsx` backed by `UserProfileController`.
+  - Added clickable member name **Detail Anggota** modal (`<Dialog>`) in `resources/js/pages/Members/Index.tsx` (direct `https://instagram.com/{username}` link, formatted domicile address, **`Cari di Maps`** Google Maps search link, `Chat WA`, and `Edit`) plus optional Instagram & Alamat Domisili fields inside **Edit Anggota** (keeping **Tambah Anggota** strictly at 5 core fields) backed by `MemberManagementController` and updated `MemberDirectoryItem` in `resources/js/types/index.ts`.
+  - Added `tests/Feature/ProfileInstagramAndAddressTest.php` covering normalization, profile/member updates, and strict peer `Member FC` privacy (no `address`/`district`/`sub_district` leaked).
+- **YouTube Shorts "Add details"-Style Create Pages (`/events/create` & `/internal-meetings/create`):**
+  - Added `EventController::create()` (`GET /events/create`, `EnsureLeaderFc`) + `resources/js/pages/Events/Create.tsx` (compact `w-24 aspect-4/5` poster picker, borderless title, hairline `divide-y` editor sheets for `Tanggal & Jam`, `Jenis Acara`, `Lokasi`, collapsible `Info tambahan (opsional)`, and sticky `Simpan sebagai Draft` bar).
+  - Added `InternalMeetingController::create()` (`GET /internal-meetings/create`, `Head`/`Leader Wilayah` only) + `resources/js/pages/InternalMeetings/Create.tsx` (`Tanggal & Jam`, `Sasaran Peserta`, `Mode Rapat`, `Tempat / Lokasi` or `Link Meeting`, collapsible `Agenda / Catatan`, and sticky `Simpan sebagai Draft`).
+- **WhatsApp-Style FAB (`CreateActionFab`):** Added `resources/js/components/shared/CreateActionFab.tsx` (`bg-primary #7743DB`, white `Plus`, `rounded-2xl`, `bottom-20 right-4 md:bottom-6 md:right-6`) across `/home` (smart role behavior + multi-role chooser sheet), `/events`, and `/internal-meetings`.
+
+### Changed
+- **Release Version Bump (`0.5.1`):** Updated default app version from `0.5.0` to `0.5.1` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `resources/js/layouts/AuthenticatedLayout.tsx`, `AGENTS.md`, and `README.md`.
+- **Banner Aspect Ratio `16:9` & Cleaner `/home`:** Changed banner carousel (`resources/js/components/home/HomeBannerCarousel.tsx`) and Head preview (`resources/js/pages/Head/Banners.tsx`) to `aspect-video` (`16:9`), and removed the `Kelola Banner` shortcut link from `resources/js/pages/Home/Index.tsx` (`Head Depart FC` accesses `/head/banners` via the `Dashboard` submenu).
+- **Separated `/home` from Dedicated `/events` & `/internal-meetings`:**
+  - Updated `User::defaultHomeRouteName()` to `'home.index'` (`/home` -> `EventController::home()` -> `resources/js/pages/Home/Index.tsx`), redirected `/events/all` to `/events`, and updated `AuthenticatedLayout.tsx` + back links.
+  - Rebuilt `EventController::index()` & `resources/js/pages/Events/Index.tsx` and `InternalMeetingController::index()` & `resources/js/pages/InternalMeetings/Index.tsx` with sticky search + `SlidersHorizontal` filter sheet (active dot & chips), horizontal scrollable `Mendatang` | `Draft` (managers only) | `Selesai` tabs, month-grouped compact editorial rows on mobile (`< md`, `min-h-[72px]`, `64x64` poster or `#F7EFE5` date box, `6px` status dot, RSVP status tag on `Published`), desktop 2–3 col grid, `EmptyState` with `Reset filter`, and 25/page pagination.
+- **Calm RSVP Confirmation UX (`Events/Show.tsx`):** Replaced instant `Hapus jawaban` button with a calm 1-line status row (`6px` green/amber dot + saved reason) and **`Ubah`** button once answered; edit mode lets users switch between `Hadir` and `Berhalangan` without exposing a one-tap delete button in UI (backend `DELETE` endpoint kept intact).
+- Updated feature tests (`AuthAndRbacTest`, `AccountActivationTest`, `PasswordResetLinkTest`, `HomeBannersTest`, `HomeShelfRedesignTest`, `LeadDashboardAndCalendarTest`, `InternalMeetingsTest`, `MembersAndEventsTest`) for `/home`, `/events`, `/events/create`, `/internal-meetings`, and `/internal-meetings/create`.
+
+### Removed
+- Removed replaced `resources/js/pages/Events/All.tsx` page (merged into `/events`).
+
+### Security
+- Added `home.*` and `events.create` to `noindex, nofollow` in `resources/views/app.blade.php`, `Disallow: /home` + `Disallow: /events/create` in `public/robots.txt`, and `->whereUuid(...)` route constraints on `/events/{event}` and `/internal-meetings/{internalMeeting}`.
+- Preserved strict domicile address privacy: `address`, `district`, and `sub_district` are never shared through `HandleInertiaRequests` or `/events/{event}` to peer `Member FC` users.
+
+---
+
 ## [0.5.0] - 2026-12-28 — Mobile-First Home Shelf Redesign, Banner Carousel, Meet Internal & Authenticated RSVP
 
 ### Added

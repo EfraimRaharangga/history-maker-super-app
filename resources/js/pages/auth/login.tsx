@@ -47,7 +47,7 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                                 History Maker · Semarang
                             </p>
                             <h1 className="font-heading text-xl font-semibold text-ink">
-                                Family Care Hub
+                                History Maker Super App
                             </h1>
                         </div>
                     </div>
@@ -144,7 +144,7 @@ export default function Login({ status }: LoginProps): React.ReactElement {
                     >
                         <span className="inline-flex items-center gap-2.5">
                             <MessageSquareHeart className="h-4 w-4 shrink-0 text-primary" />
-                            <span>Isi Feedback Anonim (PIN 4-Digit)</span>
+                            <span>Isi Feedback Anonim</span>
                         </span>
                         <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </Link>

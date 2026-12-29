@@ -121,13 +121,17 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
         Route::delete('/members/{member}', [MemberManagementController::class, 'destroy'])->name('members.destroy');
     });
 
-    // Events Read & Authenticated RSVP (Head Depart FC, Leader Wilayah FC, Leader Rayon FC, and Member FC — scoped dynamically)
+    // Home Shelf, Events List/Read & Authenticated RSVP
     Route::middleware(EnsureCanAccessEvents::class)->group(function (): void {
+        Route::get('/home', [EventController::class, 'home'])->name('home.index');
         Route::get('/events', [EventController::class, 'index'])->name('events.index');
-        Route::get('/events/all', [EventController::class, 'all'])->name('events.all');
-        Route::get('/events/{event}', [EventController::class, 'show'])->name('events.show');
-        Route::put('/events/{event}/rsvp', [EventRsvpController::class, 'update'])->name('events.rsvp.update');
-        Route::delete('/events/{event}/rsvp', [EventRsvpController::class, 'destroy'])->name('events.rsvp.destroy');
+        Route::get('/events/all', static fn (Request $request) => redirect()->route('events.index', $request->query()))->name('events.all');
+        Route::get('/events/create', [EventController::class, 'create'])
+            ->middleware(EnsureLeaderFc::class)
+            ->name('events.create');
+        Route::get('/events/{event}', [EventController::class, 'show'])->whereUuid('event')->name('events.show');
+        Route::put('/events/{event}/rsvp', [EventRsvpController::class, 'update'])->whereUuid('event')->name('events.rsvp.update');
+        Route::delete('/events/{event}/rsvp', [EventRsvpController::class, 'destroy'])->whereUuid('event')->name('events.rsvp.destroy');
     });
 
     // Dedicated Monthly Calendar (Head, Leader Wilayah, Leader Rayon only)
@@ -136,12 +140,13 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
     // Meet Internal (Rapat Leader) — separated from FC Events & Analytics
     Route::prefix('internal-meetings')->name('internal-meetings.')->group(function (): void {
         Route::get('/', [InternalMeetingController::class, 'index'])->name('index');
+        Route::get('/create', [InternalMeetingController::class, 'create'])->name('create');
         Route::post('/', [InternalMeetingController::class, 'store'])->name('store');
-        Route::get('/{internalMeeting}', [InternalMeetingController::class, 'show'])->name('show');
-        Route::patch('/{internalMeeting}', [InternalMeetingController::class, 'update'])->name('update');
-        Route::patch('/{internalMeeting}/status', [InternalMeetingController::class, 'updateStatus'])->name('status');
-        Route::post('/{internalMeeting}/attendance', [InternalMeetingController::class, 'saveAttendance'])->name('attendance.store');
-        Route::delete('/{internalMeeting}', [InternalMeetingController::class, 'destroy'])->name('destroy');
+        Route::get('/{internalMeeting}', [InternalMeetingController::class, 'show'])->whereUuid('internalMeeting')->name('show');
+        Route::patch('/{internalMeeting}', [InternalMeetingController::class, 'update'])->whereUuid('internalMeeting')->name('update');
+        Route::patch('/{internalMeeting}/status', [InternalMeetingController::class, 'updateStatus'])->whereUuid('internalMeeting')->name('status');
+        Route::post('/{internalMeeting}/attendance', [InternalMeetingController::class, 'saveAttendance'])->whereUuid('internalMeeting')->name('attendance.store');
+        Route::delete('/{internalMeeting}', [InternalMeetingController::class, 'destroy'])->whereUuid('internalMeeting')->name('destroy');
     });
 
     // Leader Rayon FC Operational Routes (Strictly own Rayon only)

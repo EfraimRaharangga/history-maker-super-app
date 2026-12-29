@@ -32,15 +32,22 @@ class InternalMeetingController extends Controller
         $actor->loadMissing(['roles', 'wilayah', 'familyCare.wilayah']);
 
         $canCreateInternalMeetings = $actor->isHeadDepartFc() || $actor->canManageOwnWilayah();
-        $creatableInternalScopes = $canCreateInternalMeetings
-            ? $audienceService->creatableScopesFor($actor)
-            : [];
 
         $searchFilter = trim((string) $request->query('search', ''));
-        $requestedTab = (string) $request->query('tab', 'upcoming');
-        $initialTab = $requestedTab === 'done' ? 'done' : 'upcoming';
+        $scopeFilter = (string) $request->query('scope', 'all');
+        $modeFilter = (string) $request->query('meeting_mode', 'all');
 
-        $internalQuery = $audienceService
+        $requestedTab = (string) $request->query('tab', 'published');
+        if ($requestedTab === 'upcoming') {
+            $requestedTab = 'published';
+        }
+        $allowedTabs = ['published', 'done'];
+        if ($canCreateInternalMeetings) {
+            $allowedTabs[] = 'draft';
+        }
+        $activeTab = in_array($requestedTab, $allowedTabs, true) ? $requestedTab : 'published';
+
+        $baseQuery = $audienceService
             ->visibleMeetingsQuery($actor)
             ->with('wilayah')
             ->withCount([
@@ -48,14 +55,60 @@ class InternalMeetingController extends Controller
             ]);
 
         if ($searchFilter !== '') {
-            $internalQuery->where(static function ($q) use ($searchFilter): void {
+            $baseQuery->where(static function ($q) use ($searchFilter): void {
                 $q->where('title', 'like', "%{$searchFilter}%")
                     ->orWhere('location_or_link', 'like', "%{$searchFilter}%")
                     ->orWhere('agenda_notes', 'like', "%{$searchFilter}%");
             });
         }
 
-        $mapInternalMeeting = static function (InternalMeeting $meeting) use ($actor): array {
+        if (in_array($scopeFilter, [
+            InternalMeetingScope::WilayahRayons->value,
+            InternalMeetingScope::HeadWilayah->value,
+            InternalMeetingScope::HeadAllLeaders->value,
+        ], true)) {
+            $baseQuery->where('scope', $scopeFilter);
+        } else {
+            $scopeFilter = 'all';
+        }
+
+        if (in_array($modeFilter, [MeetingMode::Offline->value, MeetingMode::Online->value], true)) {
+            $baseQuery->where('meeting_mode', $modeFilter);
+        } else {
+            $modeFilter = 'all';
+        }
+
+        $publishedCount = (clone $baseQuery)->where('status', EventStatus::Published->value)->count();
+        $doneCount = (clone $baseQuery)->where('status', EventStatus::Done->value)->count();
+        $draftCount = 0;
+
+        if ($canCreateInternalMeetings) {
+            $draftCount = (clone $baseQuery)
+                ->where('status', EventStatus::Draft->value)
+                ->get()
+                ->filter(static fn (InternalMeeting $m): bool => $m->canBeManagedBy($actor))
+                ->count();
+        }
+
+        $listQuery = clone $baseQuery;
+        if ($activeTab === 'draft' && $canCreateInternalMeetings) {
+            $listQuery->where('status', EventStatus::Draft->value)->orderBy('scheduled_at');
+            $draftIds = (clone $listQuery)->get()
+                ->filter(static fn (InternalMeeting $m): bool => $m->canBeManagedBy($actor))
+                ->pluck('id')
+                ->all();
+            $listQuery = $baseQuery->whereIn('id', $draftIds !== [] ? $draftIds : ['00000000-0000-0000-0000-000000000000'])->orderBy('scheduled_at');
+        } elseif ($activeTab === 'done') {
+            $listQuery->where('status', EventStatus::Done->value)->orderByDesc('scheduled_at');
+        } else {
+            $listQuery->where('status', EventStatus::Published->value)
+                ->orderByRaw('CASE WHEN scheduled_at >= ? THEN 0 ELSE 1 END ASC', [now()->toDateTimeString()])
+                ->orderBy('scheduled_at');
+        }
+
+        $paginator = $listQuery->paginate(25)->withQueryString();
+
+        $meetings = collect($paginator->items())->map(static function (InternalMeeting $meeting) use ($actor): array {
             return [
                 'id' => $meeting->id,
                 'title' => $meeting->title,
@@ -75,26 +128,13 @@ class InternalMeetingController extends Controller
                 'present_count' => (int) $meeting->present_count,
                 'can_manage' => $meeting->canBeManagedBy($actor),
             ];
-        };
+        })->values()->all();
 
-        $internalMeetingsUpcoming = (clone $internalQuery)
-            ->where('status', '!=', EventStatus::Done->value)
-            ->orderBy('scheduled_at')
-            ->get()
-            ->map($mapInternalMeeting)
-            ->values()
-            ->all();
-
-        $internalDonePaginator = (clone $internalQuery)
-            ->where('status', EventStatus::Done->value)
-            ->orderByDesc('scheduled_at')
-            ->paginate(25, ['*'], 'done_page')
-            ->withQueryString();
-
-        $internalMeetingsDone = collect($internalDonePaginator->items())
-            ->map($mapInternalMeeting)
-            ->values()
-            ->all();
+        $scopeOptions = [
+            ['value' => InternalMeetingScope::WilayahRayons->value, 'label' => InternalMeetingScope::WilayahRayons->shortLabel()],
+            ['value' => InternalMeetingScope::HeadWilayah->value, 'label' => InternalMeetingScope::HeadWilayah->shortLabel()],
+            ['value' => InternalMeetingScope::HeadAllLeaders->value, 'label' => InternalMeetingScope::HeadAllLeaders->shortLabel()],
+        ];
 
         $contextLabel = $actor->isHeadDepartFc()
             ? 'Head Depart FC'
@@ -102,25 +142,50 @@ class InternalMeetingController extends Controller
 
         return Inertia::render('InternalMeetings/Index', [
             'contextLabel' => $contextLabel,
-            'initialTab' => $initialTab,
-            'canCreateInternalMeetings' => $canCreateInternalMeetings,
-            'creatableInternalScopes' => $creatableInternalScopes,
-            'actorWilayahName' => $actor->wilayah?->name,
-            'internalMeetingsUpcoming' => $internalMeetingsUpcoming,
-            'internalMeetingsDone' => $internalMeetingsDone,
-            'internalMeetingsDonePagination' => [
-                'current_page' => $internalDonePaginator->currentPage(),
-                'last_page' => $internalDonePaginator->lastPage(),
-                'per_page' => $internalDonePaginator->perPage(),
-                'total' => $internalDonePaginator->total(),
-                'from' => $internalDonePaginator->firstItem(),
-                'to' => $internalDonePaginator->lastItem(),
-                'prev_page_url' => $internalDonePaginator->previousPageUrl(),
-                'next_page_url' => $internalDonePaginator->nextPageUrl(),
+            'activeTab' => $activeTab,
+            'tabCounts' => [
+                'published' => $publishedCount,
+                'draft' => $draftCount,
+                'done' => $doneCount,
             ],
+            'meetings' => $meetings,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'prev_page_url' => $paginator->previousPageUrl(),
+                'next_page_url' => $paginator->nextPageUrl(),
+            ],
+            'canCreateInternalMeetings' => $canCreateInternalMeetings,
+            'scopeOptions' => $scopeOptions,
             'filters' => [
                 'search' => $searchFilter,
+                'scope' => $scopeFilter,
+                'meeting_mode' => $modeFilter,
             ],
+        ]);
+    }
+
+    public function create(
+        Request $request,
+        InternalMeetingAudienceService $audienceService
+    ): Response {
+        $actor = $request->user();
+        abort_unless($actor !== null, 403);
+        $actor->loadMissing(['roles', 'wilayah']);
+        abort_unless($actor->isHeadDepartFc() || $actor->canManageOwnWilayah(), 403);
+
+        $contextLabel = $actor->isHeadDepartFc()
+            ? 'Head Depart FC'
+            : ($actor->wilayah?->name ?? 'Wilayah FC');
+
+        return Inertia::render('InternalMeetings/Create', [
+            'contextLabel' => $contextLabel,
+            'creatableInternalScopes' => $audienceService->creatableScopesFor($actor),
+            'actorWilayahName' => $actor->wilayah?->name,
         ]);
     }
 

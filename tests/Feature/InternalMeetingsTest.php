@@ -261,9 +261,9 @@ it('enforces read-only access for Leader Rayon FC, blocks Member FC and FU Team 
         ])->assertForbidden();
     }
 
-    // Member FC sees zero internal meetings on /events Home
+    // Member FC sees zero internal meetings on /home
     $this->actingAs($member)
-        ->get(route('events.index'))
+        ->get(route('home.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('canViewInternalMeetings', false)
@@ -278,7 +278,7 @@ it('enforces read-only access for Leader Rayon FC, blocks Member FC and FU Team 
         ->assertInertia(fn (Assert $page) => $page
             ->component('InternalMeetings/Index')
             ->where('canCreateInternalMeetings', false)
-            ->has('internalMeetingsUpcoming', 2)
+            ->has('meetings', 2)
         );
 
     $this->actingAs($rayonLeader)
@@ -436,17 +436,17 @@ it('supports offline and online meeting_mode on create, edit, calendar, and deta
             ->where('meeting.location_or_link', 'https://meet.google.com/abc-defg-hij')
         );
 
-    // /internal-meetings Inertia prop exposes meeting_mode
+    // /internal-meetings Inertia prop exposes meeting_mode (in draft tab since meetings start as draft)
     $this->actingAs($head)
-        ->get(route('internal-meetings.index'))
+        ->get(route('internal-meetings.index', ['tab' => 'draft']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('internalMeetingsUpcoming', fn ($items) => collect($items)->firstWhere('id', $offline->id)['meeting_mode_label'] === 'Online')
+            ->where('meetings', fn ($items) => collect($items)->firstWhere('id', $offline->id)['meeting_mode_label'] === 'Online')
         );
 
-    // Head Home (/events) calendarEvents exposes meeting_mode
+    // Head Home (/home) calendarEvents exposes meeting_mode
     $this->actingAs($head)
-        ->get(route('events.index', [
+        ->get(route('home.index', [
             'calendar_month' => now()->addDay()->format('Y-m'),
         ]))
         ->assertOk()

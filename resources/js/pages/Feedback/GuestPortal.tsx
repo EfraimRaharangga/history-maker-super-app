@@ -123,7 +123,7 @@ export default function GuestPortal({
                     <form onSubmit={handleVerify} className="space-y-5">
                         <div className="space-y-1.5">
                             <h1 className="font-heading text-2xl font-semibold text-ink">
-                                Masukkan PIN 4-Digit
+                                Masukkan PIN Sesi
                             </h1>
                             <p className="text-sm text-muted-foreground">
                                 Minta kode PIN dari Leader Rayon FC untuk membuka lembar masukan

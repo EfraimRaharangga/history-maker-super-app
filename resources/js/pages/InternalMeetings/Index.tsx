@@ -1,62 +1,69 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import { format, parseISO } from 'date-fns';
+import { id as idLocale } from 'date-fns/locale';
 import {
-    ArrowLeft,
-    ArrowRight,
     Briefcase,
+    ChevronRight,
     Clock,
     Lock,
     MapPin,
     Search,
+    SlidersHorizontal,
     Users,
     Video,
+    X,
 } from 'lucide-react';
 import * as React from 'react';
 
-import InputError from '@/components/input-error';
+import { CreateActionFab } from '@/components/shared/CreateActionFab';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { PageHeader } from '@/components/shared/PageHeader';
+import { FilterSheetModal } from '@/components/shared/FilterSheetModal';
 import { PaginationBar } from '@/components/shared/PaginationBar';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
-import type {
-    InternalMeetingScopeOption,
-    InternalMeetingSummaryItem,
-    MeetingModeValue,
-    PaginationMeta,
-} from '@/types';
+import type { InternalMeetingSummaryItem, PaginationMeta } from '@/types';
 
 interface InternalMeetingsIndexProps {
     contextLabel: string;
-    initialTab: 'upcoming' | 'done';
+    activeTab: 'published' | 'draft' | 'done';
+    tabCounts: {
+        published: number;
+        draft: number;
+        done: number;
+    };
+    meetings: InternalMeetingSummaryItem[];
+    pagination: PaginationMeta;
     canCreateInternalMeetings: boolean;
-    creatableInternalScopes: InternalMeetingScopeOption[];
-    actorWilayahName: string | null;
-    internalMeetingsUpcoming: InternalMeetingSummaryItem[];
-    internalMeetingsDone: InternalMeetingSummaryItem[];
-    internalMeetingsDonePagination: PaginationMeta;
+    scopeOptions: Array<{ value: string; label: string }>;
     filters: {
         search: string;
+        scope: string;
+        meeting_mode: string;
     };
 }
 
-function getLocalMinDateTime(): string {
-    const now = new Date();
-    now.setSeconds(0, 0);
-    const pad = (n: number): string => String(n).padStart(2, '0');
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+function formatMonthGroup(iso: string): string {
+    try {
+        return format(parseISO(iso), 'MMMM yyyy', { locale: idLocale });
+    } catch {
+        return 'Jadwal';
+    }
 }
 
-function statusDotColor(status: InternalMeetingSummaryItem['status']): string {
+function formatDateBox(iso: string): { day: string; month: string } {
+    try {
+        const dt = parseISO(iso);
+        return {
+            day: format(dt, 'dd'),
+            month: format(dt, 'MMM', { locale: idLocale }),
+        };
+    } catch {
+        return { day: '--', month: 'INT' };
+    }
+}
+
+function statusDotClass(status: InternalMeetingSummaryItem['status']): string {
     if (status === 'published') return 'bg-emerald-500';
     if (status === 'draft') return 'bg-amber-500';
     return 'bg-muted-foreground';
@@ -64,168 +71,304 @@ function statusDotColor(status: InternalMeetingSummaryItem['status']): string {
 
 export default function InternalMeetingsIndex({
     contextLabel,
-    initialTab,
+    activeTab,
+    tabCounts,
+    meetings = [],
+    pagination,
     canCreateInternalMeetings,
-    creatableInternalScopes = [],
-    actorWilayahName,
-    internalMeetingsUpcoming = [],
-    internalMeetingsDone = [],
-    internalMeetingsDonePagination,
+    scopeOptions = [],
     filters,
 }: InternalMeetingsIndexProps): React.ReactElement {
-    const [tab, setTab] = React.useState<'upcoming' | 'done'>(initialTab ?? 'upcoming');
     const [searchInput, setSearchInput] = React.useState(filters?.search ?? '');
-    const [createOpen, setCreateOpen] = React.useState(false);
-    const minDateTime = React.useMemo(() => getLocalMinDateTime(), []);
-
-    React.useEffect(() => {
-        setTab(initialTab ?? 'upcoming');
-    }, [initialTab]);
+    const [filterOpen, setFilterOpen] = React.useState(false);
+    const [draftScope, setDraftScope] = React.useState(filters?.scope ?? 'all');
+    const [draftMode, setDraftMode] = React.useState(filters?.meeting_mode ?? 'all');
 
     React.useEffect(() => {
         setSearchInput(filters?.search ?? '');
     }, [filters?.search]);
 
-    const form = useForm({
-        title: '',
-        scope: creatableInternalScopes[0]?.value ?? 'wilayah_rayons',
-        meeting_mode: 'offline' as MeetingModeValue,
-        scheduled_at: '',
-        location_or_link: '',
-        agenda_notes: '',
-    });
+    const openFilterSheet = (): void => {
+        setDraftScope(filters?.scope ?? 'all');
+        setDraftMode(filters?.meeting_mode ?? 'all');
+        setFilterOpen(true);
+    };
 
-    const displayed = tab === 'upcoming' ? internalMeetingsUpcoming : internalMeetingsDone;
-
-    const navigateQuery = (overrides: { tab?: 'upcoming' | 'done'; search?: string }): void => {
-        const nextTab = overrides.tab ?? tab;
+    const navigateQuery = (overrides: {
+        tab?: 'published' | 'draft' | 'done';
+        search?: string;
+        scope?: string;
+        meeting_mode?: string;
+    }): void => {
+        const nextTab = overrides.tab ?? activeTab;
         const nextSearch = overrides.search !== undefined ? overrides.search : searchInput;
+        const nextScope = overrides.scope ?? filters?.scope ?? 'all';
+        const nextMode = overrides.meeting_mode ?? filters?.meeting_mode ?? 'all';
+
         router.get(
             route('internal-meetings.index'),
             {
-                tab: nextTab === 'done' ? 'done' : undefined,
+                tab: nextTab !== 'published' ? nextTab : undefined,
                 search: nextSearch.trim() !== '' ? nextSearch.trim() : undefined,
+                scope: nextScope !== 'all' ? nextScope : undefined,
+                meeting_mode: nextMode !== 'all' ? nextMode : undefined,
             },
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
 
-    const handleCreate = (e: React.FormEvent<HTMLFormElement>): void => {
-        e.preventDefault();
-        form.post(route('internal-meetings.store'), {
-            onSuccess: () => {
-                setCreateOpen(false);
-                form.setData({
-                    title: '',
-                    scope: creatableInternalScopes[0]?.value ?? 'wilayah_rayons',
-                    meeting_mode: 'offline',
-                    scheduled_at: '',
-                    location_or_link: '',
-                    agenda_notes: '',
-                });
-            },
-        });
+    const resetFilters = (): void => {
+        setSearchInput('');
+        setFilterOpen(false);
+        router.get(
+            route('internal-meetings.index'),
+            { tab: activeTab !== 'published' ? activeTab : undefined },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
     };
+
+    const activeFilterChips = React.useMemo(() => {
+        const chips: Array<{ key: string; label: string; onRemove: () => void }> = [];
+        if ((filters?.scope ?? 'all') !== 'all') {
+            const opt = scopeOptions.find((x) => x.value === filters.scope);
+            chips.push({
+                key: 'scope',
+                label: opt?.label ?? 'Sasaran',
+                onRemove: () => navigateQuery({ scope: 'all' }),
+            });
+        }
+        if ((filters?.meeting_mode ?? 'all') !== 'all') {
+            chips.push({
+                key: 'mode',
+                label: filters.meeting_mode === 'online' ? 'Online' : 'Offline',
+                onRemove: () => navigateQuery({ meeting_mode: 'all' }),
+            });
+        }
+        return chips;
+    }, [filters?.scope, filters?.meeting_mode, scopeOptions]);
+
+    const hasAnyFilter = activeFilterChips.length > 0 || (filters?.search ?? '') !== '';
+
+    const groupedByMonth = React.useMemo(() => {
+        const groups: Array<{ label: string; items: InternalMeetingSummaryItem[] }> = [];
+        for (const m of meetings) {
+            const label = formatMonthGroup(m.scheduled_at);
+            const last = groups[groups.length - 1];
+            if (last && last.label === label) {
+                last.items.push(m);
+            } else {
+                groups.push({ label, items: [m] });
+            }
+        }
+        return groups;
+    }, [meetings]);
+
+    const tabs: Array<{ key: 'published' | 'draft' | 'done'; label: string; count: number }> = [
+        { key: 'published', label: 'Mendatang', count: tabCounts.published },
+        ...(canCreateInternalMeetings
+            ? [{ key: 'draft' as const, label: 'Draft', count: tabCounts.draft }]
+            : []),
+        { key: 'done', label: 'Selesai', count: tabCounts.done },
+    ];
 
     return (
         <AuthenticatedLayout contextLabel={contextLabel}>
             <Head title="Meet Internal" />
 
-            <div className="space-y-6">
-                <Link
-                    href={route('events.index')}
-                    className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary sm:text-xs"
-                >
-                    <ArrowLeft className="h-4 w-4" />
-                    <span>Kembali ke Home</span>
-                </Link>
+            <div className="space-y-4">
+                <header className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <h1 className="font-heading text-2xl font-semibold tracking-tight text-ink">
+                            Meet Internal
+                        </h1>
+                        <p className="truncate text-xs text-muted-foreground">{contextLabel}</p>
+                    </div>
 
-                <PageHeader
-                    eyebrow={contextLabel}
-                    title="Meet Internal"
-                    description="Daftar lengkap rapat koordinasi leader dan arsip notulensi yang terpisah dari analitik Acara FC."
-                    actions={
-                        canCreateInternalMeetings ? (
-                            <Button
-                                type="button"
-                                onClick={() => setCreateOpen(true)}
-                                className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] sm:h-10 sm:w-auto"
-                            >
+                    {canCreateInternalMeetings && (
+                        <Button
+                            asChild
+                            size="sm"
+                            className="hidden h-10 shrink-0 rounded-lg bg-primary text-primary-foreground hover:bg-[#6534C4] md:inline-flex"
+                        >
+                            <Link href={route('internal-meetings.create')}>
                                 <Briefcase className="h-4 w-4" />
                                 <span>Buat Meet Internal</span>
-                            </Button>
-                        ) : undefined
-                    }
-                />
+                            </Link>
+                        </Button>
+                    )}
+                </header>
 
-                <section className="space-y-5">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="no-scrollbar flex items-center gap-6 overflow-x-auto border-b border-border/80 sm:border-b-0">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setTab('upcoming');
-                                    navigateQuery({ tab: 'upcoming' });
-                                }}
-                                className={`-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-0.5 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 ${
-                                    tab === 'upcoming'
-                                        ? 'border-primary font-medium text-primary'
-                                        : 'border-transparent text-muted-foreground hover:text-ink'
-                                }`}
-                            >
-                                Akan Datang ({internalMeetingsUpcoming.length})
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setTab('done');
-                                    navigateQuery({ tab: 'done' });
-                                }}
-                                className={`-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-0.5 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 ${
-                                    tab === 'done'
-                                        ? 'border-primary font-medium text-primary'
-                                        : 'border-transparent text-muted-foreground hover:text-ink'
-                                }`}
-                            >
-                                Selesai ({internalMeetingsDonePagination?.total ?? internalMeetingsDone.length})
-                            </button>
-                        </div>
-
+                {/* Sticky Search + Filter Button */}
+                <div className="sticky top-14 z-20 -mx-4 space-y-2 bg-background/95 px-4 py-2 backdrop-blur-xs sm:mx-0 sm:px-0">
+                    <div className="flex items-center gap-2">
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 navigateQuery({ search: searchInput });
                             }}
-                            className="w-full sm:w-72"
+                            className="relative flex-1"
                         >
-                            <div className="relative">
-                                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                <input
-                                    value={searchInput}
-                                    onChange={(e) => setSearchInput(e.target.value)}
-                                    placeholder="Cari judul, lokasi, atau notulensi"
-                                    className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
-                                />
-                            </div>
+                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                            <input
+                                value={searchInput}
+                                onChange={(e) => setSearchInput(e.target.value)}
+                                placeholder="Cari judul, lokasi, atau notulensi"
+                                className="h-11 w-full rounded-xl bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:text-sm"
+                            />
                         </form>
+
+                        <button
+                            type="button"
+                            onClick={openFilterSheet}
+                            aria-label="Buka filter Meet Internal"
+                            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-card text-ink transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                            <SlidersHorizontal className="h-4 w-4" />
+                            {activeFilterChips.length > 0 && (
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-primary"
+                                />
+                            )}
+                        </button>
                     </div>
 
-                    {displayed.length === 0 ? (
-                        <EmptyState
-                            title={
-                                tab === 'upcoming'
-                                    ? 'Belum ada Meet Internal terjadwal'
-                                    : 'Belum ada Meet Internal yang selesai'
-                            }
-                            description={
-                                canCreateInternalMeetings
-                                    ? 'Buat jadwal rapat koordinasi leader untuk mencatat kehadiran dan notulensi.'
-                                    : 'Jadwal rapat leader yang mengundang Anda akan muncul di sini.'
-                            }
-                        />
-                    ) : (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            {displayed.map((meeting) => (
+                    {activeFilterChips.length > 0 && (
+                        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                            {activeFilterChips.map((chip) => (
+                                <button
+                                    key={chip.key}
+                                    type="button"
+                                    onClick={chip.onRemove}
+                                    className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-full bg-accent/70 px-2.5 text-xs font-medium text-primary hover:bg-accent"
+                                >
+                                    <span>{chip.label}</span>
+                                    <X className="h-3 w-3" />
+                                </button>
+                            ))}
+                            <button
+                                type="button"
+                                onClick={resetFilters}
+                                className="shrink-0 px-1.5 text-xs font-medium text-muted-foreground hover:text-ink"
+                            >
+                                Reset
+                            </button>
+                        </div>
+                    )}
+                </div>
+
+                {/* Scrollable Status Tabs */}
+                <div className="no-scrollbar flex items-center gap-6 overflow-x-auto border-b border-border/80">
+                    {tabs.map((t) => (
+                        <button
+                            key={t.key}
+                            type="button"
+                            onClick={() => navigateQuery({ tab: t.key })}
+                            className={`-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-0.5 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 ${
+                                activeTab === t.key
+                                    ? 'border-primary font-medium text-primary'
+                                    : 'border-transparent text-muted-foreground hover:text-ink'
+                            }`}
+                        >
+                            {t.label} ({t.count})
+                        </button>
+                    ))}
+                </div>
+
+                {meetings.length === 0 ? (
+                    <EmptyState
+                        title={
+                            hasAnyFilter
+                                ? 'Tidak ada rapat yang cocok'
+                                : activeTab === 'draft'
+                                  ? 'Belum ada Draft Meet Internal'
+                                  : activeTab === 'done'
+                                    ? 'Belum ada Meet Internal selesai'
+                                    : 'Belum ada Meet Internal mendatang'
+                        }
+                        description={
+                            hasAnyFilter
+                                ? 'Coba ubah pencarian atau reset filter untuk melihat seluruh rapat.'
+                                : canCreateInternalMeetings
+                                  ? 'Ketuk tombol + untuk menjadwalkan rapat koordinasi leader baru.'
+                                  : 'Jadwal rapat leader yang mengundang Anda akan muncul di sini.'
+                        }
+                        action={
+                            hasAnyFilter ? (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={resetFilters}
+                                    className="h-10 rounded-lg bg-card"
+                                >
+                                    Reset filter
+                                </Button>
+                            ) : undefined
+                        }
+                    />
+                ) : (
+                    <>
+                        {/* Mobile Compact Editorial Rows (< 768px) */}
+                        <div className="space-y-5 md:hidden">
+                            {groupedByMonth.map((group) => (
+                                <section key={group.label} className="space-y-1">
+                                    <h2 className="capitalize text-xs font-medium text-muted-foreground">
+                                        {group.label}
+                                    </h2>
+                                    <div className="divide-y divide-border/70 border-t border-b border-border/70">
+                                        {group.items.map((meeting) => {
+                                            const box = formatDateBox(meeting.scheduled_at);
+                                            return (
+                                                <Link
+                                                    key={meeting.id}
+                                                    href={route('internal-meetings.show', meeting.id)}
+                                                    className="flex min-h-[72px] items-center gap-3 py-3 transition-colors duration-150 hover:bg-secondary/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                >
+                                                    <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-lg bg-accent/55 text-center">
+                                                        <span className="font-heading text-lg leading-none font-semibold tabular-nums text-primary">
+                                                            {box.day}
+                                                        </span>
+                                                        <span className="mt-0.5 text-xs capitalize text-ink">
+                                                            {box.month}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                                        <div className="line-clamp-1 text-sm font-medium text-ink">
+                                                            {meeting.title}
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                                                            <span
+                                                                className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotClass(meeting.status)}`}
+                                                            />
+                                                            <span className="truncate">
+                                                                {meeting.event_date_formatted}
+                                                            </span>
+                                                            {meeting.is_locked && (
+                                                                <Lock className="h-3 w-3 shrink-0 text-muted-foreground" />
+                                                            )}
+                                                        </div>
+                                                        <div className="truncate text-xs text-muted-foreground">
+                                                            {meeting.scope_label} ·{' '}
+                                                            {meeting.meeting_mode_label}
+                                                            {meeting.location_or_link
+                                                                ? ` · ${meeting.location_or_link}`
+                                                                : ''}
+                                                        </div>
+                                                    </div>
+
+                                                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                                </Link>
+                                            );
+                                        })}
+                                    </div>
+                                </section>
+                            ))}
+                        </div>
+
+                        {/* Desktop Editorial Grid (>= 768px) */}
+                        <div className="hidden grid-cols-2 gap-4 md:grid lg:grid-cols-3">
+                            {meetings.map((meeting) => (
                                 <Link
                                     key={meeting.id}
                                     href={route('internal-meetings.show', meeting.id)}
@@ -235,7 +378,7 @@ export default function InternalMeetingsIndex({
                                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                                             <span className="inline-flex items-center gap-1.5">
                                                 <span
-                                                    className={`h-1.5 w-1.5 rounded-full ${statusDotColor(meeting.status)}`}
+                                                    className={`h-1.5 w-1.5 rounded-full ${statusDotClass(meeting.status)}`}
                                                 />
                                                 <span>{meeting.status_label}</span>
                                                 {meeting.is_locked && (
@@ -256,13 +399,7 @@ export default function InternalMeetingsIndex({
                                             {meeting.title}
                                         </h3>
 
-                                        {meeting.agenda_notes && (
-                                            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                                                {meeting.agenda_notes}
-                                            </p>
-                                        )}
-
-                                        <div className="space-y-1 pt-0.5 text-xs text-muted-foreground">
+                                        <div className="space-y-1 text-xs text-muted-foreground">
                                             <div className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                                                 <Clock className="h-3.5 w-3.5 shrink-0" />
                                                 <span>{meeting.event_date_formatted}</span>
@@ -292,175 +429,66 @@ export default function InternalMeetingsIndex({
                                                     : `${meeting.present_count} hadir`}
                                             </span>
                                         </span>
-                                        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+                                        <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
                                     </div>
                                 </Link>
                             ))}
                         </div>
-                    )}
+                    </>
+                )}
 
-                    {tab === 'done' && (
-                        <PaginationBar pagination={internalMeetingsDonePagination} label="rapat" />
-                    )}
-                </section>
+                <PaginationBar pagination={pagination} label="rapat" />
             </div>
 
             {canCreateInternalMeetings && (
-                <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                    <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl p-5 sm:max-w-lg sm:p-6">
-                        <DialogHeader>
-                            <DialogTitle>Buat Meet Internal Baru</DialogTitle>
-                            <DialogDescription>
-                                Rapat baru disimpan otomatis sebagai Draft dan terpisah dari analitik Acara FC.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <form onSubmit={handleCreate} className="space-y-4">
-                            {creatableInternalScopes.length === 1 ? (
-                                <div className="rounded-lg bg-secondary px-3.5 py-3 text-xs text-foreground">
-                                    Mengundang seluruh{' '}
-                                    <strong>Leader Wilayah &amp; Leader Rayon FC</strong> di{' '}
-                                    <strong>{actorWilayahName ?? 'Wilayah Anda'}</strong>.
-                                </div>
-                            ) : (
-                                <div className="space-y-2">
-                                    <Label>Peserta yang Diundang</Label>
-                                    <div className="space-y-2">
-                                        {creatableInternalScopes.map((opt) => (
-                                            <label
-                                                key={opt.value}
-                                                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors duration-150 ${
-                                                    form.data.scope === opt.value
-                                                        ? 'border-primary bg-accent/50'
-                                                        : 'border-border bg-card hover:bg-secondary/50'
-                                                }`}
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    name="im_index_scope"
-                                                    value={opt.value}
-                                                    checked={form.data.scope === opt.value}
-                                                    onChange={() => form.setData('scope', opt.value)}
-                                                    className="mt-1 h-4 w-4 accent-[#7743DB]"
-                                                />
-                                                <div className="min-w-0">
-                                                    <div className="text-sm font-medium text-ink">
-                                                        {opt.label}
-                                                    </div>
-                                                    <div className="text-xs text-muted-foreground">
-                                                        {opt.description}
-                                                    </div>
-                                                </div>
-                                            </label>
-                                        ))}
-                                    </div>
-                                    <InputError message={form.errors.scope} />
-                                </div>
-                            )}
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="idx-im-title">Judul Rapat</Label>
-                                <Input
-                                    id="idx-im-title"
-                                    required
-                                    value={form.data.title}
-                                    onChange={(e) => form.setData('title', e.target.value)}
-                                    className="text-base sm:text-sm"
-                                />
-                                <InputError message={form.errors.title} />
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="idx-im-date">Tanggal &amp; Jam</Label>
-                                <Input
-                                    id="idx-im-date"
-                                    type="datetime-local"
-                                    required
-                                    min={minDateTime}
-                                    value={form.data.scheduled_at}
-                                    onChange={(e) => form.setData('scheduled_at', e.target.value)}
-                                    className="text-base sm:text-sm"
-                                />
-                                <InputError message={form.errors.scheduled_at} />
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label>Format Rapat</Label>
-                                <div className="grid grid-cols-2 gap-2.5">
-                                    {(
-                                        [
-                                            { value: 'offline' as const, label: 'Offline', Icon: MapPin },
-                                            { value: 'online' as const, label: 'Online', Icon: Video },
-                                        ] as const
-                                    ).map((mode) => {
-                                        const isSelected = form.data.meeting_mode === mode.value;
-                                        return (
-                                            <button
-                                                key={mode.value}
-                                                type="button"
-                                                aria-pressed={isSelected}
-                                                onClick={() => form.setData('meeting_mode', mode.value)}
-                                                className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150 ${
-                                                    isSelected
-                                                        ? 'border-primary bg-accent/60 text-primary'
-                                                        : 'border-border bg-card text-foreground hover:bg-secondary/60'
-                                                }`}
-                                            >
-                                                <mode.Icon className="h-4 w-4 shrink-0" />
-                                                <span>{mode.label}</span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="idx-im-location">
-                                    {form.data.meeting_mode === 'offline'
-                                        ? 'Tempat / Lokasi'
-                                        : 'Link Meeting (Opsional)'}
-                                </Label>
-                                <Input
-                                    id="idx-im-location"
-                                    value={form.data.location_or_link}
-                                    onChange={(e) =>
-                                        form.setData('location_or_link', e.target.value)
-                                    }
-                                    placeholder={
-                                        form.data.meeting_mode === 'offline'
-                                            ? 'Contoh: Basecamp History Maker / Ruang Rapat'
-                                            : 'Contoh: https://meet.google.com/...'
-                                    }
-                                    className="text-base sm:text-sm"
-                                />
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="idx-im-agenda">Agenda / Catatan (Opsional)</Label>
-                                <textarea
-                                    id="idx-im-agenda"
-                                    rows={3}
-                                    value={form.data.agenda_notes}
-                                    onChange={(e) => form.setData('agenda_notes', e.target.value)}
-                                    className="w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none sm:text-sm"
-                                />
-                            </div>
-
-                            <DialogFooter>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setCreateOpen(false)}
-                                >
-                                    Batal
-                                </Button>
-                                <Button type="submit" disabled={form.processing}>
-                                    {form.processing ? 'Menyimpan...' : 'Simpan Meet Internal'}
-                                </Button>
-                            </DialogFooter>
-                        </form>
-                    </DialogContent>
-                </Dialog>
+                <CreateActionFab
+                    href={route('internal-meetings.create')}
+                    ariaLabel="Buat Meet Internal"
+                />
             )}
+
+            <FilterSheetModal
+                open={filterOpen}
+                onOpenChange={setFilterOpen}
+                title="Filter Meet Internal"
+                description="Saring rapat berdasarkan sasaran peserta atau format pelaksanaan."
+                onReset={resetFilters}
+                onApply={() => {
+                    setFilterOpen(false);
+                    navigateQuery({ scope: draftScope, meeting_mode: draftMode });
+                }}
+            >
+                <div className="space-y-1.5">
+                    <Label htmlFor="im-filter-scope">Sasaran Peserta</Label>
+                    <select
+                        id="im-filter-scope"
+                        value={draftScope}
+                        onChange={(e) => setDraftScope(e.target.value)}
+                        className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                    >
+                        <option value="all">Semua Sasaran</option>
+                        {scopeOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
+                <div className="space-y-1.5">
+                    <Label htmlFor="im-filter-mode">Format Rapat</Label>
+                    <select
+                        id="im-filter-mode"
+                        value={draftMode}
+                        onChange={(e) => setDraftMode(e.target.value)}
+                        className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                    >
+                        <option value="all">Semua Format</option>
+                        <option value="offline">Offline</option>
+                        <option value="online">Online</option>
+                    </select>
+                </div>
+            </FilterSheetModal>
         </AuthenticatedLayout>
     );
 }

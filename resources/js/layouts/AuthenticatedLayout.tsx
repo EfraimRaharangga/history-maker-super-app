@@ -1,7 +1,10 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     BarChart3,
+    Briefcase,
     Building2,
+    Calendar,
+    CalendarDays,
     CheckCircle2,
     ChevronDown,
     ChevronRight,
@@ -10,6 +13,7 @@ import {
     ExternalLink,
     Home,
     Image as ImageIcon,
+    Layers,
     LayoutDashboard,
     LogOut,
     Map,
@@ -46,6 +50,8 @@ interface NavLinkChild {
     exactMatch?: boolean;
     icon: React.ComponentType<{ className?: string }>;
     badgeCount?: number;
+    section?: string;
+    separatorBefore?: boolean;
 }
 
 type NavEntry =
@@ -83,7 +89,7 @@ export default function AuthenticatedLayout({
     const page = usePage<SharedData>();
     const user = page.props.auth?.user;
     const unreviewedFeedbackCount = page.props.auth?.unreviewedFeedbackCount ?? 0;
-    const appVersion = page.props.appVersion ?? '0.5.0';
+    const appVersion = page.props.appVersion ?? '0.5.3';
     const abilities = user?.abilities;
     const currentUrl = page.url;
 
@@ -107,17 +113,34 @@ export default function AuthenticatedLayout({
     const navEntries = React.useMemo<NavEntry[]>(() => {
         const items: NavEntry[] = [];
 
-        // 1. Home (/events — unified dynamic calendar & blog feed)
+        // 1. Home (/home — mobile-first shelf layout)
         if (abilities?.can_view_events) {
             items.push({
                 kind: 'link',
                 key: 'home',
                 label: 'Home',
                 shortLabel: 'Home',
-                href: route('events.index'),
-                matchPrefix: '/events',
+                href: route('home.index'),
+                matchPrefix: '/home',
                 icon: Home,
             });
+
+            // Direct Acara link for Member FC (no Meet Internal / Kalender)
+            if (
+                !abilities?.is_head_depart_fc &&
+                !abilities?.is_leader_wilayah_fc &&
+                !abilities?.can_manage_fc_ops
+            ) {
+                items.push({
+                    kind: 'link',
+                    key: 'events',
+                    label: 'Acara',
+                    shortLabel: 'Acara',
+                    href: route('events.index'),
+                    matchPrefix: '/events',
+                    icon: Calendar,
+                });
+            }
         }
 
         // 2. Dashboard / Rayon (grouped for Head & Leader Wilayah)
@@ -192,14 +215,6 @@ export default function AuthenticatedLayout({
                         matchPrefix: '/lead',
                         icon: LayoutDashboard,
                     },
-                    {
-                        key: 'banners',
-                        label: 'Kelola Banner',
-                        description: 'Atur banner carousel di halaman Home',
-                        href: route('head.banners.index'),
-                        matchPrefix: '/head/banners',
-                        icon: ImageIcon,
-                    },
                 ],
             });
         } else if (abilities?.can_view_lead_dashboard) {
@@ -214,17 +229,48 @@ export default function AuthenticatedLayout({
             });
         }
 
-        // 3. Layanan (Absensi & Feedback grouped for Rayon leaders) / Feedback Dept for pure Head
+        // 3. Layanan (Jadwal & Kegiatan + Evaluasi & Operasional for all Leaders)
+        const activityChildren: NavLinkChild[] = [
+            {
+                key: 'events',
+                label: 'Acara FC',
+                description: 'Daftar lengkap acara & dokumentasi FC',
+                href: route('events.index'),
+                matchPrefix: '/events',
+                icon: Calendar,
+                section: 'Jadwal & Kegiatan',
+            },
+            {
+                key: 'internal-meetings',
+                label: 'Meet Internal',
+                description: 'Jadwal & notulensi rapat koordinasi leader',
+                href: route('internal-meetings.index'),
+                matchPrefix: '/internal-meetings',
+                icon: Briefcase,
+                section: 'Jadwal & Kegiatan',
+            },
+            {
+                key: 'calendar',
+                label: 'Kalender',
+                description: 'Kalender bulanan acara, rapat & ulang tahun',
+                href: route('calendar.index'),
+                matchPrefix: '/calendar',
+                icon: CalendarDays,
+                section: 'Jadwal & Kegiatan',
+            },
+        ];
+
         if (abilities?.can_manage_fc_ops && abilities?.can_view_head_feedback) {
             items.push({
                 kind: 'group',
                 key: 'layanan',
                 label: 'Layanan',
                 shortLabel: 'Layanan',
-                description: 'Absensi dan evaluasi feedback rayon & departemen',
-                icon: ClipboardCheck,
+                description: 'Jadwal kegiatan, absensi, dan evaluasi feedback',
+                icon: Layers,
                 badgeCount: unreviewedFeedbackCount > 0 ? unreviewedFeedbackCount : undefined,
                 children: [
+                    ...activityChildren,
                     {
                         key: 'attendance',
                         label: 'Absensi',
@@ -232,16 +278,19 @@ export default function AuthenticatedLayout({
                         href: route('attendance.index'),
                         matchPrefix: '/attendance',
                         icon: ClipboardCheck,
+                        section: 'Evaluasi & Operasional',
+                        separatorBefore: true,
                     },
                     {
                         key: 'feedback-rayon',
                         label: 'Feedback Rayon',
-                        description: 'PIN 4-digit & evaluasi masukan rayon Anda',
+                        description: 'Evaluasi masukan rayon Anda',
                         href: route('feedback.data'),
                         matchPrefix: '/feedback-data',
                         icon: MessageSquareText,
                         badgeCount:
                             unreviewedFeedbackCount > 0 ? unreviewedFeedbackCount : undefined,
+                        section: 'Evaluasi & Operasional',
                     },
                     {
                         key: 'feedback-dept',
@@ -250,19 +299,25 @@ export default function AuthenticatedLayout({
                         href: route('head.feedback.index'),
                         matchPrefix: '/head/feedback',
                         icon: BarChart3,
+                        section: 'Evaluasi & Operasional',
                     },
                 ],
             });
-        } else if (abilities?.can_manage_fc_ops && abilities?.is_leader_wilayah_fc && !abilities?.is_head_depart_fc) {
+        } else if (
+            abilities?.can_manage_fc_ops &&
+            abilities?.is_leader_wilayah_fc &&
+            !abilities?.is_head_depart_fc
+        ) {
             items.push({
                 kind: 'group',
                 key: 'layanan',
                 label: 'Layanan',
                 shortLabel: 'Layanan',
-                description: 'Absensi dan evaluasi feedback rayon & wilayah',
-                icon: ClipboardCheck,
+                description: 'Jadwal kegiatan, absensi, dan evaluasi feedback wilayah',
+                icon: Layers,
                 badgeCount: unreviewedFeedbackCount > 0 ? unreviewedFeedbackCount : undefined,
                 children: [
+                    ...activityChildren,
                     {
                         key: 'attendance',
                         label: 'Absensi',
@@ -270,16 +325,19 @@ export default function AuthenticatedLayout({
                         href: route('attendance.index'),
                         matchPrefix: '/attendance',
                         icon: ClipboardCheck,
+                        section: 'Evaluasi & Operasional',
+                        separatorBefore: true,
                     },
                     {
                         key: 'feedback-rayon',
                         label: 'Feedback Rayon',
-                        description: 'PIN 4-digit & evaluasi masukan rayon Anda',
+                        description: 'Evaluasi masukan rayon Anda',
                         href: route('feedback.data'),
                         matchPrefix: '/feedback-data',
                         icon: MessageSquareText,
                         badgeCount:
                             unreviewedFeedbackCount > 0 ? unreviewedFeedbackCount : undefined,
+                        section: 'Evaluasi & Operasional',
                     },
                     {
                         key: 'feedback-wilayah',
@@ -288,6 +346,7 @@ export default function AuthenticatedLayout({
                         href: route('wilayah.feedback'),
                         matchPrefix: '/wilayah/feedback',
                         icon: BarChart3,
+                        section: 'Evaluasi & Operasional',
                     },
                 ],
             });
@@ -297,10 +356,11 @@ export default function AuthenticatedLayout({
                 key: 'layanan',
                 label: 'Layanan',
                 shortLabel: 'Layanan',
-                description: 'Absensi pertemuan dan evaluasi feedback rayon',
-                icon: ClipboardCheck,
+                description: 'Jadwal kegiatan, absensi, dan evaluasi feedback rayon',
+                icon: Layers,
                 badgeCount: unreviewedFeedbackCount > 0 ? unreviewedFeedbackCount : undefined,
                 children: [
+                    ...activityChildren,
                     {
                         key: 'attendance',
                         label: 'Absensi',
@@ -308,38 +368,65 @@ export default function AuthenticatedLayout({
                         href: route('attendance.index'),
                         matchPrefix: '/attendance',
                         icon: ClipboardCheck,
+                        section: 'Evaluasi & Operasional',
+                        separatorBefore: true,
                     },
                     {
                         key: 'feedback',
                         label: 'Feedback',
-                        description: 'PIN 4-digit & evaluasi masukan rayon Anda',
+                        description: 'Evaluasi masukan rayon Anda',
                         href: route('feedback.data'),
                         matchPrefix: '/feedback-data',
                         icon: MessageSquareText,
                         badgeCount:
                             unreviewedFeedbackCount > 0 ? unreviewedFeedbackCount : undefined,
+                        section: 'Evaluasi & Operasional',
                     },
                 ],
             });
         } else if (abilities?.can_view_head_feedback) {
             items.push({
-                kind: 'link',
-                key: 'head-feedback',
-                label: 'Feedback',
-                shortLabel: 'Feedback',
-                href: route('head.feedback.index'),
-                matchPrefix: '/head/feedback',
-                icon: MessageSquareText,
+                kind: 'group',
+                key: 'layanan',
+                label: 'Layanan',
+                shortLabel: 'Layanan',
+                description: 'Jadwal kegiatan dan evaluasi feedback departemen',
+                icon: Layers,
+                children: [
+                    ...activityChildren,
+                    {
+                        key: 'feedback-dept',
+                        label: 'Feedback Dept',
+                        description: 'Analitik masukan anonim lintas seluruh rayon',
+                        href: route('head.feedback.index'),
+                        matchPrefix: '/head/feedback',
+                        icon: BarChart3,
+                        section: 'Evaluasi & Operasional',
+                        separatorBefore: true,
+                    },
+                ],
             });
         } else if (abilities?.is_leader_wilayah_fc) {
             items.push({
-                kind: 'link',
-                key: 'wilayah-feedback',
-                label: 'Feedback',
-                shortLabel: 'Feedback',
-                href: route('wilayah.feedback'),
-                matchPrefix: '/wilayah/feedback',
-                icon: MessageSquareText,
+                kind: 'group',
+                key: 'layanan',
+                label: 'Layanan',
+                shortLabel: 'Layanan',
+                description: 'Jadwal kegiatan dan evaluasi feedback wilayah',
+                icon: Layers,
+                children: [
+                    ...activityChildren,
+                    {
+                        key: 'feedback-wilayah',
+                        label: 'Feedback Wilayah',
+                        description: 'Analitik masukan anonim rayon di wilayah Anda',
+                        href: route('wilayah.feedback'),
+                        matchPrefix: '/wilayah/feedback',
+                        icon: BarChart3,
+                        section: 'Evaluasi & Operasional',
+                        separatorBefore: true,
+                    },
+                ],
             });
         }
 
@@ -509,26 +596,31 @@ export default function AuthenticatedLayout({
                                                     child.exactMatch,
                                                 );
                                                 return (
-                                                    <DropdownMenuItem key={child.key} asChild>
-                                                        <Link
-                                                            href={child.href}
-                                                            className={`flex cursor-pointer items-center justify-between gap-2 ${
-                                                                childActive
-                                                                    ? 'bg-accent font-medium text-primary'
-                                                                    : ''
-                                                            }`}
-                                                        >
-                                                            <span className="flex items-center gap-2">
-                                                                <child.icon className="h-4 w-4 shrink-0" />
-                                                                <span>{child.label}</span>
-                                                            </span>
-                                                            {child.badgeCount && (
-                                                                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800">
-                                                                    {child.badgeCount}
+                                                    <React.Fragment key={child.key}>
+                                                        {child.separatorBefore && (
+                                                            <DropdownMenuSeparator />
+                                                        )}
+                                                        <DropdownMenuItem asChild>
+                                                            <Link
+                                                                href={child.href}
+                                                                className={`flex cursor-pointer items-center justify-between gap-2 ${
+                                                                    childActive
+                                                                        ? 'bg-accent font-medium text-primary'
+                                                                        : ''
+                                                                }`}
+                                                            >
+                                                                <span className="flex items-center gap-2">
+                                                                    <child.icon className="h-4 w-4 shrink-0" />
+                                                                    <span>{child.label}</span>
                                                                 </span>
-                                                            )}
-                                                        </Link>
-                                                    </DropdownMenuItem>
+                                                                {child.badgeCount && (
+                                                                    <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800">
+                                                                        {child.badgeCount}
+                                                                    </span>
+                                                                )}
+                                                            </Link>
+                                                        </DropdownMenuItem>
+                                                    </React.Fragment>
                                                 );
                                             })}
                                         </DropdownMenuContent>
@@ -703,7 +795,7 @@ export default function AuthenticatedLayout({
                 <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
                     <div className="space-y-0.5">
                         <div className="font-medium text-ink">
-                            History Maker Semarang · Family Care Hub
+                            History Maker Super App
                         </div>
                         <div className="text-xs text-muted-foreground">
                             Menjadi rumah yang menjangkau generasi
@@ -816,52 +908,130 @@ export default function AuthenticatedLayout({
                                 <SheetDescription>{activeSheetGroup.description}</SheetDescription>
                             </SheetHeader>
 
-                            <div className="mt-4 divide-y divide-border/70 border-y border-border/70">
-                                {activeSheetGroup.children.map((child) => {
-                                    const childActive = isPrefixActive(
-                                        child.matchPrefix,
-                                        child.exactMatch,
-                                    );
-                                    return (
-                                        <Link
-                                            key={child.key}
-                                            href={child.href}
-                                            onClick={() => setActiveSheetGroupKey(null)}
-                                            className={`flex min-h-14 items-center justify-between gap-3 py-3 transition-colors duration-150 ${
-                                                childActive ? 'text-primary' : 'text-ink'
-                                            }`}
-                                        >
-                                            <div className="flex min-w-0 items-center gap-3.5">
-                                                <span
-                                                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-                                                        childActive
-                                                            ? 'bg-accent text-primary'
-                                                            : 'bg-secondary text-muted-foreground'
-                                                    }`}
-                                                >
-                                                    <child.icon className="h-5 w-5" />
-                                                </span>
-                                                <div className="min-w-0">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="truncate text-sm font-semibold">
-                                                            {child.label}
-                                                        </span>
-                                                        {child.badgeCount && (
-                                                            <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800">
-                                                                {child.badgeCount} baru
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <p className="truncate text-xs text-muted-foreground">
-                                                        {child.description}
-                                                    </p>
+                            {activeSheetGroup.children.some((c) => Boolean(c.section)) ? (
+                                <div className="mt-4 space-y-5">
+                                    {activeSheetGroup.children
+                                        .reduce<Array<{ title: string; items: NavLinkChild[] }>>(
+                                            (acc, child) => {
+                                                const title = child.section ?? 'Lainnya';
+                                                const existing = acc.find(
+                                                    (group) => group.title === title,
+                                                );
+                                                if (existing) {
+                                                    existing.items.push(child);
+                                                } else {
+                                                    acc.push({ title, items: [child] });
+                                                }
+                                                return acc;
+                                            },
+                                            [],
+                                        )
+                                        .map((group) => (
+                                            <div key={group.title}>
+                                                <div className="mb-1.5 text-xs font-medium text-muted-foreground">
+                                                    {group.title}
+                                                </div>
+                                                <div className="divide-y divide-border/70 border-y border-border/70">
+                                                    {group.items.map((child) => {
+                                                        const childActive = isPrefixActive(
+                                                            child.matchPrefix,
+                                                            child.exactMatch,
+                                                        );
+                                                        return (
+                                                            <Link
+                                                                key={child.key}
+                                                                href={child.href}
+                                                                onClick={() =>
+                                                                    setActiveSheetGroupKey(null)
+                                                                }
+                                                                className={`flex min-h-14 items-center justify-between gap-3 py-3 transition-colors duration-150 ${
+                                                                    childActive
+                                                                        ? 'text-primary'
+                                                                        : 'text-ink'
+                                                                }`}
+                                                            >
+                                                                <div className="flex min-w-0 items-center gap-3.5">
+                                                                    <span
+                                                                        className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+                                                                            childActive
+                                                                                ? 'bg-accent text-primary'
+                                                                                : 'bg-secondary text-muted-foreground'
+                                                                        }`}
+                                                                    >
+                                                                        <child.icon className="h-5 w-5" />
+                                                                    </span>
+                                                                    <div className="min-w-0">
+                                                                        <div className="flex items-center gap-2">
+                                                                            <span className="truncate text-sm font-semibold">
+                                                                                {child.label}
+                                                                            </span>
+                                                                            {child.badgeCount && (
+                                                                                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800">
+                                                                                    {child.badgeCount} baru
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        <p className="truncate text-xs text-muted-foreground">
+                                                                            {child.description}
+                                                                        </p>
+                                                                    </div>
+                                                                </div>
+                                                                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                                            </Link>
+                                                        );
+                                                    })}
                                                 </div>
                                             </div>
-                                            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                        </Link>
-                                    );
-                                })}
-                            </div>
+                                        ))}
+                                </div>
+                            ) : (
+                                <div className="mt-4 divide-y divide-border/70 border-y border-border/70">
+                                    {activeSheetGroup.children.map((child) => {
+                                        const childActive = isPrefixActive(
+                                            child.matchPrefix,
+                                            child.exactMatch,
+                                        );
+                                        return (
+                                            <Link
+                                                key={child.key}
+                                                href={child.href}
+                                                onClick={() => setActiveSheetGroupKey(null)}
+                                                className={`flex min-h-14 items-center justify-between gap-3 py-3 transition-colors duration-150 ${
+                                                    childActive ? 'text-primary' : 'text-ink'
+                                                }`}
+                                            >
+                                                <div className="flex min-w-0 items-center gap-3.5">
+                                                    <span
+                                                        className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+                                                            childActive
+                                                                ? 'bg-accent text-primary'
+                                                                : 'bg-secondary text-muted-foreground'
+                                                        }`}
+                                                    >
+                                                        <child.icon className="h-5 w-5" />
+                                                    </span>
+                                                    <div className="min-w-0">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="truncate text-sm font-semibold">
+                                                                {child.label}
+                                                            </span>
+                                                            {child.badgeCount && (
+                                                                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-800">
+                                                                    {child.badgeCount} baru
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className="truncate text-xs text-muted-foreground">
+                                                            {child.description}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                            </Link>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </>
                     )}
                 </SheetContent>

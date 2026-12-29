@@ -1,8 +1,10 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import {
+    AtSign,
     Briefcase,
     Cake,
     Camera,
+    Home as HomeIcon,
     KeyRound,
     Mail,
     MapPin,
@@ -15,6 +17,7 @@ import {
 import * as React from 'react';
 
 import InputError from '@/components/input-error';
+import { AreaCombobox } from '@/components/shared/AreaCombobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,6 +29,11 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
+import {
+    DISTRICT_NAMES,
+    getSubDistrictSuggestions,
+    isKnownDistrict,
+} from '@/data/semarang-areas';
 import type { FormattedRole } from '@/types';
 
 interface ProfilePayload {
@@ -34,6 +42,13 @@ interface ProfilePayload {
     name: string;
     phone: string | null;
     email: string | null;
+    instagram_handle: string | null;
+    instagram_url: string | null;
+    district: string | null;
+    sub_district: string | null;
+    address: string | null;
+    formatted_address: string | null;
+    google_maps_url: string | null;
     avatar_url: string | null;
     birth_date: string | null;
     birth_date_formatted: string | null;
@@ -49,7 +64,15 @@ interface ProfileIndexProps {
     profile: ProfilePayload;
 }
 
-type ActiveSheet = 'avatar' | 'name' | 'email' | 'birth_date' | 'password' | null;
+type ActiveSheet =
+    | 'avatar'
+    | 'name'
+    | 'email'
+    | 'instagram'
+    | 'address'
+    | 'birth_date'
+    | 'password'
+    | null;
 
 function getInitials(name: string): string {
     const parts = name
@@ -68,6 +91,12 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
 
     const nameForm = useForm({ name: profile.name });
     const emailForm = useForm({ email: profile.email ?? '' });
+    const instagramForm = useForm({ instagram_handle: profile.instagram_handle ?? '' });
+    const addressForm = useForm({
+        district: profile.district ?? '',
+        sub_district: profile.sub_district ?? '',
+        address: profile.address ?? '',
+    });
     const birthDateForm = useForm({ birth_date: profile.birth_date ?? '' });
     const avatarForm = useForm({ avatar: null as File | null });
     const passwordForm = useForm({
@@ -75,6 +104,11 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
         password: '',
         password_confirmation: '',
     });
+
+    const subDistrictSuggestions = React.useMemo(
+        () => getSubDistrictSuggestions(addressForm.data.district),
+        [addressForm.data.district],
+    );
 
     React.useEffect(() => {
         return () => {
@@ -91,6 +125,16 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
         } else if (sheet === 'email') {
             emailForm.setData('email', profile.email ?? '');
             emailForm.clearErrors();
+        } else if (sheet === 'instagram') {
+            instagramForm.setData('instagram_handle', profile.instagram_handle ?? '');
+            instagramForm.clearErrors();
+        } else if (sheet === 'address') {
+            addressForm.setData({
+                district: profile.district ?? '',
+                sub_district: profile.sub_district ?? '',
+                address: profile.address ?? '',
+            });
+            addressForm.clearErrors();
         } else if (sheet === 'birth_date') {
             birthDateForm.setData('birth_date', profile.birth_date ?? '');
             birthDateForm.clearErrors();
@@ -127,6 +171,22 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
     const handleEmailSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
         e.preventDefault();
         emailForm.patch(route('profile.update-info'), {
+            preserveScroll: true,
+            onSuccess: () => closeSheet(),
+        });
+    };
+
+    const handleInstagramSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        instagramForm.patch(route('profile.update-info'), {
+            preserveScroll: true,
+            onSuccess: () => closeSheet(),
+        });
+    };
+
+    const handleAddressSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        addressForm.patch(route('profile.update-info'), {
             preserveScroll: true,
             onSuccess: () => closeSheet(),
         });
@@ -287,6 +347,48 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                                 }`}
                             >
                                 {profile.birth_date_formatted || 'Atur tanggal lahir'}
+                            </p>
+                        </div>
+                        <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+
+                    {/* Instagram (Editable) */}
+                    <button
+                        type="button"
+                        onClick={() => openSheet('instagram')}
+                        className="flex min-h-16 w-full items-center gap-4 px-2 py-3.5 text-left transition-colors duration-150 hover:bg-secondary/60"
+                    >
+                        <AtSign className="h-5 w-5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs text-muted-foreground">Instagram</p>
+                            <p
+                                className={`truncate text-sm font-medium ${
+                                    profile.instagram_handle ? 'text-ink' : 'text-primary'
+                                }`}
+                            >
+                                {profile.instagram_handle
+                                    ? `@${profile.instagram_handle}`
+                                    : 'Tambahkan Instagram'}
+                            </p>
+                        </div>
+                        <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+
+                    {/* Alamat Domisili (Editable, Private) */}
+                    <button
+                        type="button"
+                        onClick={() => openSheet('address')}
+                        className="flex min-h-16 w-full items-center gap-4 px-2 py-3.5 text-left transition-colors duration-150 hover:bg-secondary/60"
+                    >
+                        <HomeIcon className="h-5 w-5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs text-muted-foreground">Alamat Domisili</p>
+                            <p
+                                className={`line-clamp-2 text-sm font-medium ${
+                                    profile.formatted_address ? 'text-ink' : 'text-primary'
+                                }`}
+                            >
+                                {profile.formatted_address || 'Tambahkan alamat domisili'}
                             </p>
                         </div>
                         <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -520,6 +622,133 @@ export default function ProfileIndex({ profile }: ProfileIndexProps): React.Reac
                             className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
                         >
                             {emailForm.processing ? 'Menyimpan...' : 'Simpan'}
+                        </Button>
+                    </form>
+                </SheetContent>
+            </Sheet>
+
+            {/* Bottom Sheet: Edit Instagram */}
+            <Sheet
+                open={activeSheet === 'instagram'}
+                onOpenChange={(open) => !open && closeSheet()}
+            >
+                <SheetContent
+                    side="bottom"
+                    className="max-h-[90dvh] overflow-y-auto px-5 pt-5 pb-6 sm:mx-auto sm:max-w-lg sm:rounded-t-2xl"
+                >
+                    <SheetHeader className="text-left">
+                        <SheetTitle>Instagram</SheetTitle>
+                        <SheetDescription>
+                            Cukup masukkan username, @username, atau tautan profil Instagram Anda.
+                        </SheetDescription>
+                    </SheetHeader>
+
+                    <form onSubmit={handleInstagramSubmit} className="mt-5 space-y-5">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="sheet-instagram">Username Instagram</Label>
+                            <Input
+                                id="sheet-instagram"
+                                autoFocus
+                                placeholder="Contoh: @username atau instagram.com/username"
+                                value={instagramForm.data.instagram_handle}
+                                onChange={(e) =>
+                                    instagramForm.setData('instagram_handle', e.target.value)
+                                }
+                                className="h-12 rounded-xl border-primary/50 bg-card text-base focus-visible:border-primary focus-visible:ring-primary sm:h-11 sm:text-sm"
+                            />
+                            <InputError message={instagramForm.errors.instagram_handle} />
+                            <p className="text-xs text-muted-foreground">
+                                Kosongkan jika ingin menghapus username Instagram dari profil.
+                            </p>
+                        </div>
+
+                        <Button
+                            type="submit"
+                            disabled={instagramForm.processing}
+                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                        >
+                            {instagramForm.processing ? 'Menyimpan...' : 'Simpan'}
+                        </Button>
+                    </form>
+                </SheetContent>
+            </Sheet>
+
+            {/* Bottom Sheet: Edit Address (District, Sub-district, Full Address) */}
+            <Sheet open={activeSheet === 'address'} onOpenChange={(open) => !open && closeSheet()}>
+                <SheetContent
+                    side="bottom"
+                    className="max-h-[90dvh] overflow-y-auto px-5 pt-5 pb-6 sm:mx-auto sm:max-w-lg sm:rounded-t-2xl"
+                >
+                    <SheetHeader className="text-left">
+                        <SheetTitle>Alamat Domisili</SheetTitle>
+                        <SheetDescription>
+                            Alamat bersifat privat dan hanya dapat dilihat oleh Anda serta Leader FC yang berwenang.
+                        </SheetDescription>
+                    </SheetHeader>
+
+                    <form onSubmit={handleAddressSubmit} className="mt-5 space-y-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="sheet-district">Kecamatan</Label>
+                            <AreaCombobox
+                                id="sheet-district"
+                                value={addressForm.data.district}
+                                options={DISTRICT_NAMES}
+                                placeholder="Pilih kecamatan"
+                                searchPlaceholder="Cari kecamatan..."
+                                onChange={(nextDistrict) => {
+                                    const nextOptions = getSubDistrictSuggestions(nextDistrict);
+                                    const keepSub =
+                                        !isKnownDistrict(nextDistrict) ||
+                                        nextOptions.some(
+                                            (opt) =>
+                                                opt.toLowerCase() ===
+                                                addressForm.data.sub_district.toLowerCase(),
+                                        );
+                                    addressForm.setData((prev) => ({
+                                        ...prev,
+                                        district: nextDistrict,
+                                        sub_district: keepSub ? prev.sub_district : '',
+                                    }));
+                                }}
+                            />
+                            <InputError message={addressForm.errors.district} />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="sheet-sub-district">Kelurahan / Desa</Label>
+                            <AreaCombobox
+                                id="sheet-sub-district"
+                                value={addressForm.data.sub_district}
+                                options={subDistrictSuggestions}
+                                placeholder="Pilih kelurahan / desa"
+                                searchPlaceholder="Cari kelurahan / desa..."
+                                onChange={(nextSub) =>
+                                    addressForm.setData('sub_district', nextSub)
+                                }
+                            />
+                            <InputError message={addressForm.errors.sub_district} />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="sheet-address">Alamat Lengkap &amp; Patokan</Label>
+                            <textarea
+                                id="sheet-address"
+                                rows={3}
+                                maxLength={500}
+                                placeholder="Contoh: Jl. Tembalang Baru No. 12, dekat indomaret"
+                                value={addressForm.data.address}
+                                onChange={(e) => addressForm.setData('address', e.target.value)}
+                                className="w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none sm:text-sm"
+                            />
+                            <InputError message={addressForm.errors.address} />
+                        </div>
+
+                        <Button
+                            type="submit"
+                            disabled={addressForm.processing}
+                            className="h-11 w-full rounded-full bg-primary text-primary-foreground hover:bg-[#6534C4]"
+                        >
+                            {addressForm.processing ? 'Menyimpan...' : 'Simpan Alamat'}
                         </Button>
                     </form>
                 </SheetContent>

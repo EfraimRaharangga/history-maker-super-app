@@ -10,10 +10,17 @@ import {
 import * as React from 'react';
 
 import { EmptyState } from '@/components/shared/EmptyState';
+import {
+    ActiveFilterChips,
+    type FilterChip,
+    FilterSheetModal,
+    FilterTriggerButton,
+} from '@/components/shared/FilterSheetModal';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PaginationBar } from '@/components/shared/PaginationBar';
 import { type ViewMode, ViewModeToggle } from '@/components/shared/ViewModeToggle';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import type {
     FeedbackBreakdownItem,
@@ -70,6 +77,27 @@ export default function FeedbackDataIndex({
     const [viewMode, setViewMode] = React.useState<ViewMode>('cards');
     const [searchInput, setSearchInput] = React.useState(filters?.search ?? '');
     const [togglingId, setTogglingId] = React.useState<string | null>(null);
+    const [filterOpen, setFilterOpen] = React.useState(false);
+    const [draftEventId, setDraftEventId] = React.useState(filters?.event_id ?? 'all');
+    const [draftWord, setDraftWord] = React.useState(filters?.word_understanding ?? 'all');
+    const [draftAtmosphere, setDraftAtmosphere] = React.useState(
+        filters?.atmosphere_feeling ?? 'all',
+    );
+    const [draftReviewStatus, setDraftReviewStatus] = React.useState(
+        filters?.review_status ?? 'all',
+    );
+
+    React.useEffect(() => {
+        setSearchInput(filters?.search ?? '');
+    }, [filters?.search]);
+
+    const openFilterSheet = (): void => {
+        setDraftEventId(filters?.event_id ?? 'all');
+        setDraftWord(filters?.word_understanding ?? 'all');
+        setDraftAtmosphere(filters?.atmosphere_feeling ?? 'all');
+        setDraftReviewStatus(filters?.review_status ?? 'all');
+        setFilterOpen(true);
+    };
 
     const activeDimension = filters?.dimension ?? 'all';
     const totalCount = Math.max(kpis?.total_feedbacks ?? 0, 1);
@@ -119,6 +147,55 @@ export default function FeedbackDataIndex({
         { key: 'prayer', label: `Prayer & Care (${kpis?.prayer_care_count ?? 0})` },
     ];
 
+    const filterChips = React.useMemo<FilterChip[]>(() => {
+        const chips: FilterChip[] = [];
+        if (filters?.event_id && filters.event_id !== 'all') {
+            const ev = events.find((item) => item.id === filters.event_id);
+            chips.push({
+                key: 'event_id',
+                label: ev ? ev.title : 'Acara terpilih',
+                onRemove: () => applyFilters({ event_id: 'all' }),
+            });
+        }
+        if (filters?.word_understanding && filters.word_understanding !== 'all') {
+            const opt = wordOptions.find((o) => o.value === filters.word_understanding);
+            chips.push({
+                key: 'word_understanding',
+                label: `Firman: ${opt?.label ?? filters.word_understanding}`,
+                onRemove: () => applyFilters({ word_understanding: 'all' }),
+            });
+        }
+        if (filters?.atmosphere_feeling && filters.atmosphere_feeling !== 'all') {
+            const opt = atmosphereOptions.find((o) => o.value === filters.atmosphere_feeling);
+            chips.push({
+                key: 'atmosphere_feeling',
+                label: `Penerimaan: ${opt?.label ?? filters.atmosphere_feeling}`,
+                onRemove: () => applyFilters({ atmosphere_feeling: 'all' }),
+            });
+        }
+        if (filters?.review_status && filters.review_status !== 'all') {
+            chips.push({
+                key: 'review_status',
+                label:
+                    filters.review_status === 'unreviewed' ? 'Belum Dibahas' : 'Sudah Dievaluasi',
+                onRemove: () => applyFilters({ review_status: 'all' }),
+            });
+        }
+        return chips;
+    }, [filters, events, wordOptions, atmosphereOptions]);
+
+    const resetAllFilters = (): void => {
+        setSearchInput('');
+        setFilterOpen(false);
+        applyFilters({
+            event_id: 'all',
+            word_understanding: 'all',
+            atmosphere_feeling: 'all',
+            review_status: 'all',
+            search: '',
+        });
+    };
+
     return (
         <AuthenticatedLayout contextLabel={familyCareName}>
             <Head title="Data Feedback" />
@@ -127,7 +204,7 @@ export default function FeedbackDataIndex({
                 <PageHeader
                     eyebrow={familyCareName}
                     title="Evaluasi & Feedback Anonim"
-                    description="Kelola PIN 4-digit dan olah masukan anonim per dimensi"
+                    description="Kelola PIN sesi dan masukan anonim per dimensi"
                     actions={<ViewModeToggle value={viewMode} onChange={setViewMode} />}
                 />
 
@@ -314,14 +391,60 @@ export default function FeedbackDataIndex({
                         ))}
                     </div>
 
-                    {/* Sub-Filter Bar */}
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
-                        <div className="lg:col-span-3">
+                    {/* Sub-Filter Bar: Search + Filter Sheet Trigger */}
+                    <div className="space-y-2.5">
+                        <div className="flex items-center gap-2">
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    applyFilters({ search: searchInput });
+                                }}
+                                className="flex min-w-0 flex-1 gap-2"
+                            >
+                                <div className="relative flex-1">
+                                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                    <input
+                                        value={searchInput}
+                                        onChange={(e) => setSearchInput(e.target.value)}
+                                        placeholder="Cari teks masukan..."
+                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                                    />
+                                </div>
+                            </form>
+
+                            <FilterTriggerButton
+                                activeCount={filterChips.length}
+                                onClick={openFilterSheet}
+                                ariaLabel="Buka filter feedback"
+                            />
+                        </div>
+
+                        <ActiveFilterChips chips={filterChips} onResetAll={resetAllFilters} />
+                    </div>
+
+                    <FilterSheetModal
+                        open={filterOpen}
+                        onOpenChange={setFilterOpen}
+                        title="Filter Feedback"
+                        description="Saring masukan anonim berdasarkan acara, dimensi, atau status evaluasi."
+                        onReset={resetAllFilters}
+                        onApply={() => {
+                            setFilterOpen(false);
+                            applyFilters({
+                                event_id: draftEventId,
+                                word_understanding: draftWord,
+                                atmosphere_feeling: draftAtmosphere,
+                                review_status: draftReviewStatus,
+                            });
+                        }}
+                    >
+                        <div className="space-y-1.5">
+                            <Label htmlFor="fd-filter-event">Acara</Label>
                             <select
-                                aria-label="Filter acara"
-                                value={filters?.event_id ?? 'all'}
-                                onChange={(e) => applyFilters({ event_id: e.target.value })}
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                                id="fd-filter-event"
+                                value={draftEventId}
+                                onChange={(e) => setDraftEventId(e.target.value)}
+                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                             >
                                 <option value="all">Semua Acara ({events.length})</option>
                                 {events.map((ev) => (
@@ -332,14 +455,13 @@ export default function FeedbackDataIndex({
                             </select>
                         </div>
 
-                        <div className="lg:col-span-2">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="fd-filter-word">Firman</Label>
                             <select
-                                aria-label="Filter pemahaman firman"
-                                value={filters?.word_understanding ?? 'all'}
-                                onChange={(e) =>
-                                    applyFilters({ word_understanding: e.target.value })
-                                }
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                                id="fd-filter-word"
+                                value={draftWord}
+                                onChange={(e) => setDraftWord(e.target.value)}
+                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                             >
                                 <option value="all">Semua Firman</option>
                                 {wordOptions.map((o) => (
@@ -350,14 +472,13 @@ export default function FeedbackDataIndex({
                             </select>
                         </div>
 
-                        <div className="lg:col-span-2">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="fd-filter-atmosphere">Penerimaan</Label>
                             <select
-                                aria-label="Filter penerimaan"
-                                value={filters?.atmosphere_feeling ?? 'all'}
-                                onChange={(e) =>
-                                    applyFilters({ atmosphere_feeling: e.target.value })
-                                }
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                                id="fd-filter-atmosphere"
+                                value={draftAtmosphere}
+                                onChange={(e) => setDraftAtmosphere(e.target.value)}
+                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                             >
                                 <option value="all">Semua Perasaan</option>
                                 {atmosphereOptions.map((o) => (
@@ -368,54 +489,27 @@ export default function FeedbackDataIndex({
                             </select>
                         </div>
 
-                        <div className="lg:col-span-2">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="fd-filter-status">Status Evaluasi</Label>
                             <select
-                                aria-label="Filter status"
-                                value={filters?.review_status ?? 'all'}
-                                onChange={(e) => applyFilters({ review_status: e.target.value })}
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground sm:h-10 sm:text-sm"
+                                id="fd-filter-status"
+                                value={draftReviewStatus}
+                                onChange={(e) => setDraftReviewStatus(e.target.value)}
+                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                             >
                                 <option value="all">Semua Status</option>
                                 <option value="unreviewed">Belum Dibahas</option>
                                 <option value="reviewed">Sudah Dievaluasi</option>
                             </select>
                         </div>
-
-                        <div className="sm:col-span-2 lg:col-span-3">
-                            <form
-                                onSubmit={(e) => {
-                                    e.preventDefault();
-                                    applyFilters({ search: searchInput });
-                                }}
-                                className="flex gap-2"
-                            >
-                                <div className="relative flex-1">
-                                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                    <input
-                                        value={searchInput}
-                                        onChange={(e) => setSearchInput(e.target.value)}
-                                        placeholder="Cari teks"
-                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
-                                    />
-                                </div>
-                                <Button
-                                    type="submit"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-11 rounded-lg text-muted-foreground sm:h-10"
-                                >
-                                    Cari
-                                </Button>
-                            </form>
-                        </div>
-                    </div>
+                    </FilterSheetModal>
                 </div>
 
                 {/* Feedback List / Table */}
                 {feedbacks.length === 0 ? (
                     <EmptyState
                         title="Tidak ada feedback sesuai filter"
-                        description="Bagikan PIN 4-digit dari section Event Siap Feedback di atas agar peserta dapat mengirim masukan anonim."
+                        description="Bagikan PIN dari section Event Siap Feedback di atas agar peserta dapat mengirim masukan anonim."
                     />
                 ) : viewMode === 'cards' ? (
                     <div className="divide-y divide-border/70">

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\AppRole;
+use App\Support\InstagramHandleNormalizer;
 use App\Support\MemberCodeGenerator;
 use App\Support\PhoneNormalizer;
 use Carbon\CarbonInterface;
@@ -42,6 +43,10 @@ class User extends Authenticatable
         'name',
         'phone',
         'email',
+        'instagram_handle',
+        'district',
+        'sub_district',
+        'address',
         'avatar_path',
         'password',
         'birth_date',
@@ -97,6 +102,17 @@ class User extends Authenticatable
                 $user->email = $cleanEmail === '' ? null : $cleanEmail;
             }
 
+            if ($user->instagram_handle !== null) {
+                $user->instagram_handle = InstagramHandleNormalizer::normalize($user->instagram_handle);
+            }
+
+            foreach (['district', 'sub_district', 'address'] as $addrCol) {
+                if ($user->{$addrCol} !== null) {
+                    $cleanVal = trim((string) $user->{$addrCol});
+                    $user->{$addrCol} = $cleanVal === '' ? null : $cleanVal;
+                }
+            }
+
             if ($user->joined_at === null) {
                 $user->joined_at = now()->toDateString();
             }
@@ -114,6 +130,17 @@ class User extends Authenticatable
             if ($user->isDirty('email')) {
                 $cleanEmail = $user->email !== null ? strtolower(trim($user->email)) : '';
                 $user->email = $cleanEmail === '' ? null : $cleanEmail;
+            }
+
+            if ($user->isDirty('instagram_handle')) {
+                $user->instagram_handle = InstagramHandleNormalizer::normalize($user->instagram_handle);
+            }
+
+            foreach (['district', 'sub_district', 'address'] as $addrCol) {
+                if ($user->isDirty($addrCol)) {
+                    $cleanVal = $user->{$addrCol} !== null ? trim((string) $user->{$addrCol}) : '';
+                    $user->{$addrCol} = $cleanVal === '' ? null : $cleanVal;
+                }
             }
         });
     }
@@ -347,7 +374,7 @@ class User extends Authenticatable
     public function defaultHomeRouteName(): string
     {
         if ($this->canAccessEvents()) {
-            return 'events.index';
+            return 'home.index';
         }
 
         return 'profile.show';
@@ -356,6 +383,32 @@ class User extends Authenticatable
     public function avatarUrl(): ?string
     {
         return $this->avatar_path ? Storage::disk('public')->url($this->avatar_path) : null;
+    }
+
+    public function instagramUrl(): ?string
+    {
+        return InstagramHandleNormalizer::toProfileUrl($this->instagram_handle);
+    }
+
+    public function formattedAddress(): ?string
+    {
+        $parts = array_filter([
+            $this->address !== null ? trim($this->address) : null,
+            $this->sub_district !== null ? trim($this->sub_district) : null,
+            $this->district !== null ? trim($this->district) : null,
+        ], static fn (?string $part): bool => $part !== null && $part !== '');
+
+        return $parts !== [] ? implode(', ', $parts) : null;
+    }
+
+    public function googleMapsUrl(): ?string
+    {
+        $formatted = $this->formattedAddress();
+        if ($formatted === null) {
+            return null;
+        }
+
+        return 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($formatted);
     }
 
     public function effectiveJoinedAt(): CarbonInterface

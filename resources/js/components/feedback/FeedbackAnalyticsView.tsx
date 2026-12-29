@@ -7,10 +7,17 @@ import {
 import * as React from 'react';
 
 import { EmptyState } from '@/components/shared/EmptyState';
+import {
+    ActiveFilterChips,
+    type FilterChip,
+    FilterSheetModal,
+    FilterTriggerButton,
+} from '@/components/shared/FilterSheetModal';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PaginationBar } from '@/components/shared/PaginationBar';
 import { type ViewMode, ViewModeToggle } from '@/components/shared/ViewModeToggle';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import { getFcColor } from '@/lib/fc-colors';
@@ -107,10 +114,39 @@ export function FeedbackAnalyticsView({
 }: FeedbackAnalyticsViewProps): React.ReactElement {
     const [viewMode, setViewMode] = React.useState<ViewMode>('cards');
     const [searchInput, setSearchInput] = React.useState(filters?.search ?? '');
+    const [filterOpen, setFilterOpen] = React.useState(false);
+    const [draftMonth, setDraftMonth] = React.useState(filters?.month ?? 'all');
+    const [draftWilayah, setDraftWilayah] = React.useState(
+        scopeMode === 'wilayah'
+            ? (selectedWilayahId ?? filters?.wilayah_id ?? 'all')
+            : (filters?.wilayah_id ?? 'all'),
+    );
+    const [draftRayon, setDraftRayon] = React.useState(filters?.family_care_id ?? 'all');
+    const [draftWord, setDraftWord] = React.useState(filters?.word_understanding ?? 'all');
+    const [draftAtmosphere, setDraftAtmosphere] = React.useState(
+        filters?.atmosphere_feeling ?? 'all',
+    );
+    const [draftReviewStatus, setDraftReviewStatus] = React.useState(
+        filters?.review_status ?? 'all',
+    );
 
     React.useEffect(() => {
         setSearchInput(filters?.search ?? '');
     }, [filters?.search]);
+
+    const openFilterSheet = (): void => {
+        setDraftMonth(filters?.month ?? 'all');
+        setDraftWilayah(
+            scopeMode === 'wilayah'
+                ? (selectedWilayahId ?? filters?.wilayah_id ?? 'all')
+                : (filters?.wilayah_id ?? 'all'),
+        );
+        setDraftRayon(filters?.family_care_id ?? 'all');
+        setDraftWord(filters?.word_understanding ?? 'all');
+        setDraftAtmosphere(filters?.atmosphere_feeling ?? 'all');
+        setDraftReviewStatus(filters?.review_status ?? 'all');
+        setFilterOpen(true);
+    };
 
     const activeDimension = filters?.dimension ?? 'all';
     const totalCount = Math.max(kpis?.total_feedbacks ?? 0, 1);
@@ -181,10 +217,89 @@ export function FeedbackAnalyticsView({
         { key: 'prayer', label: `Prayer & Care (${kpis?.prayer_care_count ?? 0})` },
     ];
 
-    const hasActiveScopeFilter =
-        filters.month !== 'all' ||
-        (scopeMode === 'head' && filters.wilayah_id !== 'all') ||
-        filters.family_care_id !== 'all';
+    const filterChips = React.useMemo<FilterChip[]>(() => {
+        const chips: FilterChip[] = [];
+        if (filters.month !== 'all' && filters.month !== '') {
+            chips.push({
+                key: 'month',
+                label: `Bulan: ${filters.month}`,
+                onRemove: () => applyFilters({ month: 'all' }),
+            });
+        }
+        if (showWilayahFilter && scopeMode === 'head' && filters.wilayah_id !== 'all') {
+            const w = wilayahOptions.find((item) => item.id === filters.wilayah_id);
+            chips.push({
+                key: 'wilayah_id',
+                label: w ? `${w.code} · ${w.region ?? w.name}` : 'Wilayah terpilih',
+                onRemove: () => applyFilters({ wilayah_id: 'all', family_care_id: 'all' }),
+            });
+        }
+        if (filters.family_care_id !== 'all') {
+            const r = rayonOptions.find((item) => item.id === filters.family_care_id);
+            chips.push({
+                key: 'family_care_id',
+                label: r ? `${r.code} · ${r.name}` : 'Rayon terpilih',
+                onRemove: () => applyFilters({ family_care_id: 'all' }),
+            });
+        }
+        if (filters.word_understanding !== 'all') {
+            const o = wordOptions.find((item) => item.value === filters.word_understanding);
+            chips.push({
+                key: 'word_understanding',
+                label: `Firman: ${o?.label ?? filters.word_understanding}`,
+                onRemove: () => applyFilters({ word_understanding: 'all' }),
+            });
+        }
+        if (filters.atmosphere_feeling !== 'all') {
+            const o = atmosphereOptions.find((item) => item.value === filters.atmosphere_feeling);
+            chips.push({
+                key: 'atmosphere_feeling',
+                label: `Penerimaan: ${o?.label ?? filters.atmosphere_feeling}`,
+                onRemove: () => applyFilters({ atmosphere_feeling: 'all' }),
+            });
+        }
+        if (filters.review_status !== 'all') {
+            chips.push({
+                key: 'review_status',
+                label:
+                    filters.review_status === 'unreviewed' ? 'Belum Dibahas' : 'Sudah Dievaluasi',
+                onRemove: () => applyFilters({ review_status: 'all' }),
+            });
+        }
+        return chips;
+    }, [filters, showWilayahFilter, scopeMode, wilayahOptions, rayonOptions, wordOptions, atmosphereOptions]);
+
+    const resetAllFilters = (): void => {
+        setSearchInput('');
+        setFilterOpen(false);
+        applyFilters(
+            scopeMode === 'head'
+                ? {
+                      month: 'all',
+                      wilayah_id: 'all',
+                      family_care_id: 'all',
+                      word_understanding: 'all',
+                      atmosphere_feeling: 'all',
+                      review_status: 'all',
+                      search: '',
+                  }
+                : {
+                      month: 'all',
+                      family_care_id: 'all',
+                      word_understanding: 'all',
+                      atmosphere_feeling: 'all',
+                      review_status: 'all',
+                      search: '',
+                  },
+        );
+    };
+
+    const draftRayonOptions = React.useMemo(() => {
+        if (!showWilayahFilter || scopeMode !== 'head' || draftWilayah === 'all') {
+            return rayonOptions;
+        }
+        return rayonOptions.filter((r) => r.wilayah_id === draftWilayah);
+    }, [showWilayahFilter, scopeMode, draftWilayah, rayonOptions]);
 
     return (
         <AuthenticatedLayout contextLabel={contextLabel}>
@@ -198,89 +313,178 @@ export function FeedbackAnalyticsView({
                     actions={<ViewModeToggle value={viewMode} onChange={setViewMode} />}
                 />
 
-                {/* Scope Filters */}
-                <section className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
-                    <div className="flex w-full items-center gap-2 sm:w-auto">
-                        <input
-                            type="month"
-                            aria-label="Filter bulan feedback"
-                            value={filters.month === 'all' ? '' : filters.month}
-                            onChange={(e) =>
-                                applyFilters({ month: e.target.value ? e.target.value : 'all' })
-                            }
-                            className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-card px-3 font-mono text-base tabular-nums text-foreground sm:h-10 sm:flex-none sm:text-sm"
+                {/* Unified Search & Filter Sheet Trigger */}
+                <section className="space-y-2.5">
+                    <div className="flex items-center gap-2">
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                applyFilters({ search: searchInput });
+                            }}
+                            className="flex min-w-0 flex-1 gap-2"
+                        >
+                            <div className="relative flex-1">
+                                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <input
+                                    value={searchInput}
+                                    onChange={(e) => setSearchInput(e.target.value)}
+                                    placeholder="Cari teks, acara, atau rayon..."
+                                    className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                                />
+                            </div>
+                        </form>
+
+                        <FilterTriggerButton
+                            activeCount={filterChips.length}
+                            onClick={openFilterSheet}
+                            ariaLabel="Buka filter analitik feedback"
                         />
-                        {filters.month !== 'all' && (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => applyFilters({ month: 'all' })}
-                                className="h-11 shrink-0 rounded-lg text-xs text-muted-foreground sm:h-10"
-                            >
-                                <X className="h-4 w-4" />
-                                <span>Semua Periode</span>
-                            </Button>
-                        )}
+                    </div>
+
+                    <ActiveFilterChips chips={filterChips} onResetAll={resetAllFilters} />
+                </section>
+
+                <FilterSheetModal
+                    open={filterOpen}
+                    onOpenChange={setFilterOpen}
+                    title="Filter Analitik Feedback"
+                    description="Saring periode, cakupan wilayah atau rayon, dan kategori masukan anonim."
+                    onReset={resetAllFilters}
+                    onApply={() => {
+                        setFilterOpen(false);
+                        applyFilters({
+                            month: draftMonth === '' ? 'all' : draftMonth,
+                            wilayah_id: showWilayahFilter ? draftWilayah : undefined,
+                            family_care_id: draftRayon,
+                            word_understanding: draftWord,
+                            atmosphere_feeling: draftAtmosphere,
+                            review_status: draftReviewStatus,
+                        });
+                    }}
+                >
+                    <div className="space-y-1.5">
+                        <Label htmlFor="fa-filter-month">Periode Bulan</Label>
+                        <div className="flex items-center gap-2">
+                            <input
+                                id="fa-filter-month"
+                                type="month"
+                                value={draftMonth === 'all' ? '' : draftMonth}
+                                onChange={(e) =>
+                                    setDraftMonth(e.target.value ? e.target.value : 'all')
+                                }
+                                className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-card px-3 font-mono text-base tabular-nums text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                            />
+                            {draftMonth !== 'all' && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setDraftMonth('all')}
+                                    className="h-11 shrink-0 rounded-lg text-xs text-muted-foreground sm:h-10"
+                                >
+                                    <X className="h-4 w-4" />
+                                </Button>
+                            )}
+                        </div>
                     </div>
 
                     {showWilayahFilter && (
+                        <div className="space-y-1.5">
+                            <Label htmlFor="fa-filter-wilayah">Wilayah FC</Label>
+                            <select
+                                id="fa-filter-wilayah"
+                                value={draftWilayah}
+                                onChange={(e) => {
+                                    setDraftWilayah(e.target.value);
+                                    if (scopeMode === 'head') {
+                                        setDraftRayon('all');
+                                    }
+                                }}
+                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                            >
+                                {scopeMode === 'head' && (
+                                    <option value="all">
+                                        Semua Wilayah ({wilayahOptions.length})
+                                    </option>
+                                )}
+                                {wilayahOptions.map((w) => (
+                                    <option key={w.id} value={w.id}>
+                                        {w.code} — {w.region ?? w.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="fa-filter-rayon">Rayon FC</Label>
                         <select
-                            aria-label="Filter Wilayah"
-                            value={scopeMode === 'wilayah' ? (selectedWilayahId ?? filters.wilayah_id) : filters.wilayah_id}
-                            onChange={(e) => applyFilters({ wilayah_id: e.target.value })}
-                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                            id="fa-filter-rayon"
+                            value={draftRayon}
+                            onChange={(e) => setDraftRayon(e.target.value)}
+                            className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                         >
-                            {scopeMode === 'head' && (
-                                <option value="all">Semua Wilayah ({wilayahOptions.length})</option>
-                            )}
-                            {wilayahOptions.map((w) => (
-                                <option key={w.id} value={w.id}>
-                                    {w.code} — {w.region ?? w.name}
+                            <option value="all">
+                                Semua Rayon ({draftRayonOptions.length})
+                            </option>
+                            {draftRayonOptions.map((r) => (
+                                <option key={r.id} value={r.id}>
+                                    {r.code} — {r.name}
                                 </option>
                             ))}
                         </select>
-                    )}
+                    </div>
 
-                    <select
-                        aria-label="Filter Rayon"
-                        value={filters.family_care_id}
-                        onChange={(e) => applyFilters({ family_care_id: e.target.value })}
-                        className="h-11 w-full rounded-lg bg-secondary px-3 text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
-                    >
-                        <option value="all">Semua Rayon ({rayonOptions.length})</option>
-                        {rayonOptions.map((r) => (
-                            <option key={r.id} value={r.id}>
-                                {r.code} — {r.name}
-                            </option>
-                        ))}
-                    </select>
+                    <div className="grid grid-cols-1 gap-4 border-t border-border/70 pt-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="fa-filter-word">Firman</Label>
+                            <select
+                                id="fa-filter-word"
+                                value={draftWord}
+                                onChange={(e) => setDraftWord(e.target.value)}
+                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                            >
+                                <option value="all">Semua Firman</option>
+                                {wordOptions.map((o) => (
+                                    <option key={o.value} value={o.value}>
+                                        {o.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-                    {hasActiveScopeFilter && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() =>
-                                applyFilters(
-                                    scopeMode === 'head'
-                                        ? {
-                                              month: 'all',
-                                              wilayah_id: 'all',
-                                              family_care_id: 'all',
-                                          }
-                                        : {
-                                              month: 'all',
-                                              family_care_id: 'all',
-                                          },
-                                )
-                            }
-                            className="h-11 rounded-lg text-xs text-primary sm:h-10"
+                        <div className="space-y-1.5">
+                            <Label htmlFor="fa-filter-atmosphere">Penerimaan</Label>
+                            <select
+                                id="fa-filter-atmosphere"
+                                value={draftAtmosphere}
+                                onChange={(e) => setDraftAtmosphere(e.target.value)}
+                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                            >
+                                <option value="all">Semua Perasaan</option>
+                                {atmosphereOptions.map((o) => (
+                                    <option key={o.value} value={o.value}>
+                                        {o.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="fa-filter-status">Status Evaluasi</Label>
+                        <select
+                            id="fa-filter-status"
+                            value={draftReviewStatus}
+                            onChange={(e) => setDraftReviewStatus(e.target.value)}
+                            className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                         >
-                            Reset cakupan
-                        </Button>
-                    )}
-                </section>
+                            <option value="all">Semua Status</option>
+                            <option value="unreviewed">Belum Dibahas</option>
+                            <option value="reviewed">Sudah Dievaluasi</option>
+                        </select>
+                    </div>
+                </FilterSheetModal>
 
                 {/* Unboxed 5-Metric KPI Strip */}
                 <section className="grid grid-cols-2 gap-x-4 gap-y-5 border-y border-border/80 py-6 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-0 lg:gap-y-0 lg:divide-x lg:divide-border/80">
@@ -515,85 +719,6 @@ export function FeedbackAnalyticsView({
                                 {tab.label}
                             </button>
                         ))}
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
-                        <div className="lg:col-span-3">
-                            <select
-                                aria-label="Filter pemahaman firman"
-                                value={filters.word_understanding}
-                                onChange={(e) =>
-                                    applyFilters({ word_understanding: e.target.value })
-                                }
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
-                            >
-                                <option value="all">Semua Firman</option>
-                                {wordOptions.map((o) => (
-                                    <option key={o.value} value={o.value}>
-                                        {o.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="lg:col-span-3">
-                            <select
-                                aria-label="Filter penerimaan"
-                                value={filters.atmosphere_feeling}
-                                onChange={(e) =>
-                                    applyFilters({ atmosphere_feeling: e.target.value })
-                                }
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
-                            >
-                                <option value="all">Semua Perasaan</option>
-                                {atmosphereOptions.map((o) => (
-                                    <option key={o.value} value={o.value}>
-                                        {o.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="lg:col-span-2">
-                            <select
-                                aria-label="Filter status evaluasi"
-                                value={filters.review_status}
-                                onChange={(e) => applyFilters({ review_status: e.target.value })}
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
-                            >
-                                <option value="all">Semua Status</option>
-                                <option value="unreviewed">Belum Dibahas</option>
-                                <option value="reviewed">Sudah Dievaluasi</option>
-                            </select>
-                        </div>
-
-                        <div className="sm:col-span-2 lg:col-span-4">
-                            <form
-                                onSubmit={(e) => {
-                                    e.preventDefault();
-                                    applyFilters({ search: searchInput });
-                                }}
-                                className="flex gap-2"
-                            >
-                                <div className="relative flex-1">
-                                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                    <input
-                                        value={searchInput}
-                                        onChange={(e) => setSearchInput(e.target.value)}
-                                        placeholder="Cari teks, acara, atau rayon"
-                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
-                                    />
-                                </div>
-                                <Button
-                                    type="submit"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-11 rounded-lg text-muted-foreground sm:h-10"
-                                >
-                                    Cari
-                                </Button>
-                            </form>
-                        </div>
                     </div>
                 </div>
 

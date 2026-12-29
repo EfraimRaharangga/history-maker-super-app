@@ -12,7 +12,7 @@ declare global {
     const route: typeof routeFn;
 }
 
-const appName = import.meta.env.VITE_APP_NAME || 'History Maker';
+const appName = import.meta.env.VITE_APP_NAME || 'History Maker Super App';
 
 createInertiaApp({
     title: (title) => (title ? `${title} — ${appName}` : appName),

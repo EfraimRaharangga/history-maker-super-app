@@ -136,10 +136,10 @@ it('limits Home carousel to max 4 currently active scheduled banners ordered by 
     }
 
     $this->actingAs($member)
-        ->get(route('events.index'))
+        ->get(route('home.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Events/Index')
+            ->component('Home/Index')
             ->has('banners', 4)
             ->where('banners.0.title', 'Banner 1')
             ->where('banners.1.title', 'Banner 2')

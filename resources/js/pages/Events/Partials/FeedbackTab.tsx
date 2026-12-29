@@ -74,7 +74,7 @@ export function FeedbackTab({
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 text-xs font-medium text-foreground">
                         <KeyRound className="h-4 w-4 text-primary" />
-                        <span>Portal Feedback Anonim (PIN 4-Digit · 24 Jam)</span>
+                        <span>Portal Feedback Anonim</span>
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                         <span
@@ -202,7 +202,7 @@ export function FeedbackTab({
             {feedbackData.items.length === 0 ? (
                 <EmptyState
                     title="Belum ada masukan anonim"
-                    description="Bagikan PIN 4-digit di atas kepada peserta pertemuan agar masukan mereka tercatat di sini."
+                    description="Bagikan PIN di atas kepada peserta pertemuan agar masukan mereka tercatat di sini."
                 />
             ) : (
                 <div className="divide-y divide-border/70">

@@ -73,19 +73,19 @@ it('allows login via normalized phone number or member code and redirects to eac
     ]);
     $leaderRayon->assignRole(AppRole::LeaderRayonFc->value);
 
-    // Head -> /events (Home)
+    // Head -> /home
     $this->post(route('login.store'), ['identifier' => 'hm-head-01', 'password' => 'secret123'])
-        ->assertRedirect(route('events.index'));
+        ->assertRedirect(route('home.index'));
     $this->post(route('logout'))->assertRedirect(route('login'));
 
-    // Leader Wilayah -> /events (Home)
+    // Leader Wilayah -> /home
     $this->post(route('login.store'), ['identifier' => '+62 812 1000 0001', 'password' => 'secret123'])
-        ->assertRedirect(route('events.index'));
+        ->assertRedirect(route('home.index'));
     $this->post(route('logout'))->assertRedirect(route('login'));
 
-    // Leader Rayon -> /events (Home)
+    // Leader Rayon -> /home
     $this->post(route('login.store'), ['identifier' => 'hm-lr-01', 'password' => 'secret123'])
-        ->assertRedirect(route('events.index'));
+        ->assertRedirect(route('home.index'));
     $this->assertAuthenticatedAs($leaderRayon);
 });
 

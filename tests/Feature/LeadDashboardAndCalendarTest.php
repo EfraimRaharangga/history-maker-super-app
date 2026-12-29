@@ -164,14 +164,14 @@ it('serves unified dynamic calendar on /events for Head, Leader Wilayah, and Lea
         ->assertForbidden();
 
     $this->actingAs($member1)
-        ->get(route('events.all'))
+        ->get(route('events.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Events/All')
+            ->component('Events/Index')
             ->where('viewerScope', 'member')
             ->where('canManageEvents', false)
-            ->has('upcomingEvents', 1)
-            ->where('upcomingEvents.0.id', $pub1->id)
+            ->has('events', 1)
+            ->where('events.0.id', $pub1->id)
         );
 
     // 3. Leader Wilayah 1: own Wilayah Published/Done only (no Draft, no Wilayah 2), birthdays only when filtering 1 Rayon
@@ -203,25 +203,25 @@ it('serves unified dynamic calendar on /events for Head, Leader Wilayah, and Lea
     $this->actingAs($leaderWil1)->get(route('events.show', $draft1))->assertForbidden();
     $this->actingAs($leaderWil1)->get(route('events.show', $pub2))->assertNotFound();
 
-    // 4. Head Depart FC: sees all Wilayahs' Published/Done events on /calendar AND inline on /events Home
+    // 4. Head Depart FC: sees all Wilayahs' Published/Done events on /calendar AND inline on /home
     $this->actingAs($head)
-        ->get(route('events.index', ['calendar_month' => '2026-02']))
+        ->get(route('home.index', ['calendar_month' => '2026-02']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Events/Index')
+            ->component('Home/Index')
             ->where('viewerScope', 'head')
             ->where('showHomeCalendar', true)
             ->where('canShowBirthdays', false)
             ->has('calendarEvents', 3)
         );
 
-    // Head filters by Wilayah 2 on /events/all -> only Rayon 2A
+    // Head filters by Wilayah 2 on /events -> only Rayon 2A
     $this->actingAs($head)
-        ->get(route('events.all', ['wilayah_id' => $wil2->id]))
+        ->get(route('events.index', ['wilayah_id' => $wil2->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->has('upcomingEvents', 1)
-            ->where('upcomingEvents.0.id', $pub2->id)
+            ->has('events', 1)
+            ->where('events.0.id', $pub2->id)
         );
 
     $this->actingAs($head)->get(route('events.show', $pub2))->assertOk()

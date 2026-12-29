@@ -336,6 +336,7 @@ export interface EventSummaryItem {
     is_pin_active: boolean;
     feedback_pin: string | null;
     can_manage_event: boolean;
+    my_rsvp_response?: EventRsvpResponseValue | null;
 }
 
 export interface EventPhotoItem {
@@ -460,7 +461,15 @@ export interface MemberDirectoryItem {
     member_code: string;
     name: string;
     phone: string | null;
+    whatsapp_url?: string | null;
     email: string | null;
+    instagram_handle: string | null;
+    instagram_url: string | null;
+    district: string | null;
+    sub_district: string | null;
+    address: string | null;
+    formatted_address: string | null;
+    google_maps_url: string | null;
     birth_date: string | null;
     birth_date_formatted: string | null;
     joined_at: string | null;

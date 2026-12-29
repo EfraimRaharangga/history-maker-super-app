@@ -1,7 +1,11 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
+    AtSign,
+    ExternalLink,
     KeyRound,
     Link2,
+    MapPin,
+    MessageCircle,
     Pencil,
     Search,
     Trash2,
@@ -11,8 +15,15 @@ import * as React from 'react';
 
 import InputError from '@/components/input-error';
 import { AccountLinkShareModal } from '@/components/shared/AccountLinkShareModal';
+import { AreaCombobox } from '@/components/shared/AreaCombobox';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
+import {
+    ActiveFilterChips,
+    type FilterChip,
+    FilterSheetModal,
+    FilterTriggerButton,
+} from '@/components/shared/FilterSheetModal';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PaginationBar } from '@/components/shared/PaginationBar';
 import { Button } from '@/components/ui/button';
@@ -27,6 +38,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    DISTRICT_NAMES,
+    getSubDistrictSuggestions,
+    isKnownDistrict,
+} from '@/data/semarang-areas';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import type {
     ActivationInvitePayload,
@@ -100,8 +116,13 @@ export default function MembersIndex({
     }, [manageableRoles]);
 
     const [searchInput, setSearchInput] = React.useState(filters?.search ?? '');
+    const [filterOpen, setFilterOpen] = React.useState(false);
+    const [draftWilayah, setDraftWilayah] = React.useState(filters?.wilayah_id ?? 'all');
+    const [draftRayon, setDraftRayon] = React.useState(filters?.family_care_id ?? 'all');
+    const [draftStatus, setDraftStatus] = React.useState(filters?.status ?? 'all');
     const [formOpen, setFormOpen] = React.useState(false);
     const [editing, setEditing] = React.useState<MemberDirectoryItem | null>(null);
+    const [detailTarget, setDetailTarget] = React.useState<MemberDirectoryItem | null>(null);
     const [resetTarget, setResetTarget] = React.useState<MemberDirectoryItem | null>(null);
     const [deleteTarget, setDeleteTarget] = React.useState<MemberDirectoryItem | null>(null);
     const [inviteModal, setInviteModal] = React.useState<ActivationInvitePayload | null>(null);
@@ -122,12 +143,21 @@ export default function MembersIndex({
         member_code: '',
         phone: '',
         email: '',
+        instagram_handle: '',
+        district: '',
+        sub_district: '',
+        address: '',
         birth_date: '',
         joined_at: todayIso,
         has_served_as_rayon_leader: false,
         also_leader_rayon_fc: false,
         is_active: true,
     });
+
+    const subDistrictSuggestions = React.useMemo(
+        () => getSubDistrictSuggestions(form.data.district),
+        [form.data.district],
+    );
 
     const isParticipantRole = form.data.role === 'participant';
     const isLeaderWilayahRole = form.data.role === 'leader_wilayah_fc';
@@ -137,6 +167,69 @@ export default function MembersIndex({
         if (!filters?.wilayah_id || filters.wilayah_id === 'all') return rayonOptions;
         return rayonOptions.filter((r) => r.wilayah_id === filters.wilayah_id);
     }, [scopeLevel, rayonOptions, filters?.wilayah_id]);
+
+    const availableRayonsForDraft = React.useMemo(() => {
+        if (scopeLevel !== 'head') return rayonOptions;
+        if (!draftWilayah || draftWilayah === 'all') return rayonOptions;
+        return rayonOptions.filter((r) => r.wilayah_id === draftWilayah);
+    }, [scopeLevel, rayonOptions, draftWilayah]);
+
+    const openFilterSheet = (): void => {
+        setDraftWilayah(filters?.wilayah_id ?? 'all');
+        setDraftRayon(filters?.family_care_id ?? 'all');
+        setDraftStatus(filters?.status ?? 'all');
+        setFilterOpen(true);
+    };
+
+    const statusLabels: Record<string, string> = {
+        active: 'Aktif',
+        pending_activation: 'Menunggu aktivasi',
+        inactive: 'Nonaktif',
+        whitelisted: 'Punya Akses Login',
+    };
+
+    const filterChips = React.useMemo<FilterChip[]>(() => {
+        const chips: FilterChip[] = [];
+        if (scopeLevel === 'head' && filters?.wilayah_id && filters.wilayah_id !== 'all') {
+            const w = wilayahOptions.find((item) => item.id === filters.wilayah_id);
+            chips.push({
+                key: 'wilayah_id',
+                label: w ? `${w.code} · ${w.name}` : 'Wilayah terpilih',
+                onRemove: () => applyFilters({ wilayah_id: 'all', family_care_id: 'all' }),
+            });
+        }
+        if (
+            (scopeLevel === 'head' || scopeLevel === 'wilayah') &&
+            filters?.family_care_id &&
+            filters.family_care_id !== 'all'
+        ) {
+            const r = rayonOptions.find((item) => item.id === filters.family_care_id);
+            chips.push({
+                key: 'family_care_id',
+                label: r ? `${r.code} · ${r.name}` : 'Rayon terpilih',
+                onRemove: () => applyFilters({ family_care_id: 'all' }),
+            });
+        }
+        if (filters?.status && filters.status !== 'all') {
+            chips.push({
+                key: 'status',
+                label: statusLabels[filters.status] ?? filters.status,
+                onRemove: () => applyFilters({ status: 'all' }),
+            });
+        }
+        return chips;
+    }, [scopeLevel, filters, wilayahOptions, rayonOptions]);
+
+    const resetMemberFilters = (): void => {
+        setSearchInput('');
+        setFilterOpen(false);
+        applyFilters({
+            wilayah_id: 'all',
+            family_care_id: 'all',
+            status: 'all',
+            search: '',
+        });
+    };
 
     const availableRayonsForForm = React.useMemo(() => {
         if (scopeLevel !== 'head') return rayonOptions;
@@ -154,6 +247,10 @@ export default function MembersIndex({
             member_code: '',
             phone: '',
             email: '',
+            instagram_handle: '',
+            district: '',
+            sub_district: '',
+            address: '',
             birth_date: '',
             joined_at: todayIso,
             has_served_as_rayon_leader: false,
@@ -178,6 +275,10 @@ export default function MembersIndex({
             member_code: item.member_code,
             phone: item.phone ?? '',
             email: item.email ?? '',
+            instagram_handle: item.instagram_handle ?? '',
+            district: item.district ?? '',
+            sub_district: item.sub_district ?? '',
+            address: item.address ?? '',
             birth_date: item.birth_date ?? '',
             joined_at: item.joined_at ?? todayIso,
             has_served_as_rayon_leader: item.has_served_as_rayon_leader,
@@ -200,6 +301,10 @@ export default function MembersIndex({
                     member_code: data.member_code,
                     phone: data.phone,
                     email: data.email,
+                    instagram_handle: data.instagram_handle,
+                    district: data.district,
+                    sub_district: data.sub_district,
+                    address: data.address,
                     birth_date: data.birth_date,
                     joined_at: data.joined_at,
                     is_active: data.is_active,
@@ -423,83 +528,111 @@ export default function MembersIndex({
                         })}
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
-                        {scopeLevel === 'head' && (
-                            <select
-                                aria-label="Filter wilayah"
-                                value={filters?.wilayah_id ?? 'all'}
-                                onChange={(e) =>
-                                    applyFilters({
-                                        wilayah_id: e.target.value,
-                                        family_care_id: 'all',
-                                    })
-                                }
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
+                    <div className="space-y-2.5">
+                        <div className="flex items-center gap-2">
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    applyFilters({ search: searchInput });
+                                }}
+                                className="flex min-w-0 flex-1 items-center gap-2"
                             >
-                                <option value="all">Semua Wilayah</option>
-                                {wilayahOptions.map((w) => (
-                                    <option key={w.id} value={w.id}>
-                                        {w.code} — {w.name}
-                                    </option>
-                                ))}
-                            </select>
+                                <div className="relative flex-1">
+                                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                    <input
+                                        value={searchInput}
+                                        onChange={(e) => setSearchInput(e.target.value)}
+                                        placeholder="Cari nama, HP, atau ID"
+                                        className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:bg-[#EFE4D6]/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                                    />
+                                </div>
+                            </form>
+
+                            <FilterTriggerButton
+                                activeCount={filterChips.length}
+                                onClick={openFilterSheet}
+                                ariaLabel="Buka filter anggota"
+                            />
+                        </div>
+
+                        <ActiveFilterChips chips={filterChips} onResetAll={resetMemberFilters} />
+                    </div>
+
+                    <FilterSheetModal
+                        open={filterOpen}
+                        onOpenChange={setFilterOpen}
+                        title="Filter Anggota"
+                        description="Saring direktori anggota berdasarkan cakupan atau status akun."
+                        onReset={resetMemberFilters}
+                        onApply={() => {
+                            setFilterOpen(false);
+                            applyFilters({
+                                wilayah_id: scopeLevel === 'head' ? draftWilayah : undefined,
+                                family_care_id:
+                                    scopeLevel === 'head' || scopeLevel === 'wilayah'
+                                        ? draftRayon
+                                        : undefined,
+                                status: draftStatus,
+                            });
+                        }}
+                    >
+                        {scopeLevel === 'head' && (
+                            <div className="space-y-1.5">
+                                <Label htmlFor="m-filter-wilayah">Wilayah FC</Label>
+                                <select
+                                    id="m-filter-wilayah"
+                                    value={draftWilayah}
+                                    onChange={(e) => {
+                                        setDraftWilayah(e.target.value);
+                                        setDraftRayon('all');
+                                    }}
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                                >
+                                    <option value="all">Semua Wilayah</option>
+                                    {wilayahOptions.map((w) => (
+                                        <option key={w.id} value={w.id}>
+                                            {w.code} — {w.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         )}
 
                         {(scopeLevel === 'head' || scopeLevel === 'wilayah') && (
-                            <select
-                                aria-label="Filter rayon"
-                                value={filters?.family_care_id ?? 'all'}
-                                onChange={(e) => applyFilters({ family_care_id: e.target.value })}
-                                className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
-                            >
-                                <option value="all">Semua Rayon</option>
-                                {availableRayonsForFilter.map((r) => (
-                                    <option key={r.id} value={r.id}>
-                                        {r.code} — {r.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="m-filter-rayon">Rayon FC</Label>
+                                <select
+                                    id="m-filter-rayon"
+                                    value={draftRayon}
+                                    onChange={(e) => setDraftRayon(e.target.value)}
+                                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
+                                >
+                                    <option value="all">Semua Rayon</option>
+                                    {availableRayonsForDraft.map((r) => (
+                                        <option key={r.id} value={r.id}>
+                                            {r.code} — {r.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         )}
 
-                        <select
-                            aria-label="Filter status"
-                            value={filters?.status ?? 'all'}
-                            onChange={(e) => applyFilters({ status: e.target.value })}
-                            className="h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:w-auto sm:text-sm"
-                        >
-                            <option value="all">Semua Status</option>
-                            <option value="active">Aktif</option>
-                            <option value="pending_activation">Menunggu aktivasi</option>
-                            <option value="inactive">Nonaktif</option>
-                            <option value="whitelisted">Punya Akses Login</option>
-                        </select>
-
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                applyFilters({ search: searchInput });
-                            }}
-                            className="flex w-full items-center gap-2 sm:max-w-xs sm:flex-1"
-                        >
-                            <div className="relative flex-1">
-                                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                <input
-                                    value={searchInput}
-                                    onChange={(e) => setSearchInput(e.target.value)}
-                                    placeholder="Cari nama, HP, atau ID"
-                                    className="h-11 w-full rounded-lg bg-secondary pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:bg-[#EFE4D6]/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
-                                />
-                            </div>
-                            <Button
-                                type="submit"
-                                variant="ghost"
-                                size="sm"
-                                className="h-11 rounded-lg text-muted-foreground sm:h-10"
+                        <div className="space-y-1.5">
+                            <Label htmlFor="m-filter-status">Status Akun</Label>
+                            <select
+                                id="m-filter-status"
+                                value={draftStatus}
+                                onChange={(e) => setDraftStatus(e.target.value)}
+                                className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:text-sm"
                             >
-                                Cari
-                            </Button>
-                        </form>
-                    </div>
+                                <option value="all">Semua Status</option>
+                                <option value="active">Aktif</option>
+                                <option value="pending_activation">Menunggu aktivasi</option>
+                                <option value="inactive">Nonaktif</option>
+                                <option value="whitelisted">Punya Akses Login</option>
+                            </select>
+                        </div>
+                    </FilterSheetModal>
                 </div>
 
                 {/* Members Responsive List (Mobile) + Editorial Table (Desktop) */}
@@ -522,9 +655,13 @@ export default function MembersIndex({
                                 <article key={m.id} className="space-y-3 py-4">
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="min-w-0">
-                                            <h3 className="truncate text-sm font-semibold text-ink">
+                                            <button
+                                                type="button"
+                                                onClick={() => setDetailTarget(m)}
+                                                className="block max-w-full truncate rounded-sm text-left text-sm font-semibold text-ink underline-offset-2 hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            >
                                                 {m.name}
-                                            </h3>
+                                            </button>
                                             <p className="font-mono text-xs tabular-nums text-muted-foreground">
                                                 {m.member_code}
                                             </p>
@@ -668,7 +805,13 @@ export default function MembersIndex({
                                     {members.map((m) => (
                                         <tr key={m.id} className="transition-colors duration-150 hover:bg-secondary/60">
                                             <td className="py-3.5 pr-4">
-                                                <div className="font-medium text-ink">{m.name}</div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setDetailTarget(m)}
+                                                    className="block rounded-sm text-left font-medium text-ink underline-offset-2 hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                >
+                                                    {m.name}
+                                                </button>
                                                 <div className="font-mono text-xs tabular-nums text-muted-foreground">
                                                     {m.member_code}
                                                 </div>
@@ -1022,6 +1165,88 @@ export default function MembersIndex({
                                         <InputError message={form.errors.email} />
                                     </div>
                                 </div>
+
+                                <div className="space-y-3 border-t border-border/70 pt-4">
+                                    <p className="text-xs font-medium text-muted-foreground">
+                                        Instagram &amp; Alamat Domisili (Opsional)
+                                    </p>
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="m-instagram">Instagram</Label>
+                                        <Input
+                                            id="m-instagram"
+                                            value={form.data.instagram_handle}
+                                            onChange={(e) =>
+                                                form.setData('instagram_handle', e.target.value)
+                                            }
+                                            placeholder="@username atau https://instagram.com/..."
+                                            className="text-base sm:text-sm"
+                                        />
+                                        <InputError message={form.errors.instagram_handle} />
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="m-district">Kecamatan</Label>
+                                            <AreaCombobox
+                                                id="m-district"
+                                                value={form.data.district}
+                                                options={DISTRICT_NAMES}
+                                                placeholder="Pilih kecamatan"
+                                                searchPlaceholder="Cari kecamatan..."
+                                                onChange={(nextDistrict) => {
+                                                    const nextOptions =
+                                                        getSubDistrictSuggestions(nextDistrict);
+                                                    const keepSub =
+                                                        !isKnownDistrict(nextDistrict) ||
+                                                        nextOptions.some(
+                                                            (opt) =>
+                                                                opt.toLowerCase() ===
+                                                                form.data.sub_district.toLowerCase(),
+                                                        );
+                                                    form.setData((prev) => ({
+                                                        ...prev,
+                                                        district: nextDistrict,
+                                                        sub_district: keepSub
+                                                            ? prev.sub_district
+                                                            : '',
+                                                    }));
+                                                }}
+                                            />
+                                            <InputError message={form.errors.district} />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="m-sub-district">
+                                                Kelurahan / Desa
+                                            </Label>
+                                            <AreaCombobox
+                                                id="m-sub-district"
+                                                value={form.data.sub_district}
+                                                options={subDistrictSuggestions}
+                                                placeholder="Pilih kelurahan / desa"
+                                                searchPlaceholder="Cari kelurahan / desa..."
+                                                onChange={(nextSub) =>
+                                                    form.setData('sub_district', nextSub)
+                                                }
+                                            />
+                                            <InputError message={form.errors.sub_district} />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="m-address">
+                                            Alamat Lengkap &amp; Patokan
+                                        </Label>
+                                        <textarea
+                                            id="m-address"
+                                            rows={3}
+                                            value={form.data.address}
+                                            onChange={(e) =>
+                                                form.setData('address', e.target.value)
+                                            }
+                                            placeholder="Contoh: Jl. Pandanaran No. 12, dekat minimarket"
+                                            className="flex w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:text-sm"
+                                        />
+                                        <InputError message={form.errors.address} />
+                                    </div>
+                                </div>
                             </>
                         )}
 
@@ -1097,6 +1322,176 @@ export default function MembersIndex({
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Member Detail Modal */}
+            <Dialog
+                open={detailTarget !== null}
+                onOpenChange={(open) => !open && setDetailTarget(null)}
+            >
+                <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+                    {detailTarget && (
+                        <>
+                            <DialogHeader className="text-left">
+                                <DialogTitle className="flex flex-wrap items-center gap-2 text-ink">
+                                    <span>{detailTarget.name}</span>
+                                </DialogTitle>
+                                <DialogDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tabular-nums">
+                                    <span>{detailTarget.member_code}</span>
+                                    <span className="inline-flex items-center gap-1.5 font-sans text-muted-foreground">
+                                        <span
+                                            className={`h-1.5 w-1.5 rounded-full ${
+                                                !detailTarget.is_active
+                                                    ? 'bg-rose-500'
+                                                    : detailTarget.is_pending_activation
+                                                      ? 'bg-amber-500'
+                                                      : 'bg-emerald-500'
+                                            }`}
+                                        />
+                                        <span>
+                                            {!detailTarget.is_active
+                                                ? 'Nonaktif'
+                                                : detailTarget.is_pending_activation
+                                                  ? 'Menunggu aktivasi'
+                                                  : 'Aktif'}
+                                        </span>
+                                    </span>
+                                </DialogDescription>
+                            </DialogHeader>
+
+                            <div className="divide-y divide-border/70 border-y border-border/70 text-sm">
+                                <div className="py-3">
+                                    <p className="text-xs text-muted-foreground">Peran &amp; Penempatan</p>
+                                    <p className="mt-1 font-medium text-ink">
+                                        {detailTarget.roles.map((r) => r.label).join(' · ')}
+                                    </p>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                        {detailTarget.family_care_name ?? 'Belum ditempatkan di Rayon'}
+                                        {detailTarget.wilayah_name
+                                            ? ` · ${detailTarget.wilayah_name}`
+                                            : ''}
+                                    </p>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-3 py-3">
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-muted-foreground">No. HP / WA</p>
+                                        <p className="mt-1 font-mono text-sm tabular-nums text-foreground">
+                                            {detailTarget.phone ?? 'Belum diisi'}
+                                        </p>
+                                    </div>
+                                    {detailTarget.whatsapp_url && (
+                                        <a
+                                            href={detailTarget.whatsapp_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink hover:bg-[#EFE4D6] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+                                        >
+                                            <MessageCircle className="h-4 w-4 text-primary" />
+                                            <span>Chat WA</span>
+                                        </a>
+                                    )}
+                                </div>
+
+                                <div className="flex items-center justify-between gap-3 py-3">
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-muted-foreground">Instagram</p>
+                                        {detailTarget.instagram_handle &&
+                                        detailTarget.instagram_url ? (
+                                            <a
+                                                href={detailTarget.instagram_url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="mt-1 inline-flex items-center gap-1.5 rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            >
+                                                <AtSign className="h-4 w-4 shrink-0" />
+                                                <span className="truncate">
+                                                    {detailTarget.instagram_handle}
+                                                </span>
+                                                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                                            </a>
+                                        ) : (
+                                            <p className="mt-1 text-sm text-muted-foreground">
+                                                Belum diisi
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2.5 py-3">
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">
+                                            Alamat Domisili
+                                        </p>
+                                        <p className="mt-1 text-sm leading-relaxed text-foreground">
+                                            {detailTarget.formatted_address ?? 'Belum diisi'}
+                                        </p>
+                                    </div>
+                                    {detailTarget.google_maps_url && (
+                                        <a
+                                            href={detailTarget.google_maps_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-secondary px-3 text-xs font-medium text-ink hover:bg-[#EFE4D6] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+                                        >
+                                            <MapPin className="h-4 w-4 text-primary" />
+                                            <span>Cari di Maps</span>
+                                            <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                                        </a>
+                                    )}
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 py-3 sm:grid-cols-2">
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Email</p>
+                                        <p className="mt-1 truncate text-sm text-foreground">
+                                            {detailTarget.email ?? '-'}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">
+                                            Tanggal Lahir
+                                        </p>
+                                        <p className="mt-1 text-sm tabular-nums text-foreground">
+                                            {detailTarget.birth_date_formatted ?? '-'}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">
+                                            Tanggal Bergabung
+                                        </p>
+                                        <p className="mt-1 text-sm tabular-nums text-foreground">
+                                            {detailTarget.joined_at_formatted}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <DialogFooter>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setDetailTarget(null)}
+                                >
+                                    Tutup
+                                </Button>
+                                {detailTarget.can_edit && (
+                                    <Button
+                                        type="button"
+                                        onClick={() => {
+                                            const target = detailTarget;
+                                            setDetailTarget(null);
+                                            openEdit(target);
+                                        }}
+                                    >
+                                        <Pencil className="h-4 w-4" />
+                                        <span>Edit Anggota</span>
+                                    </Button>
+                                )}
+                            </DialogFooter>
+                        </>
+                    )}
                 </DialogContent>
             </Dialog>
 
