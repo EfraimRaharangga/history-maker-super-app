@@ -136,17 +136,27 @@ it('allows authorized leaders to edit and inspect instagram and address on /memb
         'location' => 'Semarang',
     ]);
 
-    // Leader updates member with optional instagram and address
+    // Owner updates own instagram and address via /profile
+    $this->actingAs($member)
+        ->patch(route('profile.update-info'), [
+            'instagram_handle' => '@Anggota.FC',
+            'district' => 'Pedurungan',
+            'sub_district' => 'Tlogosari Kulon',
+            'address' => 'Jl. Satrio Wibowo No. 5',
+        ])
+        ->assertRedirect();
+
+    // Leader cannot overwrite personal instagram and address via /members/{member}
     $this->actingAs($leader)
         ->patch(route('members.update', $member->id), [
             'name' => 'Anggota Rahasia',
             'role' => AppRole::MemberFc->value,
             'phone' => '081234567890',
             'is_active' => true,
-            'instagram_handle' => '@Anggota.FC',
-            'district' => 'Pedurungan',
-            'sub_district' => 'Tlogosari Kulon',
-            'address' => 'Jl. Satrio Wibowo No. 5',
+            'instagram_handle' => '@Should.Be.Ignored',
+            'district' => 'Banyumanik',
+            'sub_district' => 'Ngesrep',
+            'address' => 'Jl. Diabaikan No. 99',
         ])
         ->assertRedirect();
 

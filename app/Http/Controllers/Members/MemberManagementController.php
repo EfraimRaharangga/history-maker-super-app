@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -347,7 +348,6 @@ class MemberManagementController extends Controller
         $request->merge([
             'phone' => PhoneNormalizer::normalize($request->input('phone')),
             'member_code' => MemberCodeGenerator::normalize($request->input('member_code')),
-            'email' => $request->filled('email') ? strtolower(trim((string) $request->input('email'))) : null,
         ]);
 
         $allowedRoles = match ($level) {
@@ -503,7 +503,6 @@ class MemberManagementController extends Controller
         $request->merge([
             'phone' => PhoneNormalizer::normalize($request->input('phone')),
             'member_code' => MemberCodeGenerator::normalize($request->input('member_code')),
-            'email' => $request->filled('email') ? strtolower(trim((string) $request->input('email'))) : null,
         ]);
 
         $allowedRoles = match ($level) {
@@ -531,25 +530,7 @@ class MemberManagementController extends Controller
             'family_care_id' => [$requiresRayon ? 'required' : 'nullable', 'uuid', 'exists:family_cares,id'],
             'member_code' => ['nullable', 'string', 'max:32', Rule::unique('users', 'member_code')->ignore($member->id)],
             'phone' => [$isParticipant ? 'nullable' : 'required', 'string', 'max:24', Rule::unique('users', 'phone')->ignore($member->id)],
-            'email' => ['nullable', 'email', 'max:160', Rule::unique('users', 'email')->ignore($member->id)],
-            'instagram_handle' => [
-                'sometimes',
-                'nullable',
-                'string',
-                'max:120',
-                static function (string $attribute, mixed $value, \Closure $fail): void {
-                    $normalized = InstagramHandleNormalizer::normalize(is_string($value) ? $value : null);
-                    if ($normalized !== null && ! InstagramHandleNormalizer::isValid($normalized)) {
-                        $fail('Username Instagram hanya boleh berisi huruf, angka, titik (.), atau garis bawah (_), maksimal 30 karakter.');
-                    }
-                },
-            ],
-            'district' => ['sometimes', 'nullable', 'string', 'max:80'],
-            'sub_district' => ['sometimes', 'nullable', 'string', 'max:80'],
-            'address' => ['sometimes', 'nullable', 'string', 'max:500'],
-            'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
             'joined_at' => ['nullable', 'date'],
-            'password' => ['nullable', Password::min(8)],
             'has_served_as_rayon_leader' => ['nullable', 'boolean'],
             'also_leader_rayon_fc' => ['nullable', 'boolean'],
             'is_fu_team' => ['nullable', 'boolean'],
@@ -638,12 +619,6 @@ class MemberManagementController extends Controller
             'member_code' => $validated['member_code'] ?: $member->member_code,
             'name' => trim((string) $validated['name']),
             'phone' => $validated['phone'] ?? null,
-            'email' => $validated['email'] ?? null,
-            'instagram_handle' => InstagramHandleNormalizer::normalize($validated['instagram_handle'] ?? null),
-            'district' => isset($validated['district']) && trim((string) $validated['district']) !== '' ? trim((string) $validated['district']) : null,
-            'sub_district' => isset($validated['sub_district']) && trim((string) $validated['sub_district']) !== '' ? trim((string) $validated['sub_district']) : null,
-            'address' => isset($validated['address']) && trim((string) $validated['address']) !== '' ? trim((string) $validated['address']) : null,
-            'birth_date' => ! empty($validated['birth_date']) ? $validated['birth_date'] : null,
             'joined_at' => ! empty($validated['joined_at']) ? $validated['joined_at'] : $member->joined_at,
             'has_served_as_rayon_leader' => $willHaveServedColumn,
             'is_whitelisted' => ! $isParticipant,
@@ -652,23 +627,6 @@ class MemberManagementController extends Controller
 
         if (! $isParticipant && $roleValue !== AppRole::FuTeam->value && $member->became_member_at === null) {
             $payload['became_member_at'] = now()->toDateString();
-        }
-
-        if (array_key_exists('instagram_handle', $validated)) {
-            $payload['instagram_handle'] = InstagramHandleNormalizer::normalize(
-                is_string($validated['instagram_handle']) ? $validated['instagram_handle'] : null
-            );
-        }
-        foreach (['district', 'sub_district', 'address'] as $addrCol) {
-            if (array_key_exists($addrCol, $validated)) {
-                $cleanVal = is_string($validated[$addrCol]) ? trim($validated[$addrCol]) : '';
-                $payload[$addrCol] = $cleanVal === '' ? null : $cleanVal;
-            }
-        }
-
-        if (! empty($validated['password'])) {
-            $payload['password'] = Hash::make((string) $validated['password']);
-            $payload['remember_token'] = Str::random(60);
         }
 
         $wasWhitelisted = (bool) $member->is_whitelisted;
@@ -681,7 +639,7 @@ class MemberManagementController extends Controller
             && $member->is_active
             && ($wasPending || $previousRole !== $roleValue);
 
-        if ($isParticipant || ! $member->is_active || ! empty($validated['password'])) {
+        if ($isParticipant || ! $member->is_active) {
             AccountInvitation::query()
                 ->where('user_id', $member->id)
                 ->whereNull('used_at')
@@ -716,6 +674,79 @@ class MemberManagementController extends Controller
 
         if ($shouldIssueInvite) {
             $redirect->with('activation_invite', $invitationAction->execute($member->fresh(['roles', 'wilayah', 'familyCare']) ?? $member, $actor));
+        }
+
+        return $redirect;
+    }
+
+    public function promote(
+        Request $request,
+        User $member,
+        CreateAccountInvitationAction $invitationAction
+    ): RedirectResponse {
+        $actor = $request->user();
+        abort_unless($actor !== null && $actor->canAccessMembersDirectory(), 403);
+        abort_unless($this->canActorMutateTarget($actor, $member), 403, 'Anda tidak memiliki izin mempromosikan akun ini.');
+
+        $member->loadMissing(['roles', 'wilayah', 'familyCare']);
+        abort_unless(
+            $member->fcTierRole() === AppRole::Participant,
+            403,
+            'Hanya akun dengan peran Participant yang dapat dipromosikan melalui aksi ini.'
+        );
+
+        if ($member->family_care_id === null) {
+            throw ValidationException::withMessages([
+                'family_care_id' => 'Pilih Rayon FC terlebih dahulu melalui menu Edit Anggota sebelum mempromosikan ke Member FC.',
+            ]);
+        }
+
+        $normalizedInput = PhoneNormalizer::normalize($request->input('phone'));
+        $effectivePhone = $normalizedInput ?? $member->phone;
+        $request->merge(['phone' => $effectivePhone]);
+
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'max:24', Rule::unique('users', 'phone')->ignore($member->id)],
+        ], [
+            'phone.required' => 'Nomor WhatsApp wajib diisi untuk menjadi Member FC.',
+            'phone.unique' => 'Nomor WhatsApp ini sudah terdaftar pada akun lain.',
+        ]);
+
+        DB::transaction(function () use ($member, $actor, $validated): void {
+            $nextRoles = [AppRole::MemberFc->value];
+            if ($member->isFuTeam()) {
+                $nextRoles[] = AppRole::FuTeam->value;
+            }
+
+            $member->forceFill([
+                'phone' => $validated['phone'],
+                'is_active' => true,
+                'is_whitelisted' => true,
+                'became_member_at' => $member->became_member_at ?? now()->toDateString(),
+            ])->save();
+
+            $member->syncRoles($nextRoles);
+
+            FamilyCareMembershipHistory::query()->create([
+                'user_id' => $member->id,
+                'wilayah_id' => $member->wilayah_id ?? $member->familyCare?->wilayah_id,
+                'family_care_id' => $member->family_care_id,
+                'from_role' => AppRole::Participant->value,
+                'to_role' => AppRole::MemberFc->value,
+                'reason' => MembershipChangeReason::Promoted,
+                'effective_date' => now()->toDateString(),
+                'changed_by' => $actor->id,
+            ]);
+        });
+
+        $freshMember = $member->fresh(['roles', 'wilayah', 'familyCare']) ?? $member;
+
+        $redirect = redirect()
+            ->back()
+            ->with('status', "\"{$freshMember->name}\" berhasil dipromosikan menjadi Member FC.");
+
+        if (empty($freshMember->password)) {
+            $redirect->with('activation_invite', $invitationAction->execute($freshMember, $actor));
         }
 
         return $redirect;

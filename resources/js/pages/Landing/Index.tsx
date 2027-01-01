@@ -94,7 +94,7 @@ export default function LandingIndex({
     androidApkUrl = null,
 }: LandingPageProps): React.ReactElement {
     const page = usePage<SharedData>();
-    const appVersion = page.props.appVersion ?? '0.7.1';
+    const appVersion = page.props.appVersion ?? '0.8.0';
 
     const { preferences, setTheme } = useAppPreferences();
     const [isDark, setIsDark] = React.useState<boolean>(() => resolveIsDark(preferences.theme));

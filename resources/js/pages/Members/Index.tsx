@@ -15,7 +15,6 @@ import * as React from 'react';
 
 import InputError from '@/components/input-error';
 import { AccountLinkShareModal } from '@/components/shared/AccountLinkShareModal';
-import { AreaCombobox } from '@/components/shared/AreaCombobox';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import {
@@ -26,6 +25,10 @@ import {
 } from '@/components/shared/FilterSheetModal';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PaginationBar } from '@/components/shared/PaginationBar';
+import {
+    PromoteParticipantModal,
+    type PromoteParticipantTarget,
+} from '@/components/shared/PromoteParticipantModal';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -38,11 +41,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    DISTRICT_NAMES,
-    getSubDistrictSuggestions,
-    isKnownDistrict,
-} from '@/data/semarang-areas';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
 import type {
     ActivationInvitePayload,
@@ -123,6 +121,7 @@ export default function MembersIndex({
     const [formOpen, setFormOpen] = React.useState(false);
     const [editing, setEditing] = React.useState<MemberDirectoryItem | null>(null);
     const [detailTarget, setDetailTarget] = React.useState<MemberDirectoryItem | null>(null);
+    const [promoteTarget, setPromoteTarget] = React.useState<PromoteParticipantTarget | null>(null);
     const [resetTarget, setResetTarget] = React.useState<MemberDirectoryItem | null>(null);
     const [deleteTarget, setDeleteTarget] = React.useState<MemberDirectoryItem | null>(null);
     const [inviteModal, setInviteModal] = React.useState<ActivationInvitePayload | null>(null);
@@ -142,22 +141,11 @@ export default function MembersIndex({
         family_care_id: '',
         member_code: '',
         phone: '',
-        email: '',
-        instagram_handle: '',
-        district: '',
-        sub_district: '',
-        address: '',
-        birth_date: '',
         joined_at: todayIso,
         has_served_as_rayon_leader: false,
         also_leader_rayon_fc: false,
         is_active: true,
     });
-
-    const subDistrictSuggestions = React.useMemo(
-        () => getSubDistrictSuggestions(form.data.district),
-        [form.data.district],
-    );
 
     const isParticipantRole = form.data.role === 'participant';
     const isLeaderWilayahRole = form.data.role === 'leader_wilayah_fc';
@@ -246,12 +234,6 @@ export default function MembersIndex({
             family_care_id: '',
             member_code: '',
             phone: '',
-            email: '',
-            instagram_handle: '',
-            district: '',
-            sub_district: '',
-            address: '',
-            birth_date: '',
             joined_at: todayIso,
             has_served_as_rayon_leader: false,
             also_leader_rayon_fc: false,
@@ -274,12 +256,6 @@ export default function MembersIndex({
             family_care_id: item.family_care_id ?? '',
             member_code: item.member_code,
             phone: item.phone ?? '',
-            email: item.email ?? '',
-            instagram_handle: item.instagram_handle ?? '',
-            district: item.district ?? '',
-            sub_district: item.sub_district ?? '',
-            address: item.address ?? '',
-            birth_date: item.birth_date ?? '',
             joined_at: item.joined_at ?? todayIso,
             has_served_as_rayon_leader: item.has_served_as_rayon_leader,
             also_leader_rayon_fc: Boolean(item.is_leader_rayon_fc),
@@ -300,12 +276,6 @@ export default function MembersIndex({
                     family_care_id: data.family_care_id,
                     member_code: data.member_code,
                     phone: data.phone,
-                    email: data.email,
-                    instagram_handle: data.instagram_handle,
-                    district: data.district,
-                    sub_district: data.sub_district,
-                    address: data.address,
-                    birth_date: data.birth_date,
                     joined_at: data.joined_at,
                     is_active: data.is_active,
                 };
@@ -727,6 +697,23 @@ export default function MembersIndex({
 
                                     {m.can_edit ? (
                                         <div className="flex flex-wrap items-center gap-2 pt-1">
+                                            {m.primary_role === 'participant' && (
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        setPromoteTarget({
+                                                            id: m.id,
+                                                            name: m.name,
+                                                            phone: m.phone,
+                                                        })
+                                                    }
+                                                    className="min-h-11 rounded-lg bg-primary text-xs text-primary-foreground hover:bg-primary/90"
+                                                >
+                                                    <UserPlus className="h-4 w-4" />
+                                                    <span>Jadikan Member</span>
+                                                </Button>
+                                            )}
                                             {m.can_regenerate_activation ? (
                                                 <Button
                                                     type="button"
@@ -876,6 +863,24 @@ export default function MembersIndex({
                                             <td className="py-3.5 pl-3 text-right">
                                                 {m.can_edit ? (
                                                     <div className="inline-flex items-center gap-1">
+                                                        {m.primary_role === 'participant' && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={() =>
+                                                                    setPromoteTarget({
+                                                                        id: m.id,
+                                                                        name: m.name,
+                                                                        phone: m.phone,
+                                                                    })
+                                                                }
+                                                                className="h-9 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-accent/70 hover:text-primary"
+                                                            >
+                                                                <UserPlus className="h-4 w-4" />
+                                                                <span>Jadikan Member</span>
+                                                            </Button>
+                                                        )}
                                                         {m.can_regenerate_activation ? (
                                                             <Button
                                                                 type="button"
@@ -1125,23 +1130,6 @@ export default function MembersIndex({
                                         <InputError message={form.errors.member_code} />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="m-dob">Tanggal Lahir</Label>
-                                        <Input
-                                            id="m-dob"
-                                            type="date"
-                                            max={todayIso}
-                                            value={form.data.birth_date}
-                                            onChange={(e) =>
-                                                form.setData('birth_date', e.target.value)
-                                            }
-                                            className="text-base sm:text-sm"
-                                        />
-                                        <InputError message={form.errors.birth_date} />
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                    <div className="space-y-1.5">
                                         <Label htmlFor="m-joined">Tanggal Bergabung</Label>
                                         <Input
                                             id="m-joined"
@@ -1153,100 +1141,12 @@ export default function MembersIndex({
                                             className="text-base sm:text-sm"
                                         />
                                     </div>
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="m-email">Email (Opsional)</Label>
-                                        <Input
-                                            id="m-email"
-                                            type="email"
-                                            value={form.data.email}
-                                            onChange={(e) => form.setData('email', e.target.value)}
-                                            className="text-base sm:text-sm"
-                                        />
-                                        <InputError message={form.errors.email} />
-                                    </div>
                                 </div>
 
-                                <div className="space-y-3 border-t border-border/70 pt-4">
-                                    <p className="text-xs font-medium text-muted-foreground">
-                                        Instagram &amp; Alamat Domisili (Opsional)
-                                    </p>
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="m-instagram">Instagram</Label>
-                                        <Input
-                                            id="m-instagram"
-                                            value={form.data.instagram_handle}
-                                            onChange={(e) =>
-                                                form.setData('instagram_handle', e.target.value)
-                                            }
-                                            placeholder="@username atau https://instagram.com/..."
-                                            className="text-base sm:text-sm"
-                                        />
-                                        <InputError message={form.errors.instagram_handle} />
-                                    </div>
-                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="m-district">Kecamatan</Label>
-                                            <AreaCombobox
-                                                id="m-district"
-                                                value={form.data.district}
-                                                options={DISTRICT_NAMES}
-                                                placeholder="Pilih kecamatan"
-                                                searchPlaceholder="Cari kecamatan..."
-                                                onChange={(nextDistrict) => {
-                                                    const nextOptions =
-                                                        getSubDistrictSuggestions(nextDistrict);
-                                                    const keepSub =
-                                                        !isKnownDistrict(nextDistrict) ||
-                                                        nextOptions.some(
-                                                            (opt) =>
-                                                                opt.toLowerCase() ===
-                                                                form.data.sub_district.toLowerCase(),
-                                                        );
-                                                    form.setData((prev) => ({
-                                                        ...prev,
-                                                        district: nextDistrict,
-                                                        sub_district: keepSub
-                                                            ? prev.sub_district
-                                                            : '',
-                                                    }));
-                                                }}
-                                            />
-                                            <InputError message={form.errors.district} />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="m-sub-district">
-                                                Kelurahan / Desa
-                                            </Label>
-                                            <AreaCombobox
-                                                id="m-sub-district"
-                                                value={form.data.sub_district}
-                                                options={subDistrictSuggestions}
-                                                placeholder="Pilih kelurahan / desa"
-                                                searchPlaceholder="Cari kelurahan / desa..."
-                                                onChange={(nextSub) =>
-                                                    form.setData('sub_district', nextSub)
-                                                }
-                                            />
-                                            <InputError message={form.errors.sub_district} />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="m-address">
-                                            Alamat Lengkap &amp; Patokan
-                                        </Label>
-                                        <textarea
-                                            id="m-address"
-                                            rows={3}
-                                            value={form.data.address}
-                                            onChange={(e) =>
-                                                form.setData('address', e.target.value)
-                                            }
-                                            placeholder="Contoh: Jl. Pandanaran No. 12, dekat minimarket"
-                                            className="flex w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:text-sm"
-                                        />
-                                        <InputError message={form.errors.address} />
-                                    </div>
-                                </div>
+                                <p className="rounded-lg bg-secondary/75 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                                    Data pribadi (email, tanggal lahir, Instagram, dan alamat) hanya
+                                    dapat diubah oleh anggota melalui halaman Profil.
+                                </p>
                             </>
                         )}
 
@@ -1476,6 +1376,25 @@ export default function MembersIndex({
                                 >
                                     Tutup
                                 </Button>
+                                {detailTarget.can_edit &&
+                                    detailTarget.primary_role === 'participant' && (
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            onClick={() => {
+                                                const target = detailTarget;
+                                                setDetailTarget(null);
+                                                setPromoteTarget({
+                                                    id: target.id,
+                                                    name: target.name,
+                                                    phone: target.phone,
+                                                });
+                                            }}
+                                        >
+                                            <UserPlus className="h-4 w-4" />
+                                            <span>Jadikan Member</span>
+                                        </Button>
+                                    )}
                                 {detailTarget.can_edit && (
                                     <Button
                                         type="button"
@@ -1494,6 +1413,12 @@ export default function MembersIndex({
                     )}
                 </DialogContent>
             </Dialog>
+
+            <PromoteParticipantModal
+                open={promoteTarget !== null}
+                onOpenChange={(open) => !open && setPromoteTarget(null)}
+                target={promoteTarget}
+            />
 
             <AccountLinkShareModal
                 invite={inviteModal}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\FamilyCare;
 
+use App\Enums\AppRole;
 use App\Enums\AttendanceStatus;
 use App\Models\Event;
 use App\Models\User;
@@ -189,6 +190,7 @@ class ShepherdRadarService
                 ),
                 'role_bucket' => $bucket,
                 'role_label' => $member->fcTierRole()->label(),
+                'can_promote' => $member->fcTierRole() === AppRole::Participant,
                 'joined_at_formatted' => $joinedAt->translatedFormat('d M Y'),
                 'is_within_grace_period' => $isWithinGracePeriod,
                 'eligible_count' => $eligibleCount,

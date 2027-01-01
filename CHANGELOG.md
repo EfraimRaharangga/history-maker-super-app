@@ -10,6 +10,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.8.0] - 2027-01-01 — Quick Participant Promotion & Restricted Leader Member Editing
+
+### Added
+- **Shared Quick Promotion Endpoint (`routes/web.php`, `app/Http/Controllers/Members/MemberManagementController.php`):**
+  - Added `POST /members/{member}/promote` (`members.promote`) scoped under `EnsureCanManageMembers` with strict `canActorMutateTarget()`, `Participant`-only role guard (`403`), required Rayon assignment check, mandatory unique normalized WhatsApp phone, atomic `DB::transaction` role promotion (`participant` -> `member_fc` preserving `fu_team`), `family_care_membership_histories` audit (`Promoted`), and automatic 24-hour `activation_invite` session flash.
+- **Reusable Promotion Modal (`resources/js/components/shared/PromoteParticipantModal.tsx`):**
+  - Added mobile-first keyboard-safe bottom-sheet modal (`DialogContent mobileSheet` + `useVisualViewportInset`) supporting 1-click confirmation when WhatsApp is already saved and a single required `Nomor WhatsApp` input when missing.
+- **Attendance Promotion Flag (`app/Services/FamilyCare/ShepherdRadarService.php`):**
+  - Added `can_promote` boolean on `shepherdRadar` and `matrixRows` items using already eager-loaded `roles` (zero N+1 queries).
+- **Feature Tests (`tests/Feature/MemberPromotionAndEditRestrictionsTest.php`):**
+  - Covered promotion success with/without existing phone, duplicate phone rejection, missing Rayon rejection, `403` out-of-scope & non-Participant guards, Leader update restriction across all 3 leader tiers, owner `/profile` editing, and `/attendance` payload fields.
+
+### Changed
+- **Quick Promotion UI (`resources/js/pages/Members/Index.tsx`, `resources/js/pages/Attendance/Index.tsx`):**
+  - Wired `<PromoteParticipantModal />` on `/members` (mobile card, desktop table row, and Detail modal footer) and `/attendance` (`Participant — Top 5 Paling Rajin` button and subtle `Promosikan` link in the sticky matrix name column), plus `<AccountLinkShareModal />` on `/attendance` for instant activation link sharing.
+- **Members Edit Modal (`resources/js/pages/Members/Index.tsx`):**
+  - Removed `email`, `birth_date`, `instagram_handle`, `district`, `sub_district`, and `address` inputs (plus unused combobox imports) from the Edit modal and added an informational note that personal fields are self-managed on `/profile`, keeping them read-only in the Detail modal.
+- **Existing Feature Tests (`tests/Feature/ProfileInstagramAndAddressTest.php`, `tests/Feature/MembersAndEventsTest.php`):**
+  - Updated assertions to match the new policy where Leaders cannot overwrite personal fields or direct passwords through `members.update`.
+- **Release Version Bump (`0.8.0`):** Updated default app version from `0.7.1` to `0.8.0` in `config/app.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `resources/js/layouts/AuthenticatedLayout.tsx`, `resources/js/pages/Landing/Index.tsx`, `AGENTS.md`, and `README.md`.
+
+### Security
+- **Restricted Leader Member Editing (`app/Http/Controllers/Members/MemberManagementController.php`):**
+  - Removed `email`, `birth_date`, `instagram_handle`, `district`, `sub_district`, `address`, and direct `password` from `update()` validation and persistence so payloads containing those fields are completely ignored; personal data is editable exclusively by the account owner via `/profile`, and password resets use one-time 1-hour reset links.
+
+---
+
 ## [0.7.1] - 2026-12-29 — Landing Page Theme Toggle
 
 ### Added

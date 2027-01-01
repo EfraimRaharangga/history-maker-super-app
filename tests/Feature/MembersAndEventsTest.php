@@ -65,14 +65,17 @@ it('enforces tiered /members permissions across Head Depart FC, Leader Wilayah F
             'password' => 'memberpass123',
             'is_active' => true,
         ])
-        ->assertRedirect(route('members.index'));
+        ->assertRedirect(route('members.index'))
+        ->assertSessionHas('activation_invite');
 
     $created->refresh()->load('roles');
     expect($created->isMemberFc())->toBeTrue()
+        ->and($created->password)->toBeNull()
         ->and($created->became_member_at)->not->toBeNull()
         ->and(FamilyCareMembershipHistory::query()->where('user_id', $created->id)->count())->toBe(2);
 
-    // 2. Leader Rayon 1 generates a 1-hour password reset link for Member FC 1 (old password remains active until used)
+    // 2. Once user has an active password, Leader Rayon 1 generates a 1-hour password reset link (old password remains active until used)
+    $created->forceFill(['password' => Hash::make('memberpass123')])->save();
     $this->actingAs($leader1)
         ->post(route('members.reset-password', $created))
         ->assertRedirect()

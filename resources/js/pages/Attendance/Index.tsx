@@ -1,13 +1,15 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     ClipboardCheck,
     MessageCircle,
     Search,
+    UserPlus,
     Users,
 } from 'lucide-react';
 import * as React from 'react';
 
+import { AccountLinkShareModal } from '@/components/shared/AccountLinkShareModal';
 import { EmptyState } from '@/components/shared/EmptyState';
 import {
     ActiveFilterChips,
@@ -16,10 +18,20 @@ import {
     FilterTriggerButton,
 } from '@/components/shared/FilterSheetModal';
 import { PageHeader } from '@/components/shared/PageHeader';
+import {
+    PromoteParticipantModal,
+    type PromoteParticipantTarget,
+} from '@/components/shared/PromoteParticipantModal';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
-import type { AttendanceStatusValue, EventTypeItem, ReadyAttendanceEvent } from '@/types';
+import type {
+    ActivationInvitePayload,
+    AttendanceStatusValue,
+    EventTypeItem,
+    ReadyAttendanceEvent,
+    SharedData,
+} from '@/types';
 
 const AttendanceTrendChart = React.lazy(
     () => import('./Partials/AttendanceTrendChart'),
@@ -32,6 +44,7 @@ interface RadarMemberStat {
     whatsapp_url: string | null;
     role_bucket: string;
     role_label: string;
+    can_promote?: boolean;
     joined_at_formatted: string;
     is_within_grace_period: boolean;
     eligible_count: number;
@@ -98,12 +111,21 @@ export default function AttendanceIndex({
     eventTypes = [],
     filters,
 }: AttendanceIndexProps): React.ReactElement {
+    const { flash } = usePage<SharedData>().props;
     const [matrixSearch, setMatrixSearch] = React.useState('');
     const [filterOpen, setFilterOpen] = React.useState(false);
+    const [promoteTarget, setPromoteTarget] = React.useState<PromoteParticipantTarget | null>(null);
+    const [inviteModal, setInviteModal] = React.useState<ActivationInvitePayload | null>(null);
     const [draftPeriod, setDraftPeriod] = React.useState(filters?.period ?? '90d');
     const [draftEventTypeId, setDraftEventTypeId] = React.useState(
         filters?.event_type_id ?? 'all',
     );
+
+    React.useEffect(() => {
+        if (flash?.activationInvite) {
+            setInviteModal(flash.activationInvite);
+        }
+    }, [flash?.activationInvite]);
 
     const periodLabels: Record<string, string> = {
         '30d': '30 Hari Terakhir',
@@ -201,6 +223,7 @@ export default function AttendanceIndex({
         emptyText: string,
         showWa: boolean,
         footerNote?: string,
+        showPromote: boolean = false,
     ): React.ReactElement => (
         <div>
             <div className="mb-3 flex items-baseline justify-between gap-2">
@@ -245,6 +268,21 @@ export default function AttendanceIndex({
                                 ) : (
                                     <span className="shrink-0 text-xs text-muted-foreground">Tanpa WA</span>
                                 )
+                            ) : showPromote && (item.can_promote ?? item.role_bucket === 'participant') ? (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPromoteTarget({
+                                            id: item.user_id,
+                                            name: item.name,
+                                            phone: item.phone,
+                                        })
+                                    }
+                                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-2.5 text-xs font-medium text-primary transition-colors duration-150 hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+                                >
+                                    <UserPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    <span>Jadikan Member</span>
+                                </button>
                             ) : (
                                 <span className="shrink-0 font-mono text-sm font-medium tabular-nums text-foreground">
                                     {item.attendance_rate.toFixed(0)}%
@@ -476,6 +514,7 @@ export default function AttendanceIndex({
                             'Belum ada data kehadiran Participant.',
                             false,
                             'Tamu yang konsisten hadir siap diajak bertumbuh menjadi Member FC.',
+                            true,
                         )}
                         {renderRadarList(
                             'Participant — Perlu Disapa (> 14 Hari)',
@@ -555,6 +594,22 @@ export default function AttendanceIndex({
                                                     <div className="text-xs text-muted-foreground">
                                                         {row.role_label}
                                                     </div>
+                                                    {(row.can_promote ??
+                                                        row.role_bucket === 'participant') && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setPromoteTarget({
+                                                                    id: row.user_id,
+                                                                    name: row.name,
+                                                                    phone: row.phone,
+                                                                })
+                                                            }
+                                                            className="mt-0.5 inline-flex text-xs font-medium text-primary hover:underline focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                        >
+                                                            Promosikan
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                             {matrixEvents.map((ev) => (
@@ -578,6 +633,17 @@ export default function AttendanceIndex({
                     )}
                 </section>
             </div>
+
+            <PromoteParticipantModal
+                open={promoteTarget !== null}
+                onOpenChange={(open) => !open && setPromoteTarget(null)}
+                target={promoteTarget}
+            />
+
+            <AccountLinkShareModal
+                invite={inviteModal}
+                onClose={() => setInviteModal(null)}
+            />
         </AuthenticatedLayout>
     );
 }

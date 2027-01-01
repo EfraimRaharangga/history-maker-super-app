@@ -108,6 +108,7 @@ Route::middleware(['auth', EnsureWhitelistedActiveUser::class])->group(function 
         Route::get('/members', [MemberManagementController::class, 'index'])->name('members.index');
         Route::post('/members', [MemberManagementController::class, 'store'])->name('members.store');
         Route::patch('/members/{member}', [MemberManagementController::class, 'update'])->name('members.update');
+        Route::post('/members/{member}/promote', [MemberManagementController::class, 'promote'])->name('members.promote');
         Route::post('/members/{member}/reset-password', [MemberManagementController::class, 'resetPassword'])->name('members.reset-password');
         Route::post('/members/{member}/activation-link', [MemberManagementController::class, 'regenerateActivationLink'])->name('members.activation-link');
         Route::delete('/members/{member}', [MemberManagementController::class, 'destroy'])->name('members.destroy');

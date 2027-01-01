@@ -90,7 +90,7 @@ export default function AuthenticatedLayout({
     const page = usePage<SharedData>();
     const user = page.props.auth?.user;
     const unreviewedFeedbackCount = page.props.auth?.unreviewedFeedbackCount ?? 0;
-    const appVersion = page.props.appVersion ?? '0.7.1';
+    const appVersion = page.props.appVersion ?? '0.8.0';
     const abilities = user?.abilities;
     const currentUrl = page.url;
 

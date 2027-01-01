@@ -43,6 +43,9 @@ This document defines mandatory architectural invariants, security boundaries, U
 - **v0.7.0 (Completed — Public Landing Page, PWA Install Flow & Privacy-Safe Event Shelf):**
   - Replaced guest `/` redirect to `/login` with `App\Http\Controllers\Public\LandingPageController` rendering `resources/js/pages/Landing/Index.tsx` (authenticated users still redirect to `defaultHomeRouteName()`).
   - Added 5 editorial mobile-first sections (Hero synced with `HomeBanner::activeNow()` + fallback, Apa itu History Maker, reused `VisionMissionContent`, Tema Tahun Ini `Culture Shapers` / Matius 5:16 & Roma 12:2, and privacy-safe `Published`/`Done` event shelf max 8 using `poster_url` only) plus `Download App` PWA install hook (`use-pwa-install.ts`, standalone auto-hide, iOS Safari 2-step sheet, optional `APP_ANDROID_APK_URL`).
+- **v0.8.0 (Completed — Quick Participant Promotion & Restricted Leader Member Editing):**
+  - Added shared `POST /members/{member}/promote` (`members.promote`) with `DB::transaction`, mandatory unique WhatsApp phone, Rayon assignment check, membership history audit, and automatic 24-hour activation link flash, wired to reusable `<PromoteParticipantModal />` on `/members` (mobile card, desktop table, Detail modal) and `/attendance` (`Participant — Top 5 Paling Rajin` + sticky matrix `Promosikan` link + `<AccountLinkShareModal />`).
+  - Restricted `MemberManagementController::update()` so Leaders can no longer overwrite personal account fields (`email`, `birth_date`, `instagram_handle`, `district`, `sub_district`, `address`) or direct `password`; owners retain full editing via `/profile`, and Leaders keep read-only access in the `/members` Detail modal.
 - **Next Major Milestone (Planned — Thrive & FU Team Module):**
   - Monthly **Thrive** service events, check-in, and Follow-Up (`FU Team`) workflows converting Thrive newcomers into Rayon FC `Participant` records using the existing `users` table as the Single Person Directory. Do not create duplicate person tables when designing Thrive.
 
@@ -119,7 +122,7 @@ Full visual specifications live in [`docs/DESIGN.md`](docs/DESIGN.md). At minimu
 | `app/Services/FamilyCare/` | `HeadFcAnalyticsService`, `HeadFeedbackAnalyticsService`, `WilayahAnalyticsService`, `LeadFcAnalyticsService`, `CalendarFeedService`, `ShepherdRadarService` |
 | `app/Http/Middleware/` | `SecurityHeaders`, `EnsureWhitelistedActiveUser`, `EnsureHeadDepartFc`, `EnsureLeaderWilayahOrHead`, `EnsureLeaderFc`, `EnsureCanAccessEvents`, `EnsureCanManageMembers`, `HandleInertiaRequests` |
 | `app/Http/Controllers/` | `Auth/`, `Head/`, `Wilayah/`, `Lead/`, `Events/`, `Attendance/`, `Feedback/`, `Members/`, `Profile/` |
-| `config/` | `app.php` (version `0.7.1`, optional `android_apk_url`), `ziggy.php` (`public` unauthenticated route group) |
+| `config/` | `app.php` (version `0.8.0`, optional `android_apk_url`), `ziggy.php` (`public` unauthenticated route group) |
 | `resources/js/layouts/` | `AuthenticatedLayout.tsx` (Header w/ context + unread Feedback dot + Radix Account Dropdown, Mobile Bottom Nav, Footer w/ `v{appVersion}`) |
 | `resources/js/components/calendar/` | `EditorialCalendar.tsx` (Mobile-First Google-Calendar-style component) |
 | `resources/js/lib/fc-colors.ts` | 8 muted editorial color tokens for Wilayah & Rayon FC |
